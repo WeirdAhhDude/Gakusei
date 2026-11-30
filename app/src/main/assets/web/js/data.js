@@ -61,28 +61,36 @@
 
   // ratings 0-99. The player starts "solid, not a rookie" (high 60s / low 70s).
   const R = (o) => Object.assign({ three: 60, mid: 62, finish: 62, dunk: 30, ft: 68, pass: 62, handle: 62, speed: 66, accel: 66, stamina: 70, strength: 60, jump: 62, perD: 60, intD: 55, steal: 58, block: 45, rebound: 55, iq: 62, height: 182 }, o);
-  const P = (id, name, jp, num, pos, ratings, preset, extra) => Object.assign({ id, name, jp, num, pos, r: R(ratings), brain: Object.assign({}, GK.BRAIN_PRESETS[preset], extra && extra.brain), preset, trust: 0.5, mood: 0.1, zone: 0.3, voice: 'normal' }, extra || {});
+  const P = (id, name, jp, num, pos, ratings, preset, extra) => { const d = Object.assign({ id, name, jp, num, pos, r: R(ratings), brain: Object.assign({}, GK.BRAIN_PRESETS[preset], extra && extra.brain), preset, trust: 0.5, mood: 0.1, voice: 'normal', styles: [], zoneAware: true }, extra || {}); d.brain.iq = Math.max(d.brain.iq, 0.64); return d; };
+  // ---------------------------------------------------------------- play styles & their Zone triggers (the main cast will pick theirs)
+  GK.STYLES = {
+    ace: { label: 'The Ace', how: 'Score over 60% of the team\'s points' },
+    defender: { label: 'The Defender', how: 'Three blocks or steals in a row without fouling' },
+    playmaker: { label: 'The Playmaker', how: 'Three assists in a row without a turnover' },
+    emperor: { label: 'The Emperor', how: 'Drop two different defenders with dribble moves in one possession, then score or assist' },
+  };
+  // the 4-stat radar: shoot (shooting & passing accuracy), speed (feet, rush, vertical), defence (steal / defend / block
+  // windows), handle (dribble invulnerability & distance, rush with the ball, pass speed). Each also makes its moves cheaper.
+  GK.radarOf = (r) => ({ shoot: Math.round((r.three + r.mid + r.finish + r.pass) / 4), speed: Math.round((r.speed + r.accel + r.jump) / 3), defence: Math.round((r.perD + r.steal + r.block + r.intD) / 4), handle: Math.round((r.handle * 2 + r.pass) / 3) });
+  GK.applyRadar = (r, rad) => Object.assign(r, { three: rad.shoot - 2, mid: rad.shoot, ft: Math.min(95, rad.shoot + 4), finish: Math.round((rad.shoot + rad.speed) / 2), pass: Math.round((rad.shoot + rad.handle) / 2), speed: rad.speed, accel: Math.min(97, rad.speed + 2), jump: rad.speed, perD: rad.defence, steal: rad.defence, block: rad.defence - 14, intD: rad.defence - 6, handle: rad.handle });
 
   // Kōyō Gakuen: placeholder "official" teammates with real personalities (to be replaced by the story cast)
   GK.ROSTER_HOME = [
-    P('you', 'You', 'あなた', 7, 'SF', { three: 68, mid: 70, finish: 70, dunk: 45, ft: 74, pass: 66, handle: 70, speed: 72, accel: 74, stamina: 74, strength: 62, jump: 70, perD: 66, intD: 58, steal: 66, block: 52, rebound: 60, iq: 68, height: 184 }, 'floorGeneral', { user: true, zone: 1, trust: 1, species: 'dog', fur: '#d9873a', fur2: '#f6ead8', band: '#b8232f' }),
-    P('mori', 'Kaito Mori', '森 海斗', 4, 'PG', { three: 66, mid: 64, finish: 60, pass: 82, handle: 80, speed: 76, accel: 78, perD: 64, steal: 70, iq: 82, height: 172, rebound: 40, block: 30 }, 'floorGeneral', { captain: true, trust: 0.55, voice: 'leader', lines: 'captain', species: 'fox', fur: '#c8622a', fur2: '#f8efe2', dot: '#ff5a6a' }),
-    P('ishida', 'Ren Ishida', '石田 蓮', 10, 'SG', { three: 76, mid: 72, finish: 64, pass: 56, handle: 70, speed: 72, perD: 54, steal: 60, iq: 58, height: 179 }, 'hothead', { trust: 0.35, mood: 0, voice: 'loud', zone: 0.6, lines: 'hothead', species: 'tiger', fur: '#e08a2a', fur2: '#f8efe0', tuft: '#1e1a18', dot: '#4ad8ff' }),
-    P('okabe', 'Daichi Okabe', '岡部 大地', 8, 'PF', { three: 40, mid: 58, finish: 68, dunk: 50, pass: 54, handle: 48, speed: 62, strength: 76, jump: 68, perD: 58, intD: 72, rebound: 76, block: 60, height: 188, stamina: 82 }, 'workhorse', { trust: 0.5, voice: 'quiet', lines: 'quiet', species: 'bear', fur: '#7a5030', fur2: '#c8a07a', dot: '#7cff6a' }),
-    P('tanaka', 'Gōki Tanaka', '田中 剛輝', 15, 'C', { three: 20, mid: 46, finish: 72, dunk: 72, ft: 55, pass: 50, handle: 38, speed: 54, accel: 52, strength: 84, jump: 64, perD: 42, intD: 80, rebound: 82, block: 76, height: 196, stamina: 64 }, 'gentleGiant', { trust: 0.45, voice: 'quiet', lines: 'giant', species: 'panda', fur: '#f2efe8', fur2: '#ffffff', dot: '#ffb43a' }),
-    P('aoki', 'Shun Aoki', '青木 駿', 6, 'PG', { three: 58, pass: 66, handle: 66, speed: 74, steal: 62, iq: 56, height: 170, rebound: 36 }, 'nervousRookie', { trust: 0.7, voice: 'quiet', lines: 'rookie', species: 'rabbit', fur: '#e8e0d6', fur2: '#fff8f0', dot: '#c88aff' }),
-    P('endo', 'Takumi Endō', '遠藤 拓海', 12, 'SF', { three: 70, mid: 68, finish: 64, handle: 62, perD: 50, stamina: 56, height: 185, iq: 70 }, 'lazyTalent', { trust: 0.3, voice: 'cold', lines: 'cold', species: 'cat', fur: '#3a3a44', fur2: '#6a6a74', eye: '#e8c84a', dot: '#ff8ad8' }),
+    P('you', 'You', 'あなた', 7, 'SF', { three: 68, mid: 70, finish: 70, dunk: 45, ft: 74, pass: 66, handle: 70, speed: 72, accel: 74, stamina: 74, strength: 62, jump: 70, perD: 66, intD: 58, steal: 66, block: 52, rebound: 60, iq: 68, height: 184 }, 'floorGeneral', { user: true, trust: 1, skin: '#e8b48a', hair: '#1c1a1e', hairStyle: 'spiky', eye: '#d84a3a', band: '#b8232f', styles: ['defender', 'playmaker'] }),
+    P('mori', 'Kaito Mori', '森 海斗', 4, 'PG', { three: 66, mid: 64, finish: 60, pass: 82, handle: 80, speed: 76, accel: 78, perD: 64, steal: 70, iq: 82, height: 172, rebound: 40, block: 30 }, 'floorGeneral', { captain: true, trust: 0.55, voice: 'leader', lines: 'captain', skin: '#f0c8a0', hair: '#2a1e18', hairStyle: 'neat', eye: '#5a8ad8', dot: '#ff5a6a', styles: ['playmaker'] }),
+    P('ishida', 'Ren Ishida', '石田 蓮', 10, 'SG', { three: 76, mid: 72, finish: 64, pass: 56, handle: 70, speed: 72, perD: 54, steal: 60, iq: 58, height: 179 }, 'hothead', { trust: 0.35, mood: 0, voice: 'loud', lines: 'hothead', skin: '#e4ae84', hair: '#e8c860', hairStyle: 'spiky', eye: '#e8a030', dot: '#4ad8ff', styles: ['ace'] }),
+    P('okabe', 'Daichi Okabe', '岡部 大地', 8, 'PF', { three: 40, mid: 58, finish: 68, dunk: 50, pass: 54, handle: 48, speed: 62, strength: 76, jump: 68, perD: 58, intD: 72, rebound: 76, block: 60, height: 188, stamina: 82 }, 'workhorse', { trust: 0.5, voice: 'quiet', lines: 'quiet', skin: '#c88c62', hair: '#151215', hairStyle: 'buzz', eye: '#6ad86a', dot: '#7cff6a', styles: ['defender'] }),
+    P('tanaka', 'Gōki Tanaka', '田中 剛輝', 15, 'C', { three: 20, mid: 46, finish: 72, dunk: 72, ft: 55, pass: 50, handle: 38, speed: 54, accel: 52, strength: 84, jump: 64, perD: 42, intD: 80, rebound: 82, block: 76, height: 196, stamina: 64 }, 'gentleGiant', { trust: 0.45, voice: 'quiet', lines: 'giant', skin: '#d8a07a', hair: '#3a2a22', hairStyle: 'bowl', eye: '#e8c84a', dot: '#ffb43a', styles: ['defender'] }),
+    P('aoki', 'Shun Aoki', '青木 駿', 6, 'PG', { three: 58, pass: 66, handle: 66, speed: 74, steal: 62, iq: 56, height: 170, rebound: 36 }, 'nervousRookie', { trust: 0.7, voice: 'quiet', lines: 'rookie', skin: '#f4d2b2', hair: '#6a4228', hairStyle: 'short', eye: '#b87ae8', dot: '#c88aff', styles: [] }),
+    P('endo', 'Takumi Endō', '遠藤 拓海', 12, 'SF', { three: 70, mid: 68, finish: 64, handle: 62, perD: 50, stamina: 56, height: 185, iq: 70 }, 'lazyTalent', { trust: 0.3, voice: 'cold', lines: 'cold', skin: '#ecc29c', hair: '#2a3048', hairStyle: 'long', eye: '#7ac8ff', dot: '#ff8ad8', styles: ['emperor', 'ace'] }),
   ];
   // Ryūmon High: made-up opponents ("brainless" bots with simple, realistic patterns)
   const SUR = ['Saitō', 'Kimura', 'Hayashi', 'Shimizu', 'Yamaguchi', 'Matsumoto', 'Inoue', 'Kondō', 'Fujita', 'Nakano', 'Ogawa', 'Murata', 'Takeda', 'Hirano', 'Kudō'];
-  // the made-up opponents: one look line each (species + colours) — that's all a new character needs
-  const LOOKS = [
-    { species: 'wolf', fur: '#7a808a', fur2: '#d8dce0' }, { species: 'wolf', fur: '#4a4a52', fur2: '#a8a8b0' },
-    { species: 'lion', fur: '#d8a85a', fur2: '#f4e4c0', mane: '#8a4a1a' }, { species: 'boar', fur: '#6a4a3a', fur2: '#a88a78' },
-    { species: 'tanuki', fur: '#8a6a4a', fur2: '#e8dcc8' }, { species: 'dog', fur: '#2a2a30', fur2: '#c89a6a' },
-    { species: 'cat', fur: '#e8e4dc', fur2: '#ffffff', eye: '#4a8ad8' }, { species: 'fox', fur: '#b8b0a8', fur2: '#f4f0ec' },
-    { species: 'bear', fur: '#3a2a20', fur2: '#8a6a50' }, { species: 'tiger', fur: '#f0ece4', fur2: '#ffffff', tuft: '#2a2a30' },
-  ];
+  // the made-up opponents: a look is just skin + hair + eyes — that's all a new character needs
+  const SKINS = ['#f4d2b2', '#f0c8a0', '#e8b48a', '#e0a878', '#d0966a', '#b87a52', '#8a5a3a'];
+  const HAIRS = ['#151215', '#1c1a1e', '#2a1e18', '#3a2a22', '#4a3020', '#6a4228', '#8a5a30', '#c89a50', '#e8c860', '#b83a2a', '#2a3048', '#d8d4cc'];
+  const EYES = ['#2a1c14', '#3a2a1a', '#4a3a2a', '#5a8ad8', '#6a9a5a', '#8a6a3a', '#d84a3a', '#e8a030', '#9a5ad8'];
+  const lookFor = (r) => ({ skin: SKINS[Math.floor(r() * SKINS.length)], hair: HAIRS[Math.floor(r() * (r() < 0.7 ? 6 : HAIRS.length))], hairStyle: GK.sprites.HAIR[Math.floor(r() * 8)], eye: EYES[Math.floor(r() * EYES.length)], band: r() < 0.15 ? '#e8b830' : null });
   GK.makeOpponents = function (seed) {
     const r = GK.seeded(seed || Date.now());
     const names = SUR.slice().sort(() => r() - 0.5);
@@ -97,9 +105,12 @@
     ];
     return base.map(([pos, num, rt], i) => {
       const jitter = {}; Object.keys(rt).forEach((k) => { jitter[k] = k === 'height' ? rt[k] : GK.clamp(Math.round(rt[k] + (r() - 0.5) * 10), 15, 95); });
-      const look = LOOKS[Math.floor(r() * LOOKS.length)];
+      const look = lookFor(r);
+      look.styles = pos === 'PG' ? (r() < 0.6 ? ['playmaker'] : []) : pos === 'SG' ? ['ace'] : pos === 'C' ? (r() < 0.7 ? ['defender'] : []) : r() < 0.2 ? ['emperor'] : [];
       const p = P('ryu' + i, names[i] + ' #' + num, names[i], num, pos, jitter, 'bot', Object.assign({ bot: true, zone: i === 1 ? 0.4 : 0.15 }, look));
       p.brain.greed = GK.clamp(0.3 + r() * 0.4, 0, 1); p.brain.aggression = GK.clamp(0.35 + r() * 0.4, 0, 1);
+      p.brain.iq = Math.max(p.brain.iq, 0.66); // for now everyone reads the floor decently
+      p.zoneAware = r() < 0.55;
       return p;
     });
   };

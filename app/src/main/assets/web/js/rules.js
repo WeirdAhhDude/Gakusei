@@ -25,6 +25,14 @@
         m.lastShot = null;
         if (off && f.touchedRim) { m.shotClock = C.half ? m.shotFull : Math.max(m.shotClock, 14); m.scOff = false; }
       }
+      // a poked ball: the steal counts only if the defense comes up with it
+      const pk = m.ball.poke; m.ball.poke = null;
+      if (pk && p.team === pk.by.team && pk.from.team !== p.team) {
+        pk.by.st.stl++; (pk.from.st.tov++, GK.zoneEvent(pk.from, 'tov')); pk.by.addAdren(12); GK.zoneEvent(pk.by, 'steal'); GK.memo('STL', pk.by, pk.from);
+        if (pk.from.user) m.events.push({ kind: 'turnover', t: m.clock });
+        this.log(`${nm(pk.by)} steals it from ${nm(pk.from)}`);
+        GK.emit('banner', { text: 'STEAL!', sub: nm(pk.by), kind: 'big' }); GK.emit('crowd', 'cheer');
+      }
       if (m.poss !== p.team.i) this.newPossession(p.team);
       // a shot or a loose ball ends team control: control starts again wherever you grab it (no false backcourt calls)
       if (how === 'rebound' || how === 'loose' || how === 'tip') { m.inFront = C.frontcourt(p.x, p.attackSide); if (!m.inFront) m.backT = 0; }
@@ -35,6 +43,7 @@
     }
     newPossession(team) {
       const m = this.m;
+      m.possId = (m.possId || 0) + 1;
       m.poss = team.i; m.shotClock = m.shotFull || 24; m.scOff = false; m.backT = 0; m.possT = 0; m.lastPass = null; m.assistFrom = null;
       m.inFront = !!C.half; m.cleared = !C.half; // half court: a new possession has to be taken behind the arc first
       m.players.forEach((p) => (p.keyT = 0));
@@ -63,6 +72,7 @@
           if (d.z > 0.15 || d.state === 'jump') c *= 1.6;
           if (d.in.stance) c *= 1.15;
           if (d.staggerT > 0) c *= 0.3;
+          c *= 1 + 0.3 * d.zoneK;
           pen += Math.max(0.015, c);
         }
       }
@@ -88,7 +98,7 @@
       }
       if (p.stamina < 30) prob -= 0.05; if (p.stamina < 10) prob -= 0.08;
       if (p.cramp) prob -= 0.1;
-      if (p.zoneT > 0) prob += kind === 'ft' ? 0.1 : 0.16;
+      if (p.zoneT > 0) prob += (kind === 'ft' ? 0.1 : 0.16) * p.zoneK;
       prob += (p.adren - 50) / 1500;
       // release timing (the white ring): the user gets a quality from the meter; NPCs roll their own
       let q = p.shotQ;
@@ -127,8 +137,8 @@
       const m = this.m, desc = f.vz - G * f.t < 0;
       for (const d of m.players) {
         if (d.team === f.shooter.team || f.rolled.has(d) || d.state === 'down') continue;
-        const hd = Math.hypot(d.x - ball.x, d.y - ball.y);
-        if (hd > 0.75 || ball.z > d.reach + 0.35 || ball.z < 1.6) continue;
+        const hd = Math.hypot(d.x - ball.x, d.y - ball.y), up = d.z > 0.12 || d.state === 'jump';
+        if (hd > (up ? 1.05 : 0.6) * (1 + 0.2 * d.zoneK) || ball.z > d.reach + 0.45 || ball.z < 1.5) continue;
         f.rolled.add(d);
         const nearRim = C.distHoop(ball.x, ball.y, f.side) < 1.5;
         if (desc && nearRim) { // touched on the way down near the rim: goaltending, the basket counts
@@ -137,8 +147,12 @@
         }
         if (desc) continue;
         const inAir = d.z > 0.12 || d.state === 'jump';
-        let p = (inAir ? 0.13 : 0.025) + (d.rating('block') - 50) / 220 + (f.shotKind === 'layup' ? 0.04 : 0) - (f.shotKind === 'dunk' ? 0.2 : 0) + (d.height - f.shooter.height) * 0.3;
-        p *= GK.clamp(1.25 - hd / 0.75, 0.25, 1); // a fingertip graze rarely sends it back
+        const sh0 = f.shooter, behind = Math.cos(GK.angDiff(Math.atan2(C.hoopY - sh0.y, C.hoopX[f.side] - sh0.x), Math.atan2(d.y - sh0.y, d.x - sh0.x))) < -0.2;
+        let p = (inAir ? 0.16 : 0.025) + (d.rating('block') - 50) / 220 + (f.shotKind === 'layup' ? 0.05 : 0) - (f.shotKind === 'dunk' ? 0.2 : 0) + (d.height - f.shooter.height) * 0.3;
+        if (inAir && behind && f.shotKind !== 'jumper') p += 0.14;      // the chase-down block
+        if (inAir && Math.abs(d.vz) < 1.6) p += 0.06;                   // timed at the top of the jump
+        if (d.user && inAir) p += 0.06;
+        p *= GK.clamp(1.3 - hd / 1.05, 0.3, 1) * (1 + 0.3 * d.zoneK);
         if (f.shooter.zoneT > 0) p -= 0.15;
         if (Math.random() < GK.clamp(p, 0.02, 0.7)) { this.block(ball, f, d); return; }
       }
@@ -147,7 +161,7 @@
       const m = this.m, s = f.shooter;
       f.blocked = true; f.done = true;
       s.st.fga++; if (f.value === 3) s.st.tpa++;
-      d.st.blk++; d.addAdren(16); s.addAdren(-4);
+      d.st.blk++; d.addAdren(16); s.addAdren(-4); GK.zoneEvent(d, 'block'); GK.zoneEvent(s, 'miss'); GK.memo('BLK', d, s);
       // swatted: the ball gets THROWN away
       const away = Math.atan2(ball.y - d.y, ball.x - d.x) + GK.rand(-0.7, 0.7), sp = GK.rand(5.5, 8.5) + (d.r.strength - 60) * 0.03;
       ball.flight = { kind: 'loose' }; ball.state = 'loose';
@@ -179,7 +193,7 @@
       } else {
         // off the rim (or nothing at all)
         if (!f.air) { f.touchedRim = true; GK.emit('sfx', 'rim'); }
-        s.st.fga++; if (f.value === 3) s.st.tpa++;
+        s.st.fga++; if (f.value === 3) s.st.tpa++; GK.zoneEvent(s, 'miss');
         const away = Math.atan2(s.y - C.hoopY, s.x - C.hoopX[f.side]) + GK.rand(-1.1, 1.1);
         const sp = f.air ? 0 : GK.rand(0.8, f.value === 3 ? 2.7 : 2.1);
         ball.flight = { kind: 'loose' }; ball.state = 'loose';
@@ -202,7 +216,8 @@
       s.st.pts += value; s.st.fgm++; s.st.fga++; if (value === 3) { s.st.tpm++; s.st.tpa++; }
       m.players.forEach((p) => (p.st.pm += p.team === team ? value : -value));
       const a = f && f.assist && f.assist !== s ? f.assist : null;
-      if (a) { a.st.ast++; a.addAdren(10); if (a.user) s.trustDelta = (s.trustDelta || 0) + 0.05; }
+      if (a) { a.st.ast++; a.addAdren(12); if (a.user) s.trustDelta = (s.trustDelta || 0) + 0.05; GK.zoneEvent(a, 'assist'); }
+      GK.zoneEvent(s, 'score', a);
       s.addAdren(value === 3 ? 18 : f && f.shotKind === 'dunk' ? 20 : 12);
       s.celebrateT = 0.9;
       const what = f && f.shotKind === 'dunk' ? 'dunks it' : value === 3 ? 'hits a three' : f && f.shotKind === 'layup' ? 'scores the layup' : 'scores';
@@ -226,7 +241,7 @@
       if (f && f.kind === 'swish') return;
       let best = null, bestScore = -1;
       for (const p of m.players) {
-        if (p.state === 'down' || p.state === 'shoot' || p.state === 'layup' || p.benched) continue;
+        if (p.state === 'down' || p.state === 'shoot' || p.state === 'layup' || p.benched || p.noPickT > 0) continue;
         if (f && f.kind === 'pass' && p === f.from && f.t < 0.25) continue;
         const hd = Math.hypot(p.x - ball.x, p.y - ball.y);
         const reachR = 0.55 + (p.in.stance ? 0.2 : 0) + (p.z > 0.1 ? 0.12 : 0) + (f && f.kind === 'pass' && f.to === p ? 0.35 : 0);
@@ -271,7 +286,7 @@
       const m = this.m;
       const from = f.from;
       m.ball.give(p, 'steal');
-      p.st.stl++; from.st.tov++; p.addAdren(14);
+      p.st.stl++; (from.st.tov++, GK.zoneEvent(from, 'tov')); p.addAdren(14); GK.zoneEvent(p, 'steal'); GK.memo('INT', p, from);
       GK.emit('banner', { text: 'STOLEN!', sub: nm(p) + ' reads the pass', kind: 'big' }); GK.emit('crowd', 'cheer'); GK.cine('steal', p);
       this.log(`${nm(p)} intercepts ${nm(from)}'s pass`);
       if (from.user) m.events.push({ kind: 'turnover', t: m.clock });
@@ -280,7 +295,8 @@
     resolveSteal(p) {
       const m = this.m, ball = m.ball, h = ball.holder;
       const fx = Math.cos(p.stealAng), fy = Math.sin(p.stealAng);
-      const inCone = (x, y, range) => { const dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy); return d < range && (dx * fx + dy * fy) / (d || 1) > Math.cos(Math.PI / 4); };
+      const grow = (1 + 0.25 * p.zoneK) * (1 + (p.radar.defence - 65) / 300);
+      const inCone = (x, y, range) => { const dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy); return d < range * grow && (dx * fx + dy * fy) / (d || 1) > Math.cos(Math.PI / 4 * (1 + 0.15 * p.zoneK)); };
       // a pass flying through your reach
       if (!h && ball.flight && ball.flight.kind === 'pass' && ball.flight.from.team !== p.team && inCone(ball.x, ball.y, 1.4) && ball.z < p.reach + 0.3) {
         if (Math.random() < 0.45 + p.rating('steal') / 220) { this.intercept(p, ball.flight); return; }
@@ -293,12 +309,18 @@
       let prob = 0.13 + (p.rating('steal') - h.rating('handle')) / 170 + (h.dribHold ? 0.18 : 0) + (h.state === 'gather' ? -0.07 : 0) + (!h.dribbling && h.state !== 'gather' ? -0.04 : 0) + (behind ? 0.12 : 0) - (h.zoneT > 0 ? 0.15 : 0) - (h.in.stance ? 0.12 : 0); // shielding the ball helps
       if (!ballIn) prob *= 0.3;
       if (Math.random() < GK.clamp(prob, 0.03, 0.75)) {
-        p.st.stl++; h.st.tov++; p.addAdren(14); h.addAdren(-5);
-        if (h.user) m.events.push({ kind: 'turnover', t: m.clock });
-        this.log(`${nm(p)} steals it from ${nm(h)}`);
-        GK.emit('banner', { text: 'STEAL!', sub: nm(p), kind: 'big' }); GK.emit('crowd', 'cheer'); GK.emit('sfx', 'steal'); GK.cine('steal', p);
-        if (Math.random() < 0.5) ball.give(p, 'steal');
-        else { ball.drop(h); ball.vx = fx * 1.8 + GK.rand(-0.6, 0.6); ball.vy = fy * 1.8 + GK.rand(-0.6, 0.6); ball.lastTouch = p; }
+        GK.emit('sfx', 'steal');
+        if (Math.random() < 0.65) { // clean: it's his
+          p.st.stl++; (h.st.tov++, GK.zoneEvent(h, 'tov')); p.addAdren(14); h.addAdren(-5); GK.zoneEvent(p, 'steal'); GK.memo('STL', p, h);
+          if (h.user) m.events.push({ kind: 'turnover', t: m.clock });
+          this.log(`${nm(p)} steals it from ${nm(h)}`);
+          GK.emit('banner', { text: 'STEAL!', sub: nm(p), kind: 'big' }); GK.emit('crowd', 'cheer'); GK.cine('steal', p);
+          ball.give(p, 'steal');
+        } else { // poked loose: a scramble — the handler can't grab it straight back
+          ball.drop(h); ball.vx = fx * 2.6 + GK.rand(-0.6, 0.6); ball.vy = fy * 2.6 + GK.rand(-0.6, 0.6); ball.vz = 1.2; ball.lastTouch = p;
+          ball.poke = { by: p, from: h }; h.noPickT = 0.55; h.stagger(0.2);
+          GK.emit('banner', { text: 'POKED LOOSE!', sub: nm(p), kind: 'ref' });
+        }
         return;
       }
       // missed the ball, hit the arm: reach-in foul?
@@ -340,7 +362,7 @@
     // ---------------------------------------------------------------- fouls & free throws
     foul(fouler, victim, kind) {
       const m = this.m, team = fouler.team, bonus = team.fouls >= 4; // the 5th team foul onwards = free throws
-      fouler.st.pf++; team.fouls++;
+      fouler.st.pf++; team.fouls++; GK.zoneEvent(fouler, 'foul');
       const offensive = kind === 'charge' || kind === 'moving screen';
       this.whistle(kind === 'charge' ? 'OFFENSIVE FOUL' : 'FOUL', `${nm(fouler)} — ${kind}${!offensive && bonus ? ' · bonus' : ''}`);
       this.log(`Foul on ${nm(fouler)} (${kind}), ${fouler.st.pf} personal`);
@@ -349,7 +371,7 @@
       if (fouler.st.pf >= 5) { GK.emit('banner', { text: 'FOULED OUT', sub: nm(fouler), kind: 'ref' }); fouler.fouledOut = true; }
       const ball = m.ball;
       if (offensive) {
-        if (ball.holder === fouler) fouler.st.tov++;
+        if (ball.holder === fouler) (fouler.st.tov++, GK.zoneEvent(fouler, 'tov'));
         if (C.half) { this.dead(1.2, { type: 'check', team: this.opp(team) }); return; }
         this.dead(1.2, { type: 'inbound', team: this.opp(team), spot: this.sideSpot(fouler.x, this.opp(team)) });
         return;
@@ -390,7 +412,7 @@
     // ---------------------------------------------------------------- violations
     violation(text, team, spot) {
       const m = this.m; if (m.phase === 'dead') return;
-      const h = m.ball.holder; if (h && h.team === team) h.st.tov++;
+      const h = m.ball.holder; if (h && h.team === team) (h.st.tov++, GK.zoneEvent(h, 'tov'));
       if (h && h.user) m.events.push({ kind: 'turnover', t: m.clock });
       this.whistle(text, `${team.def.short} turnover`);
       this.log(`${text} — ${team.def.name}`);
@@ -502,6 +524,7 @@
     grantTimeout(i) {
       const m = this.m, t = m.teams[i];
       t.timeouts--; m.phase = 'timeout'; this.opp(t).run = 0;
+      m.players.forEach((p) => { p.b1 = 100; p.b2 = Math.min(p.zoneT > 0 ? 150 : 100, p.b2 + 4); }); // a breather
       this.log(`Timeout ${t.def.name}`);
       GK.emit('timeout', t);
     }
@@ -553,7 +576,7 @@
       if (m.phase !== 'live') return;
       const h = ball.holder;
       // ---- out of bounds
-      if (h && !C.inBounds(h.x, h.y)) { this.whistle('OUT OF BOUNDS', `${h.team.def.short} turnover`); this.log(`${nm(h)} steps out of bounds`); h.st.tov++; if (h.user) m.events.push({ kind: 'turnover', t: m.clock }); this.dead(1.1, { type: 'inbound', team: this.opp(h.team), spot: { x: GK.clamp(h.x, -0.6, C.L + 0.6), y: GK.clamp(h.y, -0.6, C.W + 0.6) } }); return; }
+      if (h && !C.inBounds(h.x, h.y)) { this.whistle('OUT OF BOUNDS', `${h.team.def.short} turnover`); this.log(`${nm(h)} steps out of bounds`); (h.st.tov++, GK.zoneEvent(h, 'tov')); if (h.user) m.events.push({ kind: 'turnover', t: m.clock }); this.dead(1.1, { type: 'inbound', team: this.opp(h.team), spot: { x: GK.clamp(h.x, -0.6, C.L + 0.6), y: GK.clamp(h.y, -0.6, C.W + 0.6) } }); return; }
       const inFlight = ball.flight && (ball.flight.kind === 'shot' || ball.flight.kind === 'pass') && !ball.flight.free && !ball.flight.done;
       if (!h && ball.z < 0.35 && !inFlight && !C.inBounds(ball.x, ball.y) && ball.state !== 'dead') {
         const last = ball.lastTouch, team = last ? this.opp(last.team) : m.teams[0];

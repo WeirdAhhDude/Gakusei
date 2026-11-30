@@ -29,7 +29,7 @@
   I.window = function (u) {
     const lay = u.meterTf < 0.6, rt = lay ? u.rating('finish') : C().isThree(u.x, u.y, u.attackSide) ? u.rating('three') : u.rating('mid');
     const pen = GK.match.ref.contestOf(u).pen;
-    return { c: 0.86, w: GK.clamp((lay ? 0.11 : 0.075) + (rt - 60) / 900 - pen * 0.12 + (u.zoneT > 0 ? 0.04 : 0), 0.035, 0.16) };
+    return { c: 0.86, w: GK.clamp((lay ? 0.12 : 0.085) + (rt - 60) / 900 - pen * 0.12 + 0.05 * u.zoneK, 0.04, 0.17) };
   };
   const C = () => GK.COURT;
   I.releaseQ = function (u) {
@@ -39,15 +39,16 @@
     if (d < 0) return { q: f < 0.4 ? 0.05 : 0.3, label: 'EARLY' };
     return { q: 0.18, label: 'LATE' };
   };
-  I.power = () => GK.clamp((now() - I.passT0) / 0.9, 0.05, 1);
+  I.power = () => GK.clamp((now() - I.passT0) / 0.6, 0.05, 1); // full power in 0.6 s
   I.idealPower = (u, t) => GK.Ball.idealPower(Math.hypot(t.x - u.x, t.y - u.y));
 
   // ---------------------------------------------------------------- SHOOT / PASS / JUMP
   const U = () => (GK.match && !GK.match.user.benched && !GK.paused ? GK.match.user : null);
   const stickAng = (u) => { const s = I.stick.mag > 0.2 ? I.stick : I.kb().mag ? I.kb() : null; if (!s) return u.face; const w = R().s2w(s.x, s.y); return Math.atan2(w.y, w.x); };
+  const stickDir = () => { const s = I.stick.mag > 0.25 ? I.stick : I.kb().mag ? I.kb() : null; if (!s) return null; const w = R().s2w(s.x, s.y); return Math.atan2(w.y, w.x); };
   I.mainDown = function () {
     const u = U(); if (!u) return;
-    if (!u.hasBall) { I.mainRole = 'jump'; u.cone = { kind: 'jump', a: stickAng(u), r: 0.9 }; return; }
+    if (!u.hasBall) { I.mainRole = 'jump'; u.jump(stickDir()); return; } // you fly where the left stick points (centred = straight up)
     // a teammate picked: SHOOT is a pass (hold for power) — unless you pump-faked, then it's your shot again
     if (I.target && !I.target.benched && !(u.state === 'gather' && u.held)) {
       I.mainRole = 'pass'; I.mode = 'pass'; I.passHold = true; I.passT0 = now();
@@ -60,7 +61,7 @@
   };
   I.mainUp = function () {
     const u = U(); I.holdMain = false; if (!u) { I.passHold = false; return; }
-    if (I.mainRole === 'jump') { const a = u.cone ? u.cone.a : u.face; u.cone = null; u.jump(a); return; }
+    if (I.mainRole === 'jump') return;
     if (I.mainRole === 'pass') {
       I.passHold = false;
       const t = I.target; if (!t || !u.hasBall) return;

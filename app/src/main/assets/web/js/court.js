@@ -7,7 +7,7 @@
 (function (GK) {
   const C = GK.COURT;
   // P px per metre on the floor, ZS px per metre of height, CS how much bigger players are drawn
-  const V = (GK.view = { P: 14, ZS: 15, U0: -4.4, U1: 19.4, V0: -9.4, V1: 43 });
+  const V = (GK.view = { P: 16, ZS: 17, U0: -4.4, U1: 19.4, V0: -9.4, V1: 43 });
   const gym = (GK.gym = {});
 
   gym.build = function (home, away) {

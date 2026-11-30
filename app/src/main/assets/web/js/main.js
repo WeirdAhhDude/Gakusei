@@ -5,6 +5,7 @@
     document.querySelector('#hud').classList.remove('hidden');
     GK.paused = false;
     GK.newMatch(Object.assign({ seed: Date.now() }, opts));
+    if (!opts.autoplay && GK.music) { GK.music.stop(); GK.music.start(); }
   };
   GK.onPause = function () { if (GK.match && GK.match.phase !== 'over' && !document.querySelector('#modal').classList.contains('on')) GK.hud.pause(); };
   function boot() {

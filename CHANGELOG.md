@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.3.0: humans, two breaths, the Zone, duels
+
+- **Look and camera**
+  - High-school players: skin tones, hair colours and styles, eye colours. The rig is unchanged, and the dribble crosses hand to hand.
+  - Bigger court and a slightly closer camera. The camera always breathes and sways and rolls when you run, with wind streaks, and punches in on bursts and crossovers.
+  - Rings on the floor: a ring on whoever has the ball (white, blue dribbling, red untouchable, green gathered). A red glow shows when someone is inside a defender's field.
+- **Stamina:** two breaths. The 1st (quick, fast back) and the 2nd (the whole match, drains faster when the 1st is low, slow back). Successes and failures move the 2nd. Low 2nd means more injury risk.
+- **Adrenaline and the Zone**
+  - Adrenaline fades slower the higher it is and stays maxed once it maxes out.
+  - The Zone needs a play-style trigger: Ace, Defender, Playmaker or Emperor. Aware NPCs chase their own triggers.
+  - In the Zone: stat buffs everywhere, eye-coloured aura with two neon streaks, +50% 2nd breath, burns 2nd breath, weakens under 30% and ends under 10%. Teammates feed the player in the Zone and opponents double him.
+  - **Z** test button to enter the Zone.
+- **Duels:** 20% on dribble/defend engagements. Freeze, portraits and a short exchange, then memory, mental math, light pads, Stroop or tap circles against the opponent's strength. The winner bursts out; the loser is frozen.
+- **Radar:** 4-stat radar (shoot, speed, defence, handle) for everyone. Editable for you on the title screen; it affects windows, distances and breath costs. Players view in the pause menu.
+- **Controls**
+  - Jumps are quick up with a hang at the top and land properly, with a lunge where the left stick points.
+  - Rush + jump is faster and higher.
+  - Steals lunge at the ball.
+  - Chase-down blocks from behind work.
+  - A quicker green on the shot bar (harder), full pass power in 0.6 s, pump fake at 0.5 s (repeatable).
+  - Crossover distance nerfed a little.
+- **Fixes:** "STEAL!" showed while the ball went back to the handler. Now a poke is a loose ball the handler can't grab straight back, and the steal only counts if the defense recovers.
+- **AI:** wider, smarter spacing (with bunches from screens and cuts) and decent floor IQ for everyone.
+- **Behind the scenes**
+  - Music system: shuffled playlist, Zone track, ducking. The files go in `web/music/`.
+  - Scenario codes saved with each game for the future AI layer.
+
 ## 0.2.0: portrait, animal students, 2K shooting
 
 - **View and layout**

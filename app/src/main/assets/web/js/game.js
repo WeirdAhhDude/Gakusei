@@ -11,6 +11,7 @@
     // 1v1, 2v2 and 3v3 are played on one basket (FIBA 3x3 style: 12 s shot clock, clear the ball)
     C.half = n <= 3; C.xMin = C.half ? C.L / 2 : 0;
     const homeAll = GK.ROSTER_HOME.map((d) => JSON.parse(JSON.stringify(d)));
+    const you = homeAll.find((d) => d.user); if (you && GK.settings.radar) GK.applyRadar(you.r, GK.settings.radar); // your radar
     const awayAll = GK.makeOpponents(opts.seed);
     const dShift = diff === 'easy' ? -7 : diff === 'hard' ? 6 : 0;
     awayAll.forEach((d) => { for (const k in d.r) if (k !== 'height') d.r[k] = GK.clamp(d.r[k] + dShift, 10, 97); d.brain.iq = GK.clamp(d.brain.iq + dShift / 60, 0.1, 0.95); });
@@ -24,7 +25,7 @@
     const m = {
       settings: opts, teamSize: n, half: C.half, period: 1, clock: (opts.minutes || 2) * 60, shotFull: C.half ? 12 : 24, shotClock: C.half ? 12 : 24, time: 0, poss: -1,
       phase: 'dead', deadT: 1.2, next: C.half ? { type: 'check', team: null } : { type: 'tip' }, log: [], events: [], fx: [], floats: [], netT: [0, 0], shake: 0, slow: 1, slowSeq: [], zoom: 1, flash: 0, camFlashT: 0,
-      cam: { u: C.W / 2, v: C.L / 2 }, autoplay: !!opts.autoplay, userIdleT: 0, userBenchT: 0, contactCd: new Map(), cleared: true,
+      cam: { u: C.W / 2, v: C.L / 2 }, autoplay: !!opts.autoplay, userIdleT: 0, userBenchT: 0, contactCd: new Map(), cleared: true, memo: [], kickZ: 0, wind: [], possId: 0,
     };
     const mkTeam = (i, def, attack, all, start) => {
       const t = { i, def, attack, score: 0, fouls: 0, timeouts: 2, run: 0 };
@@ -108,14 +109,61 @@
   };
 
   // ================================================================ events → effects
+  // ---------------------------------------------------------------- the Zone
+  // max adrenaline (it stays maxed once reached) + your style's trigger:
+  //   Ace: over 60% of the team's points · Defender: 3 blocks/steals in a row without fouling ·
+  //   Playmaker: 3 assists in a row without a turnover · Emperor: drop 2 different defenders with dribble moves in one
+  //   possession, then score or assist right away
+  const trig = (p, st) => {
+    const T = p.trig;
+    if (st === 'ace') return p.team.score >= 8 && p.st.pts / p.team.score > 0.6;
+    if (st === 'defender') return T.defender >= 3;
+    if (st === 'playmaker') return T.playmaker >= 3;
+    if (st === 'emperor') return !!T.emperorDone;
+    return false;
+  };
+  GK.zoneTrig = trig;
+  GK.zoneCheck = function (p) {
+    const m = GK.match; if (!m || !p || p.zoneT > 0 || p.adren < 100 || p.b2 < 30 || p.benched) return;
+    const st = (p.d.styles || []).find((k) => trig(p, k));
+    if (st) { p.zoneStyle = st; GK.emit('zone', p); }
+  };
+  // every success / failure goes through here: zone triggers, and the second breath (wins lift it, losses cost it)
+  GK.zoneEvent = function (p, kind, other) {
+    const m = GK.match; if (!m || !p || !p.trig) return;
+    const T = p.trig;
+    const emperorFinish = () => { const e = T.emperor; if (e && e.poss === m.possId && e.drops.size >= 2 && m.time - e.t < 6) T.emperorDone = true; };
+    switch (kind) {
+      case 'steal': case 'block': T.defender++; p.breath2(1.5); break;
+      case 'foul': T.defender = 0; break;
+      case 'assist': T.playmaker++; p.breath2(1.5); emperorFinish(); break;
+      case 'tov': T.playmaker = 0; T.emperor = null; p.breath2(-3); break;
+      case 'miss': p.breath2(-1.5); break;
+      case 'score': p.breath2(1.5); emperorFinish(); break;
+      case 'drop': if (!T.emperor || T.emperor.poss !== m.possId) T.emperor = { poss: m.possId, drops: new Set(), t: m.time }; T.emperor.drops.add(other && other.id); T.emperor.t = m.time; p.breath2(1); break;
+    }
+    GK.zoneCheck(p);
+  };
+  // a compact code for every notable thing that happens between two people — what a future AI layer reads to remember
+  // ("ANK you yamada" = you broke Yamada's ankles). Saved with the game in the career log.
+  GK.memo = function (code, a, b) { const m = GK.match; if (!m || !m.memo) return; m.memo.push({ c: code, a: a && a.id, b: b && b.id, t: Math.round(m.clock), s: m.teams[0].score + '-' + m.teams[1].score }); };
+  // test hook: drop yourself into the Zone
+  GK.zoneForce = function (p) { p = p || (GK.match && GK.match.user); if (!p || p.zoneT > 0) return; p.adren = 100; p.adrenLock = true; if (p.b2 < 30) p.b2 = 60; p.zoneStyle = (p.d.styles || [])[0] || 'ace'; GK.emit('zone', p); };
   GK.on('zone', (p) => {
     const m = GK.match; if (!m || p.zoneT > 0) return;
-    p.zoneT = 16; p.adren = 100;
-    GK.cine('zone', p);
-    GK.emit('banner', { text: p.user ? 'ZONE' : `${p.name.replace(/ #\d+$/, '')} — ZONE`, sub: p.user ? 'ゾーン — everything slows down' : 'ゾーン', kind: 'zone' });
+    p.zoneT = 1; p.adren = 100; p.adrenLock = true;
+    p.b2 = Math.min(150, p.b2 + 50); // the Zone hands you +50% of your second breath
+    p.trig.defender = 0; p.trig.playmaker = 0; p.trig.emperorDone = false; p.trig.emperor = null;
+    GK.cine('zone', p); GK.memo('ZON', p);
+    const st = GK.STYLES[p.zoneStyle] ? GK.STYLES[p.zoneStyle].label : '';
+    GK.emit('banner', { text: p.user ? 'ZONE' : `${p.name.replace(/ #\d+$/, '')} — ZONE`, sub: 'ゾーン' + (st ? ' · ' + st : ''), kind: 'zone' });
     GK.emit('sfx', 'zone');
-    m.ref.log(`${p.user ? 'You enter' : p.name + ' enters'} the Zone`);
+    m.ref.log(`${p.user ? 'You enter' : p.name + ' enters'} the Zone${st ? ' (' + st + ')' : ''}`);
+    // everyone on the floor knows
+    m.players.filter((o) => !o.user && o !== p && Math.random() < 0.5).slice(0, 2).forEach((o) => o.say(o.team === p.team ? GK.pick(['Feed him!', 'He\'s locked in!', 'Give it to him!']) : GK.pick(['He\'s in the Zone!', 'Double him!', 'Watch out—']), 1.4));
   });
+  GK.on('zoneEnd', (p) => { const m = GK.match; if (!m) return; m.ref.log(`${p.user ? 'You fall' : p.name + ' falls'} out of the Zone`); if (p.user) GK.emit('toast', 'You fall out of the Zone — second breath spent'); });
+  GK.on('kick', (k) => { const m = GK.match; if (!m) return; m.kickZ = Math.max(m.kickZ, k); m.shake = Math.max(m.shake, k * 1.6); });
   GK.on('cramp', (p) => { const m = GK.match; if (!m) return; p.say(p.user ? 'Ngh— my leg…' : GK.pick(['Ah— cramp…', 'My calf…!', 'I think I got a cramp…']), 2); m.events.push({ kind: 'cramp', who: p, t: m.clock }); if (p.user) GK.emit('banner', { text: 'CRAMP', sub: 'You pushed too hard — rest at a timeout', kind: 'ref' }); });
   GK.on('net', (side) => { if (GK.match) GK.match.netT[side] = 1; });
   GK.on('shake', (n) => { if (GK.match) GK.match.shake = Math.max(GK.match.shake, n); });
@@ -145,7 +193,7 @@
     const m = GK.match;
     const dtReal = Math.min(0.1, (now - (last || now)) / 1000); last = now;
     if (!m) return;
-    if (!GK.paused) {
+    if (!GK.paused && !GK.freeze) {
       // slow motion sequence (hitstop, then slow-mo)
       if (m.slowSeq.length) { m.slow = m.slowSeq[0][0]; m.slowSeq[0][1] -= dtReal; if (m.slowSeq[0][1] <= 0) m.slowSeq.shift(); }
       else m.slow = 1;
@@ -158,6 +206,7 @@
     }
     render(m, dtReal);
     GK.hud && GK.hud.frame(m, dtReal);
+    GK.music && GK.music.update(m, dtReal);
   };
   // test hook: run the simulation as fast as possible (no rendering)
   GK.simulate = function (secs) {
@@ -171,7 +220,8 @@
     GK.ai.update(m, dt);
     m.possT = (m.possT || 0) + dt;
     for (const p of m.players) p.update(dt);
-    for (const t of m.teams) for (const b of t.bench) { b.stamina = Math.min(100, b.stamina + dt * 1.6); b.lowT = 0; if (b.injT > 0) b.injT = Math.max(0, b.injT - dt * 2); if (b.cramp && b.stamina > 90 && !b.user) b.cramp = Math.random() < 0.999; }
+    if (GK.qte && !m.autoplay && !GK.simulating) GK.qte.check(m, dt);
+    for (const t of m.teams) for (const b of t.bench) { b.b1 = Math.min(100, b.b1 + dt * 20); b.b2 = Math.min(100, b.b2 + dt * 0.5); b.lowT = 0; if (b.injT > 0) b.injT = Math.max(0, b.injT - dt * 2); if (b.cramp && b.stamina > 90 && !b.user) b.cramp = Math.random() < 0.999; }
     collide(m, dt);
     m.ball.update(dt);
     m.ref.update(dt);
@@ -258,7 +308,9 @@
     for (const p of m.players) {
       if (p.stamina < 22 && p.speed > 3 && Math.random() < dt * 4) m.fx.push({ kind: 'sweat', x: p.x, y: p.y, z: p.height * 1.05, vx: GK.rand(-0.6, 0.6), vy: GK.rand(-0.3, 0.3), vz: GK.rand(0.5, 1.4), t: 0, life: 0.5 });
       if (p.zoneT > 0 && Math.random() < dt * 22) m.fx.push({ kind: 'spark', x: p.x + GK.rand(-0.3, 0.3), y: p.y + GK.rand(-0.2, 0.2), z: GK.rand(0, p.height), vx: 0, vy: 0, vz: GK.rand(0.6, 1.6), t: 0, life: 0.5 });
-      if (p.zoneT > 0 || (p.rushT > 0 && p.speed > 5)) { p.trail = p.trail || []; p.trail.push({ x: p.x, y: p.y, z: p.z, t: 0.25 }); }
+      if ((p.rushT > 0 && p.speed > 5)) { p.trail = p.trail || []; p.trail.push({ x: p.x, y: p.y, z: p.z, t: 0.25 }); }
+      if (p.zoneT > 0) { p.ztr = p.ztr || []; p.ztr.push({ x: p.x, y: p.y, z: p.z, t: 0.5 }); }
+      if (p.ztr) { p.ztr.forEach((t) => (t.t -= dt)); p.ztr = p.ztr.filter((t) => t.t > 0).slice(-16); }
       if (p.trail) { p.trail.forEach((t) => (t.t -= dt)); p.trail = p.trail.filter((t) => t.t > 0).slice(-6); }
       if (p.greenT > 0) p.greenT -= dt;
     }
@@ -270,7 +322,7 @@
   R.init = function (canvas) { cv = canvas; ctx = cv.getContext('2d'); R.resize(); window.addEventListener('resize', R.resize); };
   R.resize = function () {
     const W = window.innerWidth, H = window.innerHeight;
-    const k = Math.max(1, Math.min(W / 252, H / 300));
+    const k = Math.max(1, Math.min(W / 236, H / 290)); // a little closer than before
     R.k = k; cv.width = Math.round(W / k); cv.height = Math.round(H / k);
     cv.style.width = W + 'px'; cv.style.height = H + 'px';
     R.sx = W / cv.width; R.sy = H / cv.height;
@@ -295,7 +347,7 @@
   }
   R.proj = (m, x, y, z = 0) => { const q = R.uv(x, y), o = m._o || camOrigin(m); return { x: (q.u - o.u0) * V.P + (m._shx || 0), y: (q.v - o.v0) * V.P - z * V.ZS + (m._shy || 0) }; };
   R.projUV = (m, u, v, z = 0) => { const o = m._o || camOrigin(m); return { x: (u - o.u0) * V.P + (m._shx || 0), y: (v - o.v0) * V.P - z * V.ZS + (m._shy || 0) }; };
-  R.toScreen = (m, x, y, z = 0) => { const p = R.proj(m, x, y, z), Z = R.zoom; return { x: Z.ox + (p.x * R.sx - Z.ox) * Z.z, y: Z.oy + (p.y * R.sy - Z.oy) * Z.z }; };
+  R.toScreen = (m, x, y, z = 0) => { const p = R.proj(m, x, y, z), Z = R.zoom; return { x: Z.ox + (p.x * R.sx - Z.ox) * Z.z + (Z.sx || 0), y: Z.oy + (p.y * R.sy - Z.oy) * Z.z + (Z.sy || 0) }; };
 
   const silCache = new WeakMap();
   function silhouette(img, col) {
@@ -317,7 +369,10 @@
     if (pose === 'pass' && p.passTarget) aim = R.w2sAng(Math.atan2(p.passTarget.y - p.y, p.passTarget.x - p.x));
     if (vw.flip) aim = Math.PI - aim;
     const bounce = pose === 'dribble' ? GK.clamp((ball.z - 0.12) / (p.height * 0.5), 0, 1) : 0;
-    p._rig = S.compose(p._cv, p.look, { view: vw.view, pose: pose === 'down' ? 'idle' : pose, t: m.time + p.d.num * 0.37, phase: p.anim * Math.PI / 2.4, stride: GK.clamp(p.speed / 4.2, 0, 1), aim, bounce });
+    // the dribbling hand is whichever side the ball is on, on screen
+    let dribL = false;
+    if (pose === 'dribble') { const left = R.proj(m, ball.x, ball.y, 0).x < R.proj(m, p.x, p.y, 0).x; dribL = vw.flip ? !left : left; }
+    p._rig = S.compose(p._cv, p.look, { view: vw.view, pose: pose === 'down' ? 'idle' : pose, t: m.time + p.d.num * 0.37, phase: p.anim * Math.PI / 2.4, stride: GK.clamp(p.speed / 4.2, 0, 1), aim, bounce, dribL });
     p._vw = vw; p._pose = pose;
   }
 
@@ -370,10 +425,21 @@
         cone(p, a, 2.4, busy ? '255,120,90' : '255,255,255', p.user ? 0.22 : 0.16);
       }
     }
+    // ---- who's being guarded: inside an opponent's steal cone or defensive stance field → red glow
+    for (const p of players) p._hot = (p.hasBall || p.user) && contested(m, p);
+    // ---- the ball: a ring on whoever has it — white holding, blue dribbling (open to a steal), red untouchable
+    //      (crossover window), green gathered to shoot; a red rim when he's being pressed
+    const hb = ball.holder;
+    if (hb && !hb.benched) {
+      const s = proj(hb.x, hb.y, 0), col = hb.state === 'gather' || hb.state === 'shoot' || hb.state === 'layup' ? '#6aff8a' : hb.invulnT > 0 ? '#ff5a4a' : hb.dribbling ? '#5aa8ff' : '#ffffff';
+      if (hb._hot) { ctx.strokeStyle = `rgba(255,60,40,${0.6 + Math.sin(m.time * 14) * 0.3})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(Math.round(s.x) + 0.5, Math.round(s.y) + 0.5, 11, 4.8, 0, 0, Math.PI * 2); ctx.stroke(); }
+      ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(Math.round(s.x) + 0.5, Math.round(s.y) + 0.5, 10, 4.2, 0, 0, Math.PI * 2); ctx.stroke(); ctx.lineWidth = 1;
+    }
     // ---- you (yellow ring), your pass target (its colour), your defensive assignment
     const u = m.user, tgt = GK.input && GK.input.target;
     if (u && !u.benched) {
       const s = proj(u.x, u.y, 0);
+      if (u._hot && !u.hasBall) { ctx.strokeStyle = `rgba(255,60,40,${0.6 + Math.sin(m.time * 14) * 0.3})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(Math.round(s.x) + 0.5, Math.round(s.y) + 0.5, 9, 3.9, 0, 0, Math.PI * 2); ctx.stroke(); ctx.lineWidth = 1; }
       ctx.strokeStyle = 'rgba(255,216,74,0.95)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(Math.round(s.x) + 0.5, Math.round(s.y) + 0.5, 8, 3.4, 0, 0, Math.PI * 2); ctx.stroke();
       if (!u.onOffense && u.man && m.phase === 'live') { const s2 = proj(u.man.x, u.man.y, 0); ctx.strokeStyle = 'rgba(255,216,74,0.22)'; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s2.x, s2.y); ctx.stroke(); ctx.setLineDash([]); }
       if (tgt && !tgt.benched) {
@@ -414,6 +480,7 @@
         ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); ctx.stroke();
       }
     }
+    drawWind(m, dtReal);
     // ---- meters for you: the shot release bar (2K style) and the pass power bar
     if (u && !u.benched) drawMeters(m, u, proj);
     // ---- impact flash, zone tint, vignette
@@ -424,16 +491,48 @@
     applyZoom(m, dtReal);
   }
 
-  // punch-in zoom: a CSS scale on the crisp canvas, centred on the action
+  // is p inside an opponent's steal cone / defensive stance field right now?
+  function contested(m, p) {
+    for (const o of m.players) {
+      if (o.team === p.team || o.benched || o.state === 'down') continue;
+      const dx = p.x - o.x, dy = p.y - o.y, d = Math.hypot(dx, dy); if (d > 2.2) continue;
+      const grow = (1 + 0.25 * o.zoneK) * (1 + (o.radar.defence - 65) / 300), a = Math.atan2(dy, dx);
+      if (o.cone && o.cone.kind === 'steal' && d < o.cone.r * grow && Math.abs(GK.angDiff(o.cone.a, a)) < Math.PI / 4) return true;
+      if (o.state === 'steal' && d < 1.4 * grow) return true;
+      if (o.in.stance && d < 1.3 * grow && Math.abs(GK.angDiff(o.face, a)) < Math.PI / 3) return true;
+    }
+    return false;
+  }
+  // the camera is alive: it always breathes a little, sways harder when you run, punches in on bursts, rolls into turns.
+  // Plus the cinematic punch-in zoom (a CSS transform on the crisp canvas, centred on the action).
   function applyZoom(m, dt) {
     const Z = R.zoom; let target = 1, at = null;
     if (m.cine) { const c = m.cine, inT = Math.min(1, c.t / 0.12), outT = Math.min(1, Math.max(0, (c.dur - c.t) / 0.35)); target = 1 + (c.zoom - 1) * Math.min(inT, outT); at = c.at; }
+    m.kickZ = Math.max(0, (m.kickZ || 0) - dt * 3.5);
+    target *= 1 + m.kickZ * 0.045;
     Z.z += (target - Z.z) * Math.min(1, dt * 14);
+    const u = m.user && !m.user.benched ? m.user : null;
+    if (!at && u) at = u;
     if (at) { const s = R.proj(m, at.x, at.y, (at.z || 0) + 1); Z.ox = GK.lerp(Z.ox, s.x * R.sx, 0.3); Z.oy = GK.lerp(Z.oy, s.y * R.sy, 0.3); }
-    if (Math.abs(Z.z - 1) < 0.002) Z.z = 1;
+    const t = performance.now() / 1000, run = u ? GK.clamp((u.speed - 1.5) / 3.5, 0, 1) : 0;
+    const amp = 1 + run * 3.2;
+    Z.sx = Math.sin(t * 0.7) * amp + Math.sin(t * 2.1) * amp * 0.35 * run;
+    Z.sy = Math.cos(t * 0.53) * amp * 0.6 + Math.abs(Math.sin(t * 7.5)) * run * 1.6;
+    const lat = u ? R.w2s(u.vx, u.vy).x : 0, rollT = GK.clamp(lat * 0.09, -0.5, 0.5) + Math.sin(t * 0.4) * 0.12;
+    Z.roll = GK.lerp(Z.roll || 0, rollT, Math.min(1, dt * 4));
     cv.style.transformOrigin = `${Math.round(Z.ox)}px ${Math.round(Z.oy)}px`;
-    cv.style.transform = Z.z === 1 ? '' : `scale(${Z.z.toFixed(3)})`;
+    cv.style.transform = `translate(${Z.sx.toFixed(1)}px, ${Z.sy.toFixed(1)}px) rotate(${Z.roll.toFixed(2)}deg) scale(${Z.z.toFixed(3)})`;
     document.querySelector('#game').classList.toggle('cine', !!(m.cine && m.cine.letter));
+  }
+  // wind: streaks rushing past when you run flat out
+  function drawWind(m, dt) {
+    const u = m.user; if (!u || u.benched) { m.wind.length = 0; return; }
+    const sp = u.speed, dir = R.w2s(u.vx, u.vy), L = Math.hypot(dir.x, dir.y) || 1;
+    if (sp > 3.8 && Math.random() < dt * (sp - 3) * 14) m.wind.push({ x: Math.random() * cv.width, y: Math.random() * cv.height, dx: -dir.x / L, dy: -dir.y / L, len: 8 + Math.random() * 14, life: 0.35, t: 0, v: 160 + sp * 30 });
+    for (const w of m.wind) { w.t += dt; w.x += w.dx * w.v * dt; w.y += w.dy * w.v * dt; }
+    m.wind = m.wind.filter((w) => w.t < w.life).slice(-40);
+    ctx.lineWidth = 1;
+    for (const w of m.wind) { const a = Math.sin(Math.PI * w.t / w.life) * 0.35; ctx.strokeStyle = `rgba(255,255,255,${a})`; ctx.beginPath(); ctx.moveTo(w.x, w.y); ctx.lineTo(w.x + w.dx * w.len, w.y + w.dy * w.len); ctx.stroke(); }
   }
 
   function drawPlayer(m, p, proj) {
@@ -450,12 +549,25 @@
       ctx.save(); ctx.globalAlpha = 0.28 * t.t / 0.25; ctx.translate(Math.round(ts.x), Math.round(ts.y)); ctx.scale(fs, 1);
       ctx.drawImage(silhouette(img, p.zoneT > 0 ? '#7ad0ff' : '#ffffff'), -S.FX, -S.FY); ctx.restore();
     }
+    // the Zone: two neon streaks off the eyes, trailing where you've been
+    if (p.ztr && p.ztr.length > 1) {
+      const col = p.look.eye || '#5ab8ff', eyeY = rig.top + 6;
+      for (const off of [-2, 2]) {
+        for (let i = 1; i < p.ztr.length; i++) {
+          const a = p.ztr[i - 1], b = p.ztr[i], sa = proj(a.x, a.y, a.z), sb = proj(b.x, b.y, b.z), al = (i / p.ztr.length) * (p.zoneT > 0 ? 0.9 : 0.4);
+          ctx.globalAlpha = al * 0.35; ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sa.x + off, sa.y + eyeY); ctx.lineTo(sb.x + off, sb.y + eyeY); ctx.stroke();
+          ctx.globalAlpha = al; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(sa.x + off, sa.y + eyeY); ctx.lineTo(sb.x + off, sb.y + eyeY); ctx.stroke();
+        }
+      }
+      ctx.globalAlpha = 1;
+    }
     const held = m.ball.holder === p;
     if (held && rig.ballBehind) drawBall(m, proj, { X, Y, p });
     ctx.save(); ctx.translate(X, Y);
     if (pose === 'down') { ctx.rotate(Math.cos(R.w2sAng(p.face)) > 0 ? -Math.PI / 2 : Math.PI / 2); ctx.translate(S.CH * 0.22, 0); }
     ctx.scale(fs, 1);
-    if (p.zoneT > 0) { const sil = silhouette(img, '#5ab8ff'); ctx.globalAlpha = 0.65 + Math.sin(m.time * 20) * 0.2; for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ctx.drawImage(sil, -S.FX + ox, -S.FY + oy); ctx.globalAlpha = 1; }
+    if (p.zoneT > 0) { const sil = silhouette(img, p.look.eye || '#5ab8ff'); ctx.globalAlpha = (0.65 + Math.sin(m.time * 20) * 0.2) * (p.zoneK < 1 ? 0.6 : 1); for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ctx.drawImage(sil, -S.FX + ox, -S.FY + oy); ctx.globalAlpha = 1; }
+    if (p._hot) { const sil = silhouette(img, '#ff3a2a'); ctx.globalAlpha = 0.55 + Math.sin(m.time * 14) * 0.3; for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ctx.drawImage(sil, -S.FX + ox, -S.FY + oy); ctx.globalAlpha = 1; }
     if (p.greenT > 0) { const sil = silhouette(img, '#7cff8a'); ctx.globalAlpha = p.greenT; for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ctx.drawImage(sil, -S.FX + ox, -S.FY + oy); ctx.globalAlpha = 1; }
     ctx.drawImage(img, -S.FX, -S.FY);
     // gathered to shoot/pass: pulses white (that's your cue to contest)
@@ -515,7 +627,7 @@
     if (held) {
       const { X, Y, p } = held, rig = p._rig, fs = p._vw.flip ? -1 : 1;
       sx = X + rig.hx * fs;
-      if (p._pose === 'dribble') { const g = proj(p.x, p.y, 0); sy = Math.round(g.y) + (p._vw.view === 'front' ? 1 : p._vw.view === 'back' ? -1 : 0) - b.z * V.ZS * 1.1; }
+      if (p._pose === 'dribble') { const g = proj(p.x, p.y, 0), gb = proj(b.x, b.y, 0); sx = gb.x; sy = Math.round(g.y) + (p._vw.view === 'front' ? 1 : p._vw.view === 'back' ? -1 : 0) - b.z * V.ZS * 1.1; } // crosses hand to hand
       else sy = Y + rig.hy - 1;
     } else { const s = proj(b.x, b.y, b.z); sx = s.x; sy = s.y; }
     const r = b.z > 3.4 ? 4 : b.z > 2.1 ? 3 : 2;

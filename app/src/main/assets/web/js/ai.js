@@ -20,7 +20,7 @@
     let prob = d < 1.8 ? 0.62 + (r('finish') - 60) / 160 : d < 3 ? 0.56 + (r('mid') - 60) / 180 : !three ? 0.5 - (d - 3) * 0.012 + (r('mid') - 60) / 170 : d < 8.2 ? 0.385 - (d - 6.75) * 0.03 + (r('three') - 60) / 160 : 0.12;
     prob += open < 0.8 ? -0.18 : open < 1.4 ? -0.1 : open < 2.2 ? -0.03 : 0.04;
     if (p.stamina < 25) prob -= 0.05;
-    if (p.zoneT > 0) prob += 0.15;
+    if (p.zoneT > 0) prob += 0.15 * p.zoneK;
     let v = Math.max(0, prob) * (three ? 3 : 2);
     // a three is a coin flip: real players take it open, or if they're shooters — contested threes are bad shots
     if (three) v -= 0.16 + (open < 1.6 ? 0.3 : 0) - (r('three') - 60) / 90;
@@ -36,6 +36,9 @@
     }
     return GK.clamp(risk, 0, 1);
   };
+  // aware players with near-max adrenaline play toward their own Zone trigger
+  const chasing = (p, st) => p.d.zoneAware && !p.user && (p.d.styles || []).includes(st) && p.adren >= 70 && !(p.zoneT > 0);
+  A.chasing = chasing;
   A.openTeammates = (p) => mates(p).map((o) => ({ p: o, openness: A.openness(o), value: A.shotValue(o) })).sort((a, b) => b.value - a.value);
   const listens = (p, extra = 0) => {
     const b = p.brain, m = M(), myScore = p.team.score - M().teams[1 - p.team.i].score;
@@ -46,10 +49,10 @@
 
   // ---------------------------------------------------------------- formations (relative to the attacking hoop)
   const FORM = {
-    5: [[7.8, 0], [6.3, -4.7], [6.3, 4.7], [0.9, -6.3], [2.0, 2.7]],
-    4: [[7.6, 0], [5.8, -4.9], [5.8, 4.9], [2.0, 2.6]],
-    3: [[7.4, 0], [5.6, -5.0], [2.2, 3.0]],
-    2: [[7.4, 0], [5.2, -4.6]],
+    5: [[8.2, 0.6], [6.9, -5.4], [6.4, 5.6], [1.0, -6.6], [2.6, 3.4]],
+    4: [[8.0, 0], [6.2, -5.4], [6.0, 5.5], [2.2, 3.0]],
+    3: [[7.8, 0], [5.9, -5.4], [2.4, 3.4]],
+    2: [[7.6, 0], [5.6, -5.0]],
     1: [[7.2, 0]],
   };
   const POS_ORDER = { PG: 0, G: 0, SG: 1, SF: 2, F: 2, PF: 3, C: 4 };
@@ -243,7 +246,7 @@
     const sc = m.shotClock, urgency = sc < 4 ? 1 : sc < 8 ? 0.35 : 0;
     const noise = () => (Math.random() - 0.5) * (1.1 - b.iq) * 0.5;
     let best = { kind: 'hold', v: 0.55 + (tac.pace < 0.3 && sc > 10 ? 0.25 : 0) + noise() };
-    const sv = A.shotValue(p) + b.greed * 0.28 + urgency * 0.7 + noise() - (m.possT < 1.5 ? 0.25 : 0) + (ts.until.shootIt ? 0.35 : 0) - (tac.passBias || 0) * 0.5;
+    const sv = A.shotValue(p) + b.greed * 0.28 + urgency * 0.7 + noise() - (m.possT < 1.5 ? 0.25 : 0) + (ts.until.shootIt ? 0.35 : 0) - (tac.passBias || 0) * 0.5 + (chasing(p, 'ace') ? 0.25 : 0) - (chasing(p, 'playmaker') ? 0.2 : 0) + (p.zoneT > 0 ? 0.2 : 0);
     if (sv > 0.95 && sv > best.v) best = { kind: 'shoot', v: sv };
     // passes
     for (const o of mates(p)) {
@@ -253,6 +256,8 @@
       if (risk > 0.5 && urgency < 1) continue;
       let v = A.shotValue(o) * (1 - risk * 0.9) - risk * 0.5 + (tac.passBias || 0) - d * 0.015 - b.greed * 0.22 + noise();
       if (o.user && ts.until.feedUser) v += 0.45;
+      if (o.zoneT > 0) v += 0.55;                    // he's in the Zone: get him the ball
+      if (chasing(p, 'playmaker') && A.shotValue(o) > 0.9) v += 0.3;
       if (o.user && ts.until.callBall && ts.callBallFrom === 'user') v += 0.5;
       if (tac.inside && (o.d.pos === 'C' || o.d.pos === 'PF') && C.distHoop(o.x, o.y, side) < 3.5) v += 0.3;
       if (A.openness(o) > 3) v += 0.12;
@@ -278,6 +283,7 @@
     const wob = { x: s.x + Math.cos(m.time * 0.9 + p.d.num) * 1.4, y: s.y + Math.sin(m.time * 0.7 + p.d.num) * 1.8 };
     if (ts.screen && ts.screen.for === p && ts.screen.set) { const sc0 = ts.screen.by; wob.x = sc0.x + dir * 1.2; wob.y = sc0.y + (sc0.y > p.y ? 1.8 : -1.8); }
     p.ai.goal = { x: GK.clamp(wob.x, 1, C.L - 1), y: GK.clamp(wob.y, 1.2, C.W - 1.2), sprint: false };
+    if (def && dDef < 1.1 && chasing(p, 'emperor') && Math.random() < 0.3 && p.stamina > 20) p.dribbleMove(Math.atan2(C.hoopY - p.y, hx - p.x) + (Math.random() < 0.5 ? 1.1 : -1.1));
     if (def && dDef < 0.9 && p.rating('handle') > 60 && Math.random() < 0.12 && p.stamina > 20) p.dribbleMove(Math.atan2(wob.y - p.y, wob.x - p.x) + (Math.random() < 0.5 ? 1 : -1));
     if (def && def.state === 'steal' && dDef < 1.3 && p.stamina > 10) p.dribbleMove(Math.atan2(p.y - def.y, p.x - def.x));
   }
@@ -318,7 +324,9 @@
     if (tac.inside && (p.d.pos === 'C' || p.d.pos === 'PF')) s = { x: hx + dir * 2.2, y: C.hoopY + (p.y < C.hoopY ? -1.8 : 1.8) };
     // drift a little around the spot, sprint if far (transition)
     const far = Math.hypot(s.x - p.x, s.y - p.y);
-    p.ai.goal = { x: s.x + Math.sin(m.time * 0.6 + p.d.num) * 0.6, y: s.y + Math.cos(m.time * 0.5 + p.d.num) * 0.6, sprint: far > 5 && (tac.pace > 0.4 || p.brain.hustle > 0.5) };
+    let gx = s.x + Math.sin(m.time * 0.6 + p.d.num) * 0.9, gy = s.y + Math.cos(m.time * 0.5 + p.d.num) * 0.9;
+    for (const o of mates(p)) { const dx = gx - o.x, dy = gy - o.y, d = Math.hypot(dx, dy); if (d < 2.6 && d > 0.01 && !(ts.screen && (ts.screen.by === p || ts.screen.by === o))) { gx += dx / d * (2.6 - d) * 0.8; gy += dy / d * (2.6 - d) * 0.8; } }
+    p.ai.goal = { x: GK.clamp(gx, (C.xMin || 0) + 0.6, C.L - 0.6), y: GK.clamp(gy, 0.6, C.W - 0.6), sprint: far > 5 && (tac.pace > 0.4 || p.brain.hustle > 0.5) };
     // ask for the ball when open (greedy players ask more, quiet ones less)
     if (h && h !== p && A.openness(p) > 2.6 && A.shotValue(p) > 0.85 && Math.random() < 0.06 + p.brain.greed * 0.12 && !p.bubble) p.say(GK.pick(GK.SHOUTS.ball), 1);
   }
@@ -337,6 +345,11 @@
     if (Math.abs(p.x - hx) > Math.abs(ballX - hx) + 1.5) { // the ball is between you and your own basket: get back
       p.ai.goal = { x: GK.lerp(ballX, hx, 0.45), y: GK.lerp(h ? h.y : ball.y, hy, 0.4), sprint: p.brain.hustle > 0.35 || focus > 0 };
       return;
+    }
+    // the ball handler is in the Zone: the closest free defender comes to double him
+    if (h && h.team !== p.team && h.zoneT > 0 && h !== man && GK.dist(p, h) < 6.5) {
+      const dbl = m.players.filter((o) => o.team === p.team && o.man !== h && !o.user && !o.benched).sort((a, c) => GK.dist(a, h) - GK.dist(c, h))[0];
+      if (dbl === p) { const a = Math.atan2(hy - h.y, hx - h.x) + 0.6; p.ai.goal = { x: h.x + Math.cos(a) * 1.1, y: h.y + Math.sin(a) * 1.1, sprint: true, stance: true, face: h }; return; }
     }
     // help: the ball handler is driving and his man is beaten
     if (h && h.team !== p.team && h !== man && C.distHoop(h.x, h.y, side) < 4.6) {
@@ -366,10 +379,10 @@
       const dd = GK.dist(p, h);
       // he bursts: burst with him (you trail a step further back, then you're set again)
       if (h.rushT > 0 && dd > 0.8 && p.rushCd <= 0 && p.stamina > 15 && Math.random() < 0.3 + p.brain.iq * 0.45) { p.rush(); return; }
-      if ((h.state === 'shoot' || h.state === 'layup') && dd < 1.9 && p.z === 0) { p.jump(Math.atan2(h.y - p.y, h.x - p.x)); return; }
+      if ((h.state === 'shoot' || h.state === 'layup') && dd < (chasing(p, 'defender') ? 2.3 : 1.9) && p.z === 0) { p.jump(Math.atan2(h.y - p.y, h.x - p.x)); return; }
       if (h.state === 'gather' && dd < 1.6 && p.z === 0 && Math.random() < (1 - p.brain.iq) * 0.35 + 0.05) { p.jump(Math.atan2(h.y - p.y, h.x - p.x)); return; }
       // poke at the ball
-      const stealP = (0.05 + p.brain.aggression * 0.1 + tac.pressure * 0.06 + focus * 0.1) * (p.rating('steal') / 70) * (h.dribHold ? 2 : 1);
+      const stealP = (0.05 + p.brain.aggression * 0.1 + tac.pressure * 0.06 + focus * 0.1) * (p.rating('steal') / 70) * (h.dribHold ? 2 : 1) * (chasing(p, 'defender') ? 1.6 : 1);
       if (h.dribbling && dd < 1.2 && p.stealCd <= 0 && p.stamina > 8 && Math.random() < stealP) p.steal(Math.atan2(ball.y - p.y, ball.x - p.x));
       return;
     }

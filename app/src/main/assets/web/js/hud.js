@@ -12,6 +12,7 @@
   H.init = function () {
     $('#btnCall').onclick = () => H.toggleCalls();
     $('#btnTalk').onclick = () => H.talk();
+    $('#btnZone').onclick = () => { GK.zoneForce(); };
     $('#btnPause').onclick = () => H.pause();
     $('#btnTO').onclick = () => { const m = GK.match; if (m && m.ref.requestTimeout(0)) H.toast(m.phase === 'timeout' ? 'Timeout!' : 'Timeout called'); };
     GK.on('banner', H.banner);
@@ -40,17 +41,23 @@
     $('#btnTO').textContent = 'TIMEOUT ×' + T[0].timeouts; $('#btnTO').disabled = T[0].timeouts <= 0 || m.phase === 'over';
     // bars
     if (u) {
-      $('#stamFill').style.width = u.stamina + '%';
-      $('#stamFill').style.background = u.stamina > 50 ? '#5ad07a' : u.stamina > 22 ? '#e8c84a' : '#e8604a';
+      $('#b1Fill').style.width = u.b1 + '%';
+      $('#b1Fill').style.background = u.b1 > 45 ? '#7ae8ff' : u.b1 > 18 ? '#e8c84a' : '#e8604a';
+      $('#b2Fill').style.width = Math.min(100, u.b2) + '%';
+      $('#b2Fill').style.background = u.b2 > 50 ? '#5ad07a' : u.b2 > 25 ? '#e8c84a' : '#e8604a';
+      $('#b2Over').style.width = Math.max(0, u.b2 - 100) * 2 + '%';
       $('#adrFill').style.width = u.adren + '%';
       $('#adrBar').classList.toggle('zone', u.zoneT > 0);
-      $('#adrLabel').textContent = u.zoneT > 0 ? `ZONE ${u.zoneT.toFixed(0)}s` : 'ADRENALINE';
-      $('#stamLabel').textContent = u.cramp ? 'STAMINA — CRAMP' : 'STAMINA';
+      $('#adrBar').classList.toggle('max', !!u.adrenLock && !(u.zoneT > 0));
+      // once it's maxed, show how close you are to your trigger(s)
+      const sty = u.d.styles || [], T = u.trig, prog = { ace: () => `ACE ${u.team.score ? Math.round(u.st.pts / u.team.score * 100) : 0}%`, defender: () => `DEF ${Math.min(3, T.defender)}/3`, playmaker: () => `PLAY ${Math.min(3, T.playmaker)}/3`, emperor: () => `EMP ${T.emperor && T.emperor.poss === m.possId ? T.emperor.drops.size : 0}/2` };
+      $('#adrLabel').textContent = u.zoneT > 0 ? (u.zoneK < 1 ? 'ZONE (fading)' : 'ZONE') : u.adrenLock ? 'MAX · ' + (sty.map((k) => prog[k] && prog[k]()).join(' · ') || 'no style') : 'ADRENALINE';
+      $('#b2Label').textContent = u.cramp ? '2ND — CRAMP' : u.injT > 0 ? '2ND — HURT' : '2ND BREATH';
     }
     // buttons
     const role = GK.input.role();
     setBtn('#btnMain', role.main, u && u.benched); setBtn('#btnSec', role.sec, u && (u.benched || (u.hasBall && !u.dribbling))); setBtn('#btnGuard', role.guard, u && u.benched);
-    $('#btnRush').classList.toggle('off', !u || u.rushCd > 0 || u.stamina < 6 || u.benched);
+    $('#btnRush').classList.toggle('off', !u || u.rushCd > 0 || u.b1 < 6 || u.benched);
     $('#btnMain').classList.toggle('hot', !!(u && u.state === 'gather'));
     $('#btnMain').classList.toggle('pass', role.main === 'PASS');
     if (role.main === 'PASS' && GK.input.target) $('#btnMain').style.setProperty('--tc', GK.input.target.d.dot || '#fff');
@@ -85,7 +92,7 @@
       const p = mates.find((q) => q.id === c.dataset.id); if (!p) return;
       const open = GK.ai.openness(p); c.classList.toggle('open', open > 2.4 && m.phase === 'live' && p.onOffense);
       c.classList.toggle('sel', t === p);
-      c.querySelector('i').style.width = p.stamina + '%';
+      c.querySelector('i').style.width = Math.min(100, p.b2) + '%';
     });
   }
   const bubbleEls = new Map();
@@ -241,11 +248,13 @@
       <div class="col"><button class="btn" data-back id="pRes">Resume ▶</button>
       <button class="btn ghost" id="pTO" ${m.teams[0].timeouts <= 0 ? 'disabled' : ''}>Call timeout (${m.teams[0].timeouts} left)</button>
       <button class="btn ghost" id="pLog">Match log</button>
+      <button class="btn ghost" id="pPl">Players (radar)</button>
       <label class="tog"><input type="checkbox" id="pSnd" ${S.sound ? 'checked' : ''}> Sound</label>
       <button class="btn ghost" id="pQuit">Quit to menu</button></div>`);
     card.querySelector('#pRes').onclick = () => { H.close(); GK.paused = false; };
     card.querySelector('#pTO').onclick = () => { H.close(); GK.paused = false; m.ref.requestTimeout(0); };
     card.querySelector('#pLog').onclick = () => H.logView(m, () => { H.close(); GK.paused = false; });
+    card.querySelector('#pPl').onclick = () => H.players(m, () => { H.close(); GK.paused = false; });
     card.querySelector('#pSnd').onchange = (e) => { S.sound = e.target.checked; GK.saveSettings(); };
     card.querySelector('#pQuit').onclick = () => { GK.paused = false; H.close(); GK.match = null; H.title(); };
   };
@@ -270,7 +279,7 @@
       const stored = GK.store.get('trust', {}); stored[p.id] = GK.clamp((stored[p.id] != null ? stored[p.id] : p.d.trust) + d, 0, 1); GK.store.set('trust', stored);
       return `<div class="ln"><b>${esc(nm(p))}</b> ${esc(L || '…')} <small class="${d >= 0 ? 'up' : 'down'}">trust ${d >= 0 ? '+' : ''}${d}</small></div>`;
     }).join('');
-    const career = GK.store.get('career', []); career.push({ at: Date.now(), mode: m.teamSize, score: [T[0].score, T[1].score], you: u.st, ignored }); GK.store.set('career', career.slice(-50));
+    const career = GK.store.get('career', []); career.push({ at: Date.now(), mode: m.teamSize, score: [T[0].score, T[1].score], you: u.st, ignored, memo: (m.memo || []).slice(-60) }); GK.store.set('career', career.slice(-50));
     const card = H.modal(`<h2 class="${win ? 'win' : 'loss'}">${win ? '勝利 — WIN' : '敗北 — LOSS'}</h2>
       <div class="sbmini big">${T[0].def.short} ${T[0].score} – ${T[1].score} ${T[1].def.short}</div>
       ${table(T[0])}${table(T[1])}
@@ -280,6 +289,62 @@
     card.querySelector('#fMenu').onclick = () => { H.close(); GK.match = null; H.title(); };
     card.querySelector('#fAgain').onclick = () => { H.close(); GK.start(m.settings); };
   };
+
+  // ---- the 4-stat radar chart
+  const RAD = [['shoot', 'SHOOT'], ['speed', 'SPEED'], ['defence', 'DEFENCE'], ['handle', 'HANDLE']];
+  H.drawRadar = function (cv, rad, col) {
+    const x = cv.getContext('2d'), W = cv.width, Hh = cv.height, cx = W / 2, cy = Hh / 2, R = Math.min(W, Hh) / 2 - 27;
+    x.clearRect(0, 0, W, Hh);
+    const pt = (i, f) => { const a = -Math.PI / 2 + i * Math.PI / 2; return [cx + Math.cos(a) * R * f, cy + Math.sin(a) * R * f]; };
+    x.strokeStyle = 'rgba(0,0,0,0.15)'; x.lineWidth = 1;
+    for (const f of [0.25, 0.5, 0.75, 1]) { x.beginPath(); for (let i = 0; i < 4; i++) { const [px, py] = pt(i, f); i ? x.lineTo(px, py) : x.moveTo(px, py); } x.closePath(); x.stroke(); }
+    for (let i = 0; i < 4; i++) { const [px, py] = pt(i, 1); x.beginPath(); x.moveTo(cx, cy); x.lineTo(px, py); x.stroke(); }
+    x.beginPath(); RAD.forEach(([k], i) => { const [px, py] = pt(i, GK.clamp(rad[k] / 100, 0.05, 1)); i ? x.lineTo(px, py) : x.moveTo(px, py); }); x.closePath();
+    x.fillStyle = col + '66'; x.fill(); x.strokeStyle = col; x.lineWidth = 2; x.stroke();
+    x.fillStyle = '#1c1a20'; x.font = 'bold 9px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    RAD.forEach(([k, l], i) => {
+      let [px, py] = pt(i, 1.17);
+      x.textAlign = i === 1 ? 'right' : i === 3 ? 'left' : 'center';
+      if (i === 1) px = W - 1; if (i === 3) px = 1;
+      if (i === 1 || i === 3) { x.fillText(l, px, py - 6); x.fillText(String(rad[k]), px, py + 5); } else x.fillText(l + ' ' + rad[k], px, py);
+    });
+  };
+  const BUDGET = 290, RMIN = 40, RMAX = 95;
+  H.defaultRadar = () => ({ shoot: 72, speed: 72, defence: 74, handle: 72 });
+  H.players = function (m, back) {
+    const teamCol = (p) => (p.team.i === 0 ? '#b8232f' : '#1d2b5a');
+    const card = H.modal(`<h2>Players</h2><div class="pgrid2"></div><div class="row end"><button class="btn" data-back id="plB">Back</button></div>`, 'wide');
+    const g = card.querySelector('.pgrid2');
+    m.players.forEach((p) => {
+      const el = h(`<div class="pcard"><b>#${p.d.num} ${esc(nm(p))}</b><small>${(p.d.styles || []).map((k) => GK.STYLES[k].label).join(' · ') || '—'}</small></div>`);
+      const c = document.createElement('canvas'); c.width = 260; c.height = 260; c.style.width = '130px'; c.style.height = '130px';
+      el.insertBefore(c, el.children[1]); g.appendChild(el);
+      const x = c.getContext('2d'); x.setTransform(2, 0, 0, 2, 0, 0); const fake = { getContext: () => x, width: 130, height: 130 }; H.drawRadar(fake, p.radar, teamCol(p));
+    });
+    card.querySelector('#plB').onclick = back;
+  };
+  function radarEditor(box) {
+    const S = GK.settings; S.radar = S.radar || H.defaultRadar();
+    const c = document.createElement('canvas'); c.width = 280; c.height = 280; c.style.width = '140px'; c.style.height = '140px';
+    const x = c.getContext('2d'); x.setTransform(2, 0, 0, 2, 0, 0); const fake = { getContext: () => x, width: 140, height: 140 };
+    box.innerHTML = '<div class="redit"><div class="rleft"></div><div class="rrows"></div></div><div class="muted small rleftover"></div>';
+    box.querySelector('.rleft').appendChild(c);
+    const rows = box.querySelector('.rrows'), left = box.querySelector('.rleftover');
+    const draw = () => {
+      const R = S.radar, used = R.shoot + R.speed + R.defence + R.handle;
+      H.drawRadar(fake, R, '#b8232f');
+      rows.innerHTML = '';
+      RAD.forEach(([k, l]) => {
+        const r = h(`<div class="rrow"><span>${l}</span><button class="rb">−</button><b>${R[k]}</b><button class="rb">+</button></div>`);
+        const [minus, plus] = r.querySelectorAll('.rb');
+        minus.onclick = () => { if (R[k] - 2 >= RMIN) { R[k] -= 2; GK.saveSettings(); draw(); } };
+        plus.onclick = () => { if (R[k] + 2 <= RMAX && used + 2 <= BUDGET) { R[k] += 2; GK.saveSettings(); draw(); } };
+        rows.appendChild(r);
+      });
+      left.textContent = `${BUDGET - used} points left · Shoot: shot & pass accuracy · Speed: feet, rush, jump · Defence: steal / defend / block windows · Handle: crossovers, rush with the ball, pass speed. Each one also makes its moves cheaper on your breath.`;
+    };
+    draw();
+  }
 
   // ---- title / setup
   H.title = function () {
@@ -291,6 +356,7 @@
       <div class="sR"><h3>Mode</h3><div class="row wrap" id="tMode">${[1, 2, 3, 4, 5].map((n) => `<button class="chip2 ${S.mode === n ? 'sel' : ''}" data-v="${n}">${n}v${n}</button>`).join('')}</div>
       <div class="muted small">1v1–3v3 are half court (FIBA 3x3 style: 12 s, clear the ball behind the arc after a stop).</div>
       <h3>Game length</h3><div class="row wrap" id="tMin">${[1, 2, 3, 5].map((n) => `<button class="chip2 ${S.minutes === n ? 'sel' : ''}" data-v="${n}">${n} min</button>`).join('')}</div>
+      <h3>Your player <small class="muted">(Defender · Playmaker)</small></h3><div id="tRadar"></div>
       <h3>Opponents</h3><div class="row wrap" id="tDiff">${['easy', 'normal', 'hard'].map((n) => `<button class="chip2 ${S.difficulty === n ? 'sel' : ''}" data-v="${n}">${n}</button>`).join('')}</div>
       <details><summary>Controls</summary><div class="help">
         <p><b>Joystick</b> (bottom-left): move. Push it all the way to <b>sprint</b> — it eats stamina fast.</p>
@@ -305,6 +371,7 @@
         <p>Keyboard: WASD + Shift, J shoot/pass/jump, K dribble/steal, L rush, Space defend, 1-4 pick a teammate, Q calls, T talk, P pause.</p></div></details></div>`, 'setup wide');
     const chips = (id, key, conv) => card.querySelectorAll(`#${id} .chip2`).forEach((b) => (b.onclick = () => { S[key] = conv(b.dataset.v); GK.saveSettings(); card.querySelectorAll(`#${id} .chip2`).forEach((x) => x.classList.toggle('sel', x === b)); }));
     chips('tMode', 'mode', Number); chips('tMin', 'minutes', Number); chips('tDiff', 'difficulty', String);
+    radarEditor(card.querySelector('#tRadar'));
     card.querySelector('#tSnd').onchange = (e) => { S.sound = e.target.checked; GK.saveSettings(); };
     card.querySelector('#tGo').onclick = () => { H.close(); GK.audio && GK.audio.unlock(); GK.start({ mode: S.mode, minutes: S.minutes, difficulty: S.difficulty }); };
   };

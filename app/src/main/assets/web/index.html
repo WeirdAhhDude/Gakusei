@@ -22,7 +22,8 @@
         <button id="btnTO" class="mini">TIMEOUT</button>
       </div>
       <div id="bars">
-        <div class="bar"><span id="stamLabel">STAMINA</span><div class="track"><i id="stamFill"></i></div></div>
+        <div class="bar" id="b1Bar"><span id="b1Label">1ST BREATH</span><div class="track"><i id="b1Fill"></i></div></div>
+        <div class="bar" id="b2Bar"><span id="b2Label">2ND BREATH</span><div class="track"><i id="b2Fill"></i><i id="b2Over"></i></div></div>
         <div class="bar" id="adrBar"><span id="adrLabel">ADRENALINE</span><div class="track"><i id="adrFill"></i></div></div>
       </div>
       <div id="stickZone"><div id="stickBase"><div id="stickKnob"></div></div></div>
@@ -34,12 +35,14 @@
         <button id="btnGuard" class="act sm"><b>DEFEND</b></button>
         <button id="btnCall" class="act tiny" title="Calls">📣</button>
         <button id="btnTalk" class="act tiny" title="Team talk">Ⓐ</button>
+        <button id="btnZone" class="act tiny" title="Test: enter the Zone">Z</button>
       </div>
       <div id="callMenu"></div>
       <div id="benchNote"></div>
       <div id="warn3">3 SECONDS — get out of the lane!</div>
     </div>
     <div id="lbTop" class="lb"></div><div id="lbBot" class="lb"></div>
+    <div id="qte"></div>
     <div id="banner"></div>
     <div id="toasts"></div>
     <div id="ftMeter"></div>
@@ -55,6 +58,9 @@
   <script src="js/game.js"></script>
   <script src="js/input.js"></script>
   <script src="js/audio.js"></script>
+  <script src="music/playlist.js"></script>
+  <script src="js/music.js"></script>
+  <script src="js/qte.js"></script>
   <script src="js/hud.js"></script>
   <script src="js/main.js"></script>
 </body>
