@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.2.0: portrait, animal students, 2K shooting
+
+- **View and layout**
+  - Portrait, with the court running up the screen: you attack the hoop at the top, and your own hoop at the bottom is see-through.
+  - 1v1, 2v2 and 3v3 are half court (FIBA 3x3 style: 12 s shot clock, check ball, clear it behind the arc).
+- **Characters**
+  - Animal students in the Mirehollow family, pixel art, on a cheap paper-doll rig: one data line per character, procedural poses (the dribble is an arm sway).
+  - Colour dots over teammates match their name chips.
+- **Controls**
+  - SHOOT uses a 2K-style release bar: let go in the green.
+  - The shooter's contest cone is visible, and defenders inside it lower the odds based on their stats.
+  - Hold SHOOT for 1 s to pump fake, then tap SHOOT to shoot, walk to step, or tap a teammate to pass.
+  - Passing: tap a teammate's name to pick him, then SHOOT passes; hold longer for more power. Soft passes die or get read, bullets can bounce off weak hands.
+  - RUSH and dribble moves can be steered.
+  - Defenders can rush-follow their man and drop back into their stance for 0.5 s.
+- **Feel**
+  - Slower overall movement, and stamina drains faster when sprinting or rushing.
+  - Fewer whistles, and no accidental stepping out with the ball.
+  - Visible bumps; a handler is slowed by a defender in front unless he rushes through.
+  - Staggers, ankle breakers, trips and a rare tweaked ankle.
+  - Defenders bite on pump fakes.
+  - Blocks swat the ball away with a big shake.
+- **Cinematics:** hitstop, slow motion, punch-in zoom, letterbox, impact flashes, crowd camera flashes and speed lines.
+
 ## 0.1.0 — the basketball system
 
 - **The game and its controls**

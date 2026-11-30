@@ -3,7 +3,7 @@
 'use strict';
 window.GK = window.GK || {};
 (function (GK) {
-  GK.VERSION = '0.1.0';
+  GK.VERSION = '0.2.0';
   // ---------------------------------------------------------------- math
   GK.clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   GK.lerp = (a, b, t) => a + (b - a) * t;
@@ -51,5 +51,6 @@ window.GK = window.GK || {};
     refStrict: 0.7,     // how many contacts become fouls
     showCones: true,
   }, GK.store.get('settings', {}));
+  GK.settings.refStrict = 0.45; // 0.2: the refs let more contact go (fewer whistles)
   GK.saveSettings = () => GK.store.set('settings', GK.settings);
 })(window.GK);

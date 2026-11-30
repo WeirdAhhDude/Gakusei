@@ -1,5 +1,6 @@
-// Gakusei — the match: setup (1v1 … 5v5), the fixed-step loop, collisions & contact, substitutions,
-// the Zone, the camera and all world rendering (pixel buffer, reflections, shadows, cones, effects).
+// Gakusei — the match: setup (1v1 … 5v5; 1v1–3v3 are half court), the fixed-step loop, collisions &
+// contact, substitutions, the Zone, cinematics (slow-mo, punch-in zoom, letterbox, impact flashes), the
+// camera and all world rendering (portrait: you attack upward; pixel buffer, reflections, cones, meters).
 'use strict';
 (function (GK) {
   const C = GK.COURT, V = GK.view, S = GK.sprites;
@@ -7,6 +8,8 @@
   // ================================================================ match setup
   GK.newMatch = function (opts) {
     const n = GK.clamp(opts.mode || 5, 1, 5), diff = opts.difficulty || 'normal';
+    // 1v1, 2v2 and 3v3 are played on one basket (FIBA 3x3 style: 12 s shot clock, clear the ball)
+    C.half = n <= 3; C.xMin = C.half ? C.L / 2 : 0;
     const homeAll = GK.ROSTER_HOME.map((d) => JSON.parse(JSON.stringify(d)));
     const awayAll = GK.makeOpponents(opts.seed);
     const dShift = diff === 'easy' ? -7 : diff === 'hard' ? 6 : 0;
@@ -19,9 +22,9 @@
     const awayStart = pickN(awayAll, awayOrder).slice(0, n);
 
     const m = {
-      settings: opts, teamSize: n, period: 1, clock: (opts.minutes || 2) * 60, shotClock: 24, time: 0, poss: -1,
-      phase: 'dead', deadT: 1.2, next: { type: 'tip' }, log: [], events: [], fx: [], floats: [], netT: [0, 0], shake: 0, slow: 1, slowT: 0,
-      cam: { x: C.L / 2, y: C.W / 2 }, autoplay: !!opts.autoplay, userIdleT: 0, userBenchT: 0, contactCd: new Map(),
+      settings: opts, teamSize: n, half: C.half, period: 1, clock: (opts.minutes || 2) * 60, shotFull: C.half ? 12 : 24, shotClock: C.half ? 12 : 24, time: 0, poss: -1,
+      phase: 'dead', deadT: 1.2, next: C.half ? { type: 'check', team: null } : { type: 'tip' }, log: [], events: [], fx: [], floats: [], netT: [0, 0], shake: 0, slow: 1, slowSeq: [], zoom: 1, flash: 0, camFlashT: 0,
+      cam: { u: C.W / 2, v: C.L / 2 }, autoplay: !!opts.autoplay, userIdleT: 0, userBenchT: 0, contactCd: new Map(), cleared: true,
     };
     const mkTeam = (i, def, attack, all, start) => {
       const t = { i, def, attack, score: 0, fouls: 0, timeouts: 2, run: 0 };
@@ -30,7 +33,9 @@
       t.bench = t.roster.filter((p) => !start.includes(p.d));
       return t;
     };
-    m.teams = [mkTeam(0, GK.TEAMS.home, 1, homeAll, homeStart), mkTeam(1, GK.TEAMS.away, 0, awayAll, awayStart)];
+    // you always attack the hoop at the top of the screen; in half court both teams attack it
+    m.teams = [mkTeam(0, GK.TEAMS.home, 1, homeAll, homeStart), mkTeam(1, GK.TEAMS.away, C.half ? 1 : 0, awayAll, awayStart)];
+    if (!m.next.team) m.next.team = m.teams[Math.random() < 0.5 ? 0 : 1];
     m.players = m.teams[0].onCourt.concat(m.teams[1].onCourt);
     m.user = m.teams[0].onCourt.find((p) => p.user);
     m.ball = new GK.Ball(); m.ref = new GK.Ref(m);
@@ -38,7 +43,8 @@
     m.benchUser = (why) => benchUser(m, why);
     m.unbenchUser = () => unbenchUser(m);
     GK.match = m;
-    GK.ai.placeForTip(m);
+    GK.render.flip = m.teams[0].attack === 1;
+    if (C.half) GK.ai.placeForCheck(m, m.next.team); else GK.ai.placeForTip(m);
     gymImg = GK.gym.build(GK.TEAMS.home, GK.TEAMS.away);
     GK.emit('match', m);
     return m;
@@ -52,6 +58,7 @@
     m.players = m.teams[0].onCourt.concat(m.teams[1].onCourt);
     m.players.forEach((p) => { if (p.man === out) p.man = inn; });
     if (m.inbounder === out) m.inbounder = inn;
+    if (GK.input && GK.input.target === out) GK.input.target = null;
     GK.ai.assign(m);
     const msg = `🔄 ${inn.user ? 'You' : inn.name} in for ${out.user ? 'you' : out.name}${why ? ' (' + why + ')' : ''}`;
     m.ref.log(msg.replace('🔄 ', 'Sub: '));
@@ -60,12 +67,12 @@
   }
   function benchUser(m, why) {
     const u = m.user, t = u.team;
-    const sub = t.bench.filter((b) => !b.fouledOut && !b.cramp).sort((a, b) => b.stamina - a.stamina)[0];
+    const sub = t.bench.filter((b) => !b.fouledOut && !b.cramp && !(b.injT > 0)).sort((a, b) => b.stamina - a.stamina)[0];
     if (!sub) return;
-    substitute(m, u, sub, why === 'lazy' ? 'coach\'s decision' : 'exhausted');
+    substitute(m, u, sub, why === 'lazy' ? 'coach\'s decision' : why === 'hurt' ? 'ankle' : 'exhausted');
     u.benched = true; m.userBenchT = why === 'lazy' ? 30 : 20; m.userBenchedFor = why; m.userIdleT = 0;
     m.events.push({ kind: 'benched', why, t: m.clock });
-    GK.emit('coach', why === 'lazy' ? 'You\'re walking out there. Sit down and watch for a bit.' : 'You\'re running on empty. Catch your breath.');
+    GK.emit('coach', why === 'lazy' ? 'You\'re walking out there. Sit down and watch for a bit.' : why === 'hurt' ? 'Get some ice on that. Sit.' : 'You\'re running on empty. Catch your breath.');
   }
   function unbenchUser(m) {
     const u = m.user, t = u.team; if (!u.benched) return;
@@ -75,11 +82,36 @@
     GK.emit('coach', 'Get back in there. Show me something.');
   }
 
+  // ================================================================ cinematics
+  // hitstop → slow motion, a punch-in zoom on the action, letterbox bars, an impact flash, crowd camera flashes
+  const CINE = {
+    dunk: { hit: 0.06, slow: 0.35, slowT: 0.75, zoom: 1.4, flash: 0.75, shake: 7, letter: true, cams: 1.6 },
+    block: { hit: 0.09, slow: 0.4, slowT: 0.55, zoom: 1.32, flash: 0.6, shake: 9, letter: true, cams: 1.2 },
+    ankles: { hit: 0.05, slow: 0.35, slowT: 0.7, zoom: 1.35, flash: 0.3, shake: 3, letter: true, cams: 1 },
+    buzzer: { hit: 0, slow: 0.3, slowT: 1.2, zoom: 1.3, flash: 0.5, shake: 5, letter: true, cams: 2.5 },
+    clutch: { hit: 0, slow: 0.45, slowT: 0.6, zoom: 1.22, flash: 0.25, shake: 3, letter: true, cams: 1.5 },
+    zone: { hit: 0.05, slow: 0.3, slowT: 0.95, zoom: 1.28, flash: 0.45, shake: 2, letter: true, cams: 0.6, tint: '#7ad0ff' },
+    perfect: { hit: 0, slow: 0.7, slowT: 0.35, zoom: 1.1, flash: 0, shake: 0, letter: false, cams: 0.6 },
+    steal: { hit: 0.04, slow: 0.6, slowT: 0.3, zoom: 1.12, flash: 0.2, shake: 3, letter: false, cams: 0.4 },
+    and1: { hit: 0.05, slow: 0.5, slowT: 0.5, zoom: 1.2, flash: 0.35, shake: 4, letter: true, cams: 1 },
+  };
+  GK.cine = function (kind, at) {
+    const m = GK.match, c = CINE[kind]; if (!m || !c || GK.simulating) return;
+    if (m.cine && m.cine.t < m.cine.dur * 0.5 && (CINE[m.cine.kind].zoom || 1) > c.zoom) return; // don't stomp a bigger moment
+    m.slowSeq = [];
+    if (c.hit) m.slowSeq.push([0.04, c.hit]);
+    if (c.slow < 1) m.slowSeq.push([c.slow, c.slowT]);
+    m.cine = { kind, t: 0, dur: (c.hit || 0) + c.slowT + 0.35, zoom: c.zoom, at: at || m.ball, letter: c.letter, tint: c.tint };
+    if (c.flash) m.flash = Math.max(m.flash, c.flash);
+    if (c.shake) m.shake = Math.max(m.shake, c.shake);
+    if (c.cams) m.camFlashT = Math.max(m.camFlashT, c.cams);
+  };
+
   // ================================================================ events → effects
   GK.on('zone', (p) => {
     const m = GK.match; if (!m || p.zoneT > 0) return;
     p.zoneT = 16; p.adren = 100;
-    m.slow = 0.35; m.slowT = 0.9;
+    GK.cine('zone', p);
     GK.emit('banner', { text: p.user ? 'ZONE' : `${p.name.replace(/ #\d+$/, '')} — ZONE`, sub: p.user ? 'ゾーン — everything slows down' : 'ゾーン', kind: 'zone' });
     GK.emit('sfx', 'zone');
     m.ref.log(`${p.user ? 'You enter' : p.name + ' enters'} the Zone`);
@@ -87,8 +119,23 @@
   GK.on('cramp', (p) => { const m = GK.match; if (!m) return; p.say(p.user ? 'Ngh— my leg…' : GK.pick(['Ah— cramp…', 'My calf…!', 'I think I got a cramp…']), 2); m.events.push({ kind: 'cramp', who: p, t: m.clock }); if (p.user) GK.emit('banner', { text: 'CRAMP', sub: 'You pushed too hard — rest at a timeout', kind: 'ref' }); });
   GK.on('net', (side) => { if (GK.match) GK.match.netT[side] = 1; });
   GK.on('shake', (n) => { if (GK.match) GK.match.shake = Math.max(GK.match.shake, n); });
-  GK.on('fx', (e) => { const m = GK.match; if (!m) return; for (let i = 0; i < (e.n || 4); i++) m.fx.push({ kind: e.kind, x: e.x + GK.rand(-0.2, 0.2), y: e.y + GK.rand(-0.1, 0.1), z: 0.05, vx: GK.rand(-0.8, 0.8), vy: GK.rand(-0.4, 0.4), vz: GK.rand(0.2, 0.8), t: 0, life: GK.rand(0.3, 0.6) }); });
-  GK.on('score', ({ s }) => { const m = GK.match; s.team.onCourt.forEach((p) => { if (p !== s && !p.user && Math.random() < 0.3) p.say(GK.pick(GK.SHOUTS.nice), 1.1); }); if (s.user || m.teams[0] === s.team) m.floats.push({ text: '+' + (s.team.score - (s.team._last || 0)), x: s.x, y: s.y, t: 0, col: '#ffd84a' }); s.team._last = s.team.score; });
+  GK.on('fx', (e) => { const m = GK.match; if (!m) return; for (let i = 0; i < (e.n || 4); i++) m.fx.push({ kind: e.kind, x: e.x + GK.rand(-0.2, 0.2), y: e.y + GK.rand(-0.1, 0.1), z: e.z != null ? e.z : 0.05, vx: GK.rand(-0.8, 0.8) * (e.spd || 1), vy: GK.rand(-0.8, 0.8) * (e.spd || 1), vz: GK.rand(0.2, 0.8) * (e.spd || 1), t: 0, life: GK.rand(0.3, 0.6) }); });
+  GK.on('score', ({ s, f }) => {
+    const m = GK.match;
+    s.team.onCourt.forEach((p) => { if (p !== s && !p.user && Math.random() < 0.3) p.say(GK.pick(GK.SHOUTS.nice), 1.1); });
+    if (s.user || m.teams[0] === s.team) m.floats.push({ text: '+' + (s.team.score - (s.team._last || 0)), x: s.x, y: s.y, t: 0, col: '#ffd84a' });
+    s.team._last = s.team.score;
+    const diff = Math.abs(m.teams[0].score - m.teams[1].score);
+    if (f && f.shotKind === 'dunk') GK.cine('dunk', s);
+    else if (m.clock <= 0.05) GK.cine('buzzer', s);
+    else if (m.clock < 6 && diff <= 2) GK.cine('clutch', s);
+  });
+  GK.on('release', ({ p, label, q }) => {
+    const m = GK.match; if (!m) return;
+    const col = label === 'PERFECT' ? '#7cff8a' : /SLIGHTLY/.test(label) ? '#ffe27a' : '#ff8a6a';
+    m.floats.push({ text: label === 'PERFECT' ? 'PERFECT!' : label, x: p.x, y: p.y, t: 0, col, small: true, z: 2.6 });
+    if (label === 'PERFECT') { GK.cine('perfect', p); p.greenT = 0.6; }
+  });
 
   // ================================================================ the loop
   let last = 0, acc = 0, gymImg = null;
@@ -99,24 +146,32 @@
     const dtReal = Math.min(0.1, (now - (last || now)) / 1000); last = now;
     if (!m) return;
     if (!GK.paused) {
-      if (m.slowT > 0) { m.slowT -= dtReal; if (m.slowT <= 0) m.slow = 1; }
+      // slow motion sequence (hitstop, then slow-mo)
+      if (m.slowSeq.length) { m.slow = m.slowSeq[0][0]; m.slowSeq[0][1] -= dtReal; if (m.slowSeq[0][1] <= 0) m.slowSeq.shift(); }
+      else m.slow = 1;
+      if (m.cine) { m.cine.t += dtReal; if (m.cine.t > m.cine.dur) m.cine = null; }
       acc += dtReal * m.slow;
       let steps = 0;
       while (acc >= STEP && steps < 5) { step(m, STEP); acc -= STEP; steps++; }
       if (steps === 5) acc = 0;
+      m.flash = Math.max(0, m.flash - dtReal * 5); m.camFlashT = Math.max(0, m.camFlashT - dtReal);
     }
     render(m, dtReal);
     GK.hud && GK.hud.frame(m, dtReal);
   };
   // test hook: run the simulation as fast as possible (no rendering)
-  GK.simulate = function (secs) { const m = GK.match; for (let t = 0; t < secs; t += STEP) { if (m.phase === 'timeout') { if (m.teams.some((x) => x.i === 0) && document.querySelector('#modal.on')) { GK.hud.close(); } m.ref.resumeFromTimeout(); } step(m, STEP); if (m.phase === 'over') break; } };
+  GK.simulate = function (secs) {
+    const m = GK.match; GK.simulating = true;
+    for (let t = 0; t < secs; t += STEP) { if (m.phase === 'timeout') { if (document.querySelector('#modal.on')) GK.hud.close(); m.ref.resumeFromTimeout(); } step(m, STEP); if (m.phase === 'over') break; }
+    GK.simulating = false; m.slowSeq = []; m.cine = null;
+  };
   function step(m, dt) {
     if (m.phase === 'timeout' || m.phase === 'over') { updateFx(m, dt); return; }
     GK.input && GK.input.apply(m, dt);
     GK.ai.update(m, dt);
     m.possT = (m.possT || 0) + dt;
     for (const p of m.players) p.update(dt);
-    for (const t of m.teams) for (const b of t.bench) { b.stamina = Math.min(100, b.stamina + dt * 1.6); b.lowT = 0; if (b.cramp && b.stamina > 90 && !b.user) b.cramp = Math.random() < 0.999; }
+    for (const t of m.teams) for (const b of t.bench) { b.stamina = Math.min(100, b.stamina + dt * 1.6); b.lowT = 0; if (b.injT > 0) b.injT = Math.max(0, b.injT - dt * 2); if (b.cramp && b.stamina > 90 && !b.user) b.cramp = Math.random() < 0.999; }
     collide(m, dt);
     m.ball.update(dt);
     m.ref.update(dt);
@@ -134,17 +189,32 @@
   }
 
   // ================================================================ collisions & contact
+  // Bodies bump (you see it: both avatars jolt), a ball handler who runs into a defender standing in front
+  // of him gets slowed down — unless he RUSHes through (then the defender gets rocked). Hard hits stagger,
+  // sometimes someone goes down. The referee only blows the whistle for the clear stuff.
   function collide(m, dt) {
     const P = m.players;
     for (const [k, v] of m.contactCd) { if (v <= m.time) m.contactCd.delete(k); }
     for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) {
       const a = P[i], b = P[j];
       if (a.benched || b.benched) continue;
-      const ra = a.in.stance ? 0.4 : a.state === 'down' ? 0.45 : 0.3, rb = b.in.stance ? 0.4 : b.state === 'down' ? 0.45 : 0.3;
+      const ra = a.in.stance ? 0.4 : a.state === 'down' ? 0.45 : 0.31, rb = b.in.stance ? 0.4 : b.state === 'down' ? 0.45 : 0.31;
       const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), min = ra + rb;
-      if (d >= min || d === 0) continue;
+      if (d >= min + 0.12 || d === 0) continue;
       if (Math.abs(a.z - b.z) > 0.9) continue; // one is way up in the air
       const nx = dx / d, ny = dy / d;
+      // the handler and the wall in front of him
+      if (a.team !== b.team && m.phase === 'live') {
+        const h = a.hasBall ? a : b.hasBall ? b : null, df = h === a ? b : h === b ? a : null;
+        if (h && df && df.state !== 'down') {
+          const into = (h.vx * (df.x - h.x) + h.vy * (df.y - h.y)) / (Math.hypot(df.x - h.x, df.y - h.y) || 1);
+          if (into > 0.7) {
+            if (h.rushT > 0 && h.state === 'free') { if (!df.staggerT) df.stagger(0.35, 0.05 + (h.r.strength - df.r.strength) / 400); }
+            else h.blockT = Math.max(h.blockT || 0, 0.22);
+          }
+        }
+      }
+      if (d >= min) continue;
       const vrel = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny; // >0: approaching
       // heavier / set players move less
       const wa = (a.r.strength + a.r.height * 0.3) * (a.setT > 0.25 ? 3 : 1) * (a.state === 'down' ? 4 : 1);
@@ -152,21 +222,29 @@
       const over = min - d, sa = wb / (wa + wb), sb = wa / (wa + wb);
       a.x -= nx * over * sa; a.y -= ny * over * sa; b.x += nx * over * sb; b.y += ny * over * sb;
       if (vrel > 0) { a.vx -= nx * vrel * sa; a.vy -= ny * vrel * sa; b.vx += nx * vrel * sb; b.vy += ny * vrel * sb; }
-      if (vrel > 2.0 && a.team !== b.team) {
+      // you can see contact
+      if (vrel > 1.2) {
+        const k = Math.min(0.28, 0.08 + vrel * 0.035); a.bumpT = Math.max(a.bumpT || 0, k); b.bumpT = Math.max(b.bumpT || 0, k);
+        a.bumpDir = Math.atan2(-ny, -nx); b.bumpDir = Math.atan2(ny, nx);
+        if (vrel > 2.4) { GK.emit('fx', { kind: 'dust', x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, n: 3 }); GK.emit('sfx', 'bump'); }
+      }
+      if (vrel > 5 && m.phase === 'live') { a.stagger(0.3, 0.07); b.stagger(0.3, 0.07); GK.emit('shake', 3); }
+      if (vrel > 2.6 && a.team !== b.team) {
         const key = a.id < b.id ? a.id + b.id : b.id + a.id;
         if (!m.contactCd.has(key)) { m.contactCd.set(key, m.time + 0.6); m.ref.contact(a, b, vrel); }
       }
     }
   }
 
-  // ================================================================ camera
+  // ================================================================ camera (follows the play up and down the floor)
   function updateCamera(m, dt) {
     const u = m.user, ball = m.ball;
     const focus = u && !u.benched && !m.autoplay ? u : ball.holder || ball;
-    const lead = u && !u.benched ? 0.3 : 0;
-    const tx = focus.x + (ball.x - focus.x) * lead, ty = focus.y + (ball.y - focus.y) * lead;
-    const k = 1 - Math.pow(0.02, dt);
-    m.cam.x += (tx - m.cam.x) * k; m.cam.y += (ty - m.cam.y) * k;
+    const R = GK.render, fp = R.uv(focus.x, focus.y), bp = R.uv(ball.x, ball.y);
+    let tv = fp.v + (bp.v - fp.v) * 0.35, tu = C.W / 2 + (fp.u - C.W / 2) * 0.35;
+    if (C.half) tv = 7.5;
+    const k = 1 - Math.pow(0.03, dt);
+    m.cam.v += (tv - m.cam.v) * k; m.cam.u += (tu - m.cam.u) * k;
   }
 
   // ================================================================ effects
@@ -176,142 +254,272 @@
     for (const f of m.floats) f.t += dt;
     m.floats = m.floats.filter((f) => f.t < 1.2);
     m.netT = m.netT.map((v) => Math.max(0, v - dt * 1.6));
-    if (m.shake > 0) m.shake = Math.max(0, m.shake - dt * 12);
-    // ambient particles: sweat when tired, sparks in the Zone
+    if (m.shake > 0) m.shake = Math.max(0, m.shake - dt * 14);
     for (const p of m.players) {
       if (p.stamina < 22 && p.speed > 3 && Math.random() < dt * 4) m.fx.push({ kind: 'sweat', x: p.x, y: p.y, z: p.height * 1.05, vx: GK.rand(-0.6, 0.6), vy: GK.rand(-0.3, 0.3), vz: GK.rand(0.5, 1.4), t: 0, life: 0.5 });
-      if (p.zoneT > 0 && Math.random() < dt * 22) m.fx.push({ kind: 'spark', x: p.x + GK.rand(-0.3, 0.3), y: p.y + GK.rand(-0.1, 0.2), z: GK.rand(0, p.height), vx: 0, vy: 0, vz: GK.rand(0.6, 1.6), t: 0, life: 0.5 });
-      if (p.zoneT > 0 || (p.rushT > 0 && p.speed > 6)) { p.trail = p.trail || []; p.trail.push({ x: p.x, y: p.y, z: p.z, t: 0.25, dir: p.dir(), pose: p.pose(), frame: p.frame }); }
+      if (p.zoneT > 0 && Math.random() < dt * 22) m.fx.push({ kind: 'spark', x: p.x + GK.rand(-0.3, 0.3), y: p.y + GK.rand(-0.2, 0.2), z: GK.rand(0, p.height), vx: 0, vy: 0, vz: GK.rand(0.6, 1.6), t: 0, life: 0.5 });
+      if (p.zoneT > 0 || (p.rushT > 0 && p.speed > 5)) { p.trail = p.trail || []; p.trail.push({ x: p.x, y: p.y, z: p.z, t: 0.25 }); }
       if (p.trail) { p.trail.forEach((t) => (t.t -= dt)); p.trail = p.trail.filter((t) => t.t > 0).slice(-6); }
+      if (p.greenT > 0) p.greenT -= dt;
     }
   }
 
   // ================================================================ rendering (into a small pixel buffer, scaled up crisp)
-  const R = (GK.render = {});
+  const R = (GK.render = { k: 1, sx: 1, sy: 1, flip: true, zoom: { z: 1, ox: 0, oy: 0 } });
   let cv = null, ctx = null;
   R.init = function (canvas) { cv = canvas; ctx = cv.getContext('2d'); R.resize(); window.addEventListener('resize', R.resize); };
   R.resize = function () {
     const W = window.innerWidth, H = window.innerHeight;
-    const k = Math.max(1, Math.round(Math.min(H / 190, W / 330)));
-    R.k = k; cv.width = Math.ceil(W / k); cv.height = Math.ceil(H / k);
-    cv.style.width = cv.width * k + 'px'; cv.style.height = cv.height * k + 'px';
+    const k = Math.max(1, Math.min(W / 252, H / 300));
+    R.k = k; cv.width = Math.round(W / k); cv.height = Math.round(H / k);
+    cv.style.width = W + 'px'; cv.style.height = H + 'px';
+    R.sx = W / cv.width; R.sy = H / cv.height;
     ctx.imageSmoothingEnabled = false;
   };
+  // ground orientation: (u, v) = across, down the screen. You attack the hoop at the top.
+  R.uv = (x, y) => (R.flip ? { u: y, v: C.L - x } : { u: C.W - y, v: x });
+  R.w2s = (dx, dy) => (R.flip ? { x: dy, y: -dx } : { x: -dy, y: dx });
+  R.s2w = (sx, sy) => (R.flip ? { x: -sy, y: sx } : { x: sy, y: -sx });
+  R.w2sAng = (a) => { const d = R.w2s(Math.cos(a), Math.sin(a)); return Math.atan2(d.y, d.x); };
+  R.s2wAng = (a) => { const d = R.s2w(Math.cos(a), Math.sin(a)); return Math.atan2(d.y, d.x); };
+  function camOrigin(m) {
+    const P = V.P, vw = cv.width / P, vh = cv.height / P;
+    let u0 = m.cam.u - vw / 2, v0 = m.cam.v - vh * 0.42;
+    const gw = V.U1 - V.U0;
+    u0 = gw > vw ? GK.clamp(u0, V.U0, V.U1 - vw) : V.U0 - (vw - gw) / 2;
+    // the controls cover the bottom quarter: the camera may scroll past the end of the gym so the play near
+    // your own basket stays above your thumbs
+    v0 = GK.clamp(v0, V.V0, Math.max(V.V0, C.L + 4.6 - vh * 0.74));
+    if (C.half) v0 = V.V0 + 0.4;
+    return { u0, v0 };
+  }
+  R.proj = (m, x, y, z = 0) => { const q = R.uv(x, y), o = m._o || camOrigin(m); return { x: (q.u - o.u0) * V.P + (m._shx || 0), y: (q.v - o.v0) * V.P - z * V.ZS + (m._shy || 0) }; };
+  R.projUV = (m, u, v, z = 0) => { const o = m._o || camOrigin(m); return { x: (u - o.u0) * V.P + (m._shx || 0), y: (v - o.v0) * V.P - z * V.ZS + (m._shy || 0) }; };
+  R.toScreen = (m, x, y, z = 0) => { const p = R.proj(m, x, y, z), Z = R.zoom; return { x: Z.ox + (p.x * R.sx - Z.ox) * Z.z, y: Z.oy + (p.y * R.sy - Z.oy) * Z.z }; };
+
   const silCache = new WeakMap();
   function silhouette(img, col) {
-    let c = silCache.get(img); if (c && c.col === col) return c.cv;
-    const [s, x] = S.mk(img.width, img.height); x.drawImage(img, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = col; x.fillRect(0, 0, img.width, img.height);
-    silCache.set(img, { cv: s, col }); return s;
+    let c = silCache.get(img); if (!c) { c = { cv: S.mk(img.width, img.height)[0] }; silCache.set(img, c); }
+    const x = c.cv.getContext('2d'); x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, img.width, img.height); x.drawImage(img, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = col; x.fillRect(0, 0, img.width, img.height); x.globalCompositeOperation = 'source-over';
+    return c.cv;
   }
-  R.toScreen = (m, x, y, z = 0) => { const p = R.proj(m, x, y, z); return { x: p.x * R.k, y: p.y * R.k }; };
-  R.proj = (m, x, y, z = 0) => {
-    const P = V.P, vw = cv.width / P, vh = cv.height / P;
-    const camX = GK.clamp(m.cam.x - vw / 2, V.X0, V.X1 - vw), camY = GK.clamp(m.cam.y - vh / 2 + 1.2, V.Y0, V.Y1 - vh);
-    const sh = m.shake ? (Math.random() - 0.5) * m.shake : 0;
-    return { x: (x - camX) * P + sh, y: (y - camY) * P - z * P * V.HZ + sh };
-  };
-  R.unproj = (m, sx, sy) => { const o = R.proj(m, 0, 0, 0); return { x: (sx / R.k - o.x) / V.P, y: (sy / R.k - o.y) / V.P }; };
+  function viewOf(p) {
+    const a = R.w2sAng(p.face), c = Math.cos(a), s = Math.sin(a);
+    if (Math.abs(c) > 0.72) return { view: 'side', flip: c > 0 };
+    return { view: s > 0 ? 'front' : 'back', flip: false };
+  }
+  // build this frame's composite for a player (and remember where the ball hand is)
+  function composeP(m, p) {
+    if (!p._cv) p._cv = S.mk(S.CW, S.CH)[0];
+    const vw = viewOf(p), pose = p.pose(), ball = m.ball;
+    let aim = 0;
+    if (pose === 'reach') aim = R.w2sAng(p.stealAng != null ? p.stealAng : p.face);
+    if (pose === 'pass' && p.passTarget) aim = R.w2sAng(Math.atan2(p.passTarget.y - p.y, p.passTarget.x - p.x));
+    if (vw.flip) aim = Math.PI - aim;
+    const bounce = pose === 'dribble' ? GK.clamp((ball.z - 0.12) / (p.height * 0.5), 0, 1) : 0;
+    p._rig = S.compose(p._cv, p.look, { view: vw.view, pose: pose === 'down' ? 'idle' : pose, t: m.time + p.d.num * 0.37, phase: p.anim * Math.PI / 2.4, stride: GK.clamp(p.speed / 4.2, 0, 1), aim, bounce });
+    p._vw = vw; p._pose = pose;
+  }
 
   function render(m, dtReal) {
     if (!ctx || !gymImg) return;
+    m._o = null; m._shx = 0; m._shy = 0;
+    m._o = camOrigin(m);
+    if (m.shake) { m._shx = Math.round((Math.random() - 0.5) * m.shake); m._shy = Math.round((Math.random() - 0.5) * m.shake); }
     const P = V.P, proj = (x, y, z) => R.proj(m, x, y, z);
-    ctx.fillStyle = '#1a1d22'; ctx.fillRect(0, 0, cv.width, cv.height);
-    const o = proj(V.X0, V.Y0, 0);
+    ctx.fillStyle = '#17130f'; ctx.fillRect(0, 0, cv.width, cv.height);
+    const o = R.projUV(m, V.U0, V.V0, 0);
     ctx.drawImage(gymImg, Math.round(o.x), Math.round(o.y));
+    if (C.half) { // the other half is out of play
+      const a = R.projUV(m, V.U0, C.L / 2, 0);
+      ctx.fillStyle = 'rgba(10,8,6,0.55)'; ctx.fillRect(0, Math.round(a.y) + 1, cv.width, cv.height);
+      ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.font = 'bold 7px monospace'; ctx.textAlign = 'center'; ctx.fillText('HALF COURT · 12s · CLEAR IT BEHIND THE ARC', Math.round(cv.width / 2), Math.round(a.y) + 12);
+    }
+    // crowd camera flashes during big moments
+    if (m.camFlashT > 0) {
+      const s0 = R.projUV(m, GK.gym.stands ? GK.gym.stands.u0 : 16.4, V.V0, 0).x;
+      for (let i = 0; i < 6; i++) if (Math.random() < 0.5) { ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fillRect(Math.round(s0 + 3 + Math.random() * (cv.width - s0)), Math.round(Math.random() * cv.height), 2, 2); }
+    }
     const ball = m.ball, players = m.players.filter((p) => !p.benched);
+    players.forEach((p) => composeP(m, p));
 
     // ---- floor reflections (the varnish is glossy) and shadows
     for (const p of players) {
-      const img = S.player(p.look, p.dir() === 'right' || p.dir() === 'left' ? 'side' : p.dir(), p.pose() === 'down' ? 'idle' : p.pose(), p.frame);
       const s = proj(p.x, p.y, 0);
-      ctx.save(); ctx.globalAlpha = 0.1; ctx.translate(Math.round(s.x), Math.round(s.y) + 1); ctx.scale(p.dir() === 'right' ? -1 : 1, -0.55);
-      ctx.drawImage(img, -S.FX, -S.FY); ctx.restore();
+      ctx.save(); ctx.globalAlpha = 0.09; ctx.translate(Math.round(s.x), Math.round(s.y) + 1); ctx.scale(p._vw.flip ? -1 : 1, -0.5);
+      ctx.drawImage(p._cv, -S.FX, -S.FY); ctx.restore();
     }
-    ctx.globalAlpha = 1;
     for (const p of players) {
       const s = proj(p.x, p.y, 0), sz = 1 - Math.min(0.5, p.z * 0.4);
       ctx.fillStyle = 'rgba(30,15,5,0.32)'; ctx.beginPath(); ctx.ellipse(Math.round(s.x), Math.round(s.y), 6 * sz, 2.4 * sz, 0, 0, Math.PI * 2); ctx.fill();
     }
     { const s = proj(ball.x, ball.y, 0), sz = 1 / (1 + ball.z * 0.35); ctx.fillStyle = 'rgba(30,15,5,0.38)'; ctx.beginPath(); ctx.ellipse(Math.round(s.x), Math.round(s.y), 3 * sz, 1.3 * sz, 0, 0, Math.PI * 2); ctx.fill(); }
 
-    // ---- aiming cones (steal / jump / dribble) on the floor — anyone's, but brightest for the user
+    // ---- cones on the floor: steal / jump / dribble aims, and every shooter's contest cone
+    const cone = (p, a, r, col, alpha) => {
+      const s = proj(p.x, p.y, 0), rr = r * P, as = R.w2sAng(a);
+      const g = ctx.createRadialGradient(s.x, s.y, 2, s.x, s.y, rr); g.addColorStop(0, `rgba(${col},0.04)`); g.addColorStop(1, `rgba(${col},${alpha})`);
+      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.arc(s.x, s.y, rr, as - Math.PI / 4, as + Math.PI / 4); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = `rgba(${col},${Math.min(1, alpha * 2.2)})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(s.x, s.y, rr, as - Math.PI / 4, as + Math.PI / 4); ctx.stroke();
+    };
     for (const p of players) {
-      if (!p.cone) continue;
-      const s = proj(p.x, p.y, 0), rr = p.cone.r * P;
-      const col = p.cone.kind === 'steal' ? '255,90,70' : p.cone.kind === 'jump' ? '120,200,255' : '255,220,90';
-      const g = ctx.createRadialGradient(s.x, s.y, 2, s.x, s.y, rr); g.addColorStop(0, `rgba(${col},0.05)`); g.addColorStop(1, `rgba(${col},${p.user ? 0.42 : 0.2})`);
-      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.arc(s.x, s.y, rr, p.cone.a - Math.PI / 4, p.cone.a + Math.PI / 4); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = `rgba(${col},0.85)`; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(s.x, s.y, rr, p.cone.a - Math.PI / 4, p.cone.a + Math.PI / 4); ctx.stroke();
+      if (p.cone) cone(p, p.cone.a, p.cone.r, p.cone.kind === 'steal' ? '255,90,70' : p.cone.kind === 'jump' ? '120,200,255' : '255,220,90', p.user ? 0.42 : 0.2);
+      if (p.state === 'gather' && p.hasBall) {
+        const h = C.hoop(p.attackSide), a = Math.atan2(h.y - p.y, h.x - p.x);
+        const busy = m.ref.contestOf(p).pen > 0.05;
+        cone(p, a, 2.4, busy ? '255,120,90' : '255,255,255', p.user ? 0.22 : 0.16);
+      }
     }
-    // ---- user marker ring, defensive assignment line
-    const u = m.user;
+    // ---- you (yellow ring), your pass target (its colour), your defensive assignment
+    const u = m.user, tgt = GK.input && GK.input.target;
     if (u && !u.benched) {
       const s = proj(u.x, u.y, 0);
-      ctx.strokeStyle = 'rgba(255,216,74,0.9)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(Math.round(s.x), Math.round(s.y), 8, 3.2, 0, 0, Math.PI * 2); ctx.stroke();
-      if (!u.onOffense && u.man && m.phase === 'live') { const s2 = proj(u.man.x, u.man.y, 0); ctx.strokeStyle = 'rgba(255,216,74,0.25)'; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s2.x, s2.y); ctx.stroke(); ctx.setLineDash([]); }
+      ctx.strokeStyle = 'rgba(255,216,74,0.95)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(Math.round(s.x) + 0.5, Math.round(s.y) + 0.5, 8, 3.4, 0, 0, Math.PI * 2); ctx.stroke();
+      if (!u.onOffense && u.man && m.phase === 'live') { const s2 = proj(u.man.x, u.man.y, 0); ctx.strokeStyle = 'rgba(255,216,74,0.22)'; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s2.x, s2.y); ctx.stroke(); ctx.setLineDash([]); }
+      if (tgt && !tgt.benched) {
+        const s2 = proj(tgt.x, tgt.y, 0), pulse = 1 + Math.sin(m.time * 10) * 0.15;
+        ctx.strokeStyle = tgt.d.dot || '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(Math.round(s2.x), Math.round(s2.y), 9 * pulse, 3.8 * pulse, 0, 0, Math.PI * 2); ctx.stroke();
+        if (u.hasBall) { ctx.globalAlpha = 0.35; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(s.x, s.y - 8); ctx.lineTo(s2.x, s2.y - 8); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; }
+        ctx.lineWidth = 1;
+      }
     }
 
-    // ---- y-sorted world: players, hoops, ball
-    const items = players.map((p) => ({ y: p.y, p }));
-    items.push({ y: C.hoopY - 0.01, hoop: 0 }, { y: C.hoopY - 0.01, hoop: 1 });
-    const held = ball.holder;
-    items.push({ y: held ? held.y + (held.dir() === 'up' ? -0.02 : 0.02) : ball.y, ball: true });
-    items.sort((a, b) => a.y - b.y);
+    // ---- depth-sorted world: players, hoops (base / board / rim+net), the ball
+    const items = players.map((p) => ({ v: R.uv(p.x, p.y).v, p }));
+    for (const side of [0, 1]) {
+      if (C.half && side !== m.teams[0].attack) continue;
+      const top = R.uv(C.hoopX[side], C.hoopY).v < C.L / 2, alpha = top ? 1 : 0.24;
+      const bv = R.uv(side === 0 ? -1.6 : C.L + 1.6, C.hoopY).v, brd = R.uv(C.boardX[side], C.hoopY).v, rim = R.uv(C.hoopX[side], C.hoopY).v;
+      items.push({ v: bv, hoop: side, part: 'base', alpha }, { v: top ? brd : rim + 0.04, hoop: side, part: 'board', alpha }, { v: top ? rim + 0.04 : brd, hoop: side, part: 'rim', alpha });
+    }
+    if (!ball.holder) items.push({ v: R.uv(ball.x, ball.y).v, ball: true });
+    items.sort((a, b) => a.v - b.v);
     for (const it of items) {
-      if (it.hoop != null) { GK.gym.drawHoop(ctx, it.hoop, proj, m.netT[it.hoop]); continue; }
-      if (it.ball) { drawBall(m, proj); continue; }
+      if (it.hoop != null) { GK.gym.drawHoop(ctx, it.hoop, it.part, proj, m.netT[it.hoop], it.alpha); continue; }
+      if (it.ball) { drawBall(m, proj, null); continue; }
       drawPlayer(m, it.p, proj);
     }
     // ---- particles
     for (const f of m.fx) {
       const s = proj(f.x, f.y, f.z), a = 1 - f.t / f.life;
-      ctx.fillStyle = f.kind === 'sweat' ? `rgba(150,210,255,${a})` : f.kind === 'spark' ? `rgba(140,230,255,${a})` : f.kind === 'whiff' ? `rgba(255,255,255,${a * 0.6})` : `rgba(230,200,160,${a * 0.7})`;
-      ctx.fillRect(Math.round(s.x), Math.round(s.y), f.kind === 'dust' ? 2 : 1, f.kind === 'spark' ? 2 : 1);
+      ctx.fillStyle = f.kind === 'sweat' ? `rgba(150,210,255,${a})` : f.kind === 'spark' ? `rgba(140,230,255,${a})` : f.kind === 'whiff' ? `rgba(255,255,255,${a * 0.7})` : f.kind === 'star' ? `rgba(255,236,120,${a})` : `rgba(230,200,160,${a * 0.7})`;
+      ctx.fillRect(Math.round(s.x), Math.round(s.y), f.kind === 'dust' || f.kind === 'star' ? 2 : 1, f.kind === 'spark' ? 2 : 1);
     }
-    // ---- vignette
-    const vg = ctx.createRadialGradient(cv.width / 2, cv.height / 2, cv.height * 0.45, cv.width / 2, cv.height / 2, cv.width * 0.75);
-    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.35)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, cv.width, cv.height);
+    // ---- speed lines when you burst (or play in the Zone)
+    if (u && !u.benched && ((u.rushT > 0 && u.speed > 5) || (u.zoneT > 0 && u.speed > 4))) {
+      ctx.strokeStyle = u.zoneT > 0 ? 'rgba(160,220,255,0.35)' : 'rgba(255,255,255,0.28)'; ctx.lineWidth = 1;
+      const cx = cv.width / 2, cy = cv.height * 0.42;
+      for (let i = 0; i < 14; i++) {
+        const a = Math.random() * Math.PI * 2, r0 = Math.max(cv.width, cv.height) * (0.45 + Math.random() * 0.1), r1 = r0 - 20 - Math.random() * 30;
+        ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); ctx.stroke();
+      }
+    }
+    // ---- meters for you: the shot release bar (2K style) and the pass power bar
+    if (u && !u.benched) drawMeters(m, u, proj);
+    // ---- impact flash, zone tint, vignette
+    if (m.flash > 0) { ctx.fillStyle = m.cine && m.cine.tint ? `rgba(160,220,255,${m.flash * 0.5})` : `rgba(255,255,255,${m.flash * 0.55})`; ctx.fillRect(0, 0, cv.width, cv.height); }
+    const vg = ctx.createRadialGradient(cv.width / 2, cv.height * 0.45, cv.height * 0.35, cv.width / 2, cv.height * 0.45, cv.height * 0.75);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.38)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, cv.width, cv.height);
     if (u && u.zoneT > 0) { ctx.fillStyle = 'rgba(90,170,255,0.07)'; ctx.fillRect(0, 0, cv.width, cv.height); }
+    applyZoom(m, dtReal);
+  }
+
+  // punch-in zoom: a CSS scale on the crisp canvas, centred on the action
+  function applyZoom(m, dt) {
+    const Z = R.zoom; let target = 1, at = null;
+    if (m.cine) { const c = m.cine, inT = Math.min(1, c.t / 0.12), outT = Math.min(1, Math.max(0, (c.dur - c.t) / 0.35)); target = 1 + (c.zoom - 1) * Math.min(inT, outT); at = c.at; }
+    Z.z += (target - Z.z) * Math.min(1, dt * 14);
+    if (at) { const s = R.proj(m, at.x, at.y, (at.z || 0) + 1); Z.ox = GK.lerp(Z.ox, s.x * R.sx, 0.3); Z.oy = GK.lerp(Z.oy, s.y * R.sy, 0.3); }
+    if (Math.abs(Z.z - 1) < 0.002) Z.z = 1;
+    cv.style.transformOrigin = `${Math.round(Z.ox)}px ${Math.round(Z.oy)}px`;
+    cv.style.transform = Z.z === 1 ? '' : `scale(${Z.z.toFixed(3)})`;
+    document.querySelector('#game').classList.toggle('cine', !!(m.cine && m.cine.letter));
   }
 
   function drawPlayer(m, p, proj) {
-    const d = p.dir(), side = d === 'left' || d === 'right', dirKey = side ? 'side' : d;
-    const pose = p.pose();
-    const s = proj(p.x, p.y, p.z), X = Math.round(s.x), Y = Math.round(s.y);
+    const vw = p._vw, pose = p._pose, rig = p._rig, img = p._cv;
+    const s = proj(p.x, p.y, p.z);
+    let X = Math.round(s.x), Y = Math.round(s.y);
+    // jolts: bumps push the avatar a pixel or two, a stagger wobbles it
+    if (p.bumpT > 0) { const d = R.w2sAng(p.bumpDir || 0); X += Math.round(Math.cos(d) * p.bumpT * 8); Y += Math.round(Math.sin(d) * p.bumpT * 4); }
+    if (p.staggerT > 0) X += Math.round(Math.sin(m.time * 55) * 1.5);
+    const fs = vw.flip ? -1 : 1;
     // Zone / rush afterimages
     if (p.trail) for (const t of p.trail) {
-      const ti = S.player(p.look, t.dir === 'left' || t.dir === 'right' ? 'side' : t.dir, t.pose === 'down' ? 'idle' : t.pose, t.frame), ts = proj(t.x, t.y, t.z);
-      ctx.save(); ctx.globalAlpha = 0.25 * t.t / 0.25; ctx.translate(Math.round(ts.x), Math.round(ts.y)); if (t.dir === 'right') ctx.scale(-1, 1);
-      ctx.drawImage(silhouette(ti, p.zoneT > 0 ? '#7ad0ff' : '#ffffff'), -S.FX, -S.FY); ctx.restore();
+      const ts = proj(t.x, t.y, t.z);
+      ctx.save(); ctx.globalAlpha = 0.28 * t.t / 0.25; ctx.translate(Math.round(ts.x), Math.round(ts.y)); ctx.scale(fs, 1);
+      ctx.drawImage(silhouette(img, p.zoneT > 0 ? '#7ad0ff' : '#ffffff'), -S.FX, -S.FY); ctx.restore();
     }
-    const img = S.player(p.look, dirKey, pose === 'down' ? 'idle' : pose, p.frame);
+    const held = m.ball.holder === p;
+    if (held && rig.ballBehind) drawBall(m, proj, { X, Y, p });
     ctx.save(); ctx.translate(X, Y);
-    if (pose === 'down') { ctx.rotate(p.face > -Math.PI / 2 && p.face < Math.PI / 2 ? -Math.PI / 2 : Math.PI / 2); ctx.translate(S.SH * 0.35, 0); }
-    if (d === 'right') ctx.scale(-1, 1);
-    // zone aura: a cold blue outline
+    if (pose === 'down') { ctx.rotate(Math.cos(R.w2sAng(p.face)) > 0 ? -Math.PI / 2 : Math.PI / 2); ctx.translate(S.CH * 0.22, 0); }
+    ctx.scale(fs, 1);
     if (p.zoneT > 0) { const sil = silhouette(img, '#5ab8ff'); ctx.globalAlpha = 0.65 + Math.sin(m.time * 20) * 0.2; for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ctx.drawImage(sil, -S.FX + ox, -S.FY + oy); ctx.globalAlpha = 1; }
+    if (p.greenT > 0) { const sil = silhouette(img, '#7cff8a'); ctx.globalAlpha = p.greenT; for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ctx.drawImage(sil, -S.FX + ox, -S.FY + oy); ctx.globalAlpha = 1; }
     ctx.drawImage(img, -S.FX, -S.FY);
     // gathered to shoot/pass: pulses white (that's your cue to contest)
-    if (p.state === 'gather') { ctx.globalAlpha = 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(p.pulse)); ctx.drawImage(silhouette(img, '#ffffff'), -S.FX, -S.FY); ctx.globalAlpha = 1; }
+    if (p.state === 'gather') { ctx.globalAlpha = 0.22 + 0.34 * (0.5 + 0.5 * Math.sin(p.pulse)); ctx.drawImage(silhouette(img, '#ffffff'), -S.FX, -S.FY); ctx.globalAlpha = 1; }
     if (p.invulnT > 0) { ctx.globalAlpha = 0.25; ctx.drawImage(silhouette(img, '#ffe27a'), -S.FX, -S.FY); ctx.globalAlpha = 1; }
+    if (p.injT > 0 && Math.sin(m.time * 6) > 0.6) { ctx.globalAlpha = 0.25; ctx.drawImage(silhouette(img, '#ff6a5a'), -S.FX, -S.FY); ctx.globalAlpha = 1; }
     ctx.restore();
-    // the user's release meter: a ring over the head while gathered
-    if (p.user && p.state === 'gather') {
-      const q = R.meterQ(p.meterT), hx = X, hy = Y - 38;
-      ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(hx, hy, 5, 0, Math.PI * 2); ctx.stroke();
-      ctx.strokeStyle = q > 0.85 ? '#7cff8a' : q > 0.6 ? '#ffe27a' : '#ff8a6a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(hx, hy, 5, -Math.PI / 2, -Math.PI / 2 + q * Math.PI * 2); ctx.stroke();
+    if (held && !rig.ballBehind) drawBall(m, proj, { X, Y, p });
+    // stars over a staggered head
+    if (p.staggerT > 0 || (pose === 'down' && p.dizzy)) {
+      const ty = Y + rig.top - 3;
+      for (let i = 0; i < 3; i++) { const a = m.time * 6 + i * 2.1; ctx.fillStyle = '#ffe27a'; ctx.fillRect(Math.round(X + Math.cos(a) * 5), Math.round(ty + Math.sin(a) * 1.5), 1, 1); }
     }
-    // tiny team-coloured marker for teammates so you can find them in traffic
-    if (!p.user && p.team.i === 0 && m.teamSize > 1) { ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fillRect(X - 1, Y - 40 - Math.round(p.z * V.P * V.HZ * 0), 3, 1); }
+    // the colour dot over each teammate (so you know who's who without reading), a marker over you
+    if (pose !== 'down') {
+      const ty = Y + rig.top - 4 + Math.round(Math.sin(m.time * 3 + p.d.num) * 0.6);
+      if (p.team.i === 0 && !p.user && m.teamSize > 1 && p.d.dot) {
+        ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(X - 2, ty - 2, 5, 5);
+        ctx.fillStyle = p.d.dot; ctx.fillRect(X - 1, ty - 1, 3, 3);
+        if (GK.input && GK.input.target === p) { ctx.fillStyle = '#fff'; ctx.fillRect(X, ty - 5, 1, 2); }
+      }
+      if (p.user) { ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(X - 3, ty - 2, 7, 1); ctx.fillStyle = '#ffd84a'; ctx.fillRect(X - 2, ty - 1, 5, 1); ctx.fillRect(X - 1, ty, 3, 1); ctx.fillRect(X, ty + 1, 1, 1); }
+    }
   }
-  // the release meter cycles up and down; the top is a perfect release
-  R.meterQ = (t) => { const ph = (t / 1.05) % 2; return ph < 1 ? ph : 2 - ph; };
 
-  function drawBall(m, proj) {
+  // the shot meter: a bar that fills while you hold SHOOT — let go inside the green; the pass bar: hold longer = harder
+  function drawMeters(m, u, proj) {
+    const I = GK.input; if (!I || u.pose() === 'down') return;
+    const s = proj(u.x, u.y, u.z), X = Math.round(s.x), Y = Math.round(s.y);
+    const top = Y + (u._rig ? u._rig.top : -34);
+    if (I.mode === 'shot' && u.state === 'gather' && u.hasBall && !u.held) {
+      const w = I.window(u), f = GK.clamp(u.meterT / u.meterTf, 0, 1.15), H = 22, bx = X + 10, by = top + 2;
+      ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(bx - 1, by - 1, 5, H + 2);
+      const g0 = Math.round(by + H - (w.c + w.w) * H), g1 = Math.round(by + H - (w.c - w.w) * H);
+      ctx.fillStyle = 'rgba(90,220,120,0.55)'; ctx.fillRect(bx, g0, 3, Math.max(1, g1 - g0));
+      const fh = Math.round(Math.min(1, f) * H), inWin = Math.abs(f - w.c) <= w.w;
+      ctx.fillStyle = inWin ? '#7cff8a' : f > w.c + w.w ? '#ff8a6a' : '#ffffff'; ctx.fillRect(bx, by + H - fh, 3, fh);
+      ctx.fillStyle = '#fff'; ctx.fillRect(bx - 2, g0, 1, 1); ctx.fillRect(bx + 4, g0, 1, 1);
+    }
+    if (I.mode === 'shot' && u.held && u.hasBall) { // pump-faked: you're holding it — tap SHOOT to shoot, walk to step, tap a mate to pass
+      ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(X + 8, top + 4, 15, 7); ctx.fillStyle = '#ffe27a'; ctx.font = 'bold 6px monospace'; ctx.textAlign = 'left'; ctx.fillText('HOLD', X + 9, top + 10);
+      for (let i = 0; i < 2; i++) { ctx.fillStyle = i < 2 - Math.min(2, u.steps) ? '#7cff8a' : '#ff6a5a'; ctx.fillRect(X + 9 + i * 4, top + 13, 3, 2); }
+    }
+    if (I.mode === 'pass' && I.passHold && u.hasBall && I.target) {
+      const pw = I.power(), ideal = I.idealPower(u, I.target), W = 22, bx = X - 11, by = top - 4;
+      ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(bx - 1, by - 1, W + 2, 5);
+      ctx.fillStyle = I.target.d.dot || '#fff'; ctx.fillRect(bx, by, Math.round(pw * W), 3);
+      ctx.fillStyle = '#fff'; ctx.fillRect(bx + Math.round(ideal * W), by - 2, 1, 7);
+    }
+  }
+
+  function drawBall(m, proj, held) {
     const b = m.ball;
-    for (let i = 0; i < b.trail.length; i++) { const t = b.trail[i], s = proj(t.x, t.y, t.z); ctx.fillStyle = `rgba(255,170,80,${0.08 + i * 0.03})`; ctx.fillRect(Math.round(s.x) - 1, Math.round(s.y) - 1, 2, 2); }
-    const s = proj(b.x, b.y, b.z), r = 2.4 + Math.max(0, b.z - 1) * 0.55;
-    const img = S.ball(r, Math.floor(b.spin));
-    ctx.drawImage(img, Math.round(s.x - img.width / 2), Math.round(s.y - img.height / 2));
+    const f = b.flight, glow = f && f.kind === 'shot' && f.perfect;
+    for (let i = 0; i < b.trail.length; i++) { const t = b.trail[i], s = proj(t.x, t.y, t.z); ctx.fillStyle = glow ? `rgba(140,255,160,${0.12 + i * 0.05})` : `rgba(255,170,80,${0.08 + i * 0.03})`; ctx.fillRect(Math.round(s.x) - 1, Math.round(s.y) - 1, 2, 2); }
+    let sx, sy;
+    if (held) {
+      const { X, Y, p } = held, rig = p._rig, fs = p._vw.flip ? -1 : 1;
+      sx = X + rig.hx * fs;
+      if (p._pose === 'dribble') { const g = proj(p.x, p.y, 0); sy = Math.round(g.y) + (p._vw.view === 'front' ? 1 : p._vw.view === 'back' ? -1 : 0) - b.z * V.ZS * 1.1; }
+      else sy = Y + rig.hy - 1;
+    } else { const s = proj(b.x, b.y, b.z); sx = s.x; sy = s.y; }
+    const r = b.z > 3.4 ? 4 : b.z > 2.1 ? 3 : 2;
+    const img = S.ball(r + 0.4, Math.floor(b.spin));
+    ctx.drawImage(img, Math.round(sx - img.width / 2), Math.round(sy - img.height / 2));
   }
 })(window.GK);

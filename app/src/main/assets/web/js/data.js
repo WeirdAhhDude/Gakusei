@@ -65,16 +65,24 @@
 
   // Kōyō Gakuen: placeholder "official" teammates with real personalities (to be replaced by the story cast)
   GK.ROSTER_HOME = [
-    P('you', 'You', 'あなた', 7, 'SF', { three: 68, mid: 70, finish: 70, dunk: 45, ft: 74, pass: 66, handle: 70, speed: 72, accel: 74, stamina: 74, strength: 62, jump: 70, perD: 66, intD: 58, steal: 66, block: 52, rebound: 60, iq: 68, height: 184 }, 'floorGeneral', { user: true, zone: 1, trust: 1 }),
-    P('mori', 'Kaito Mori', '森 海斗', 4, 'PG', { three: 66, mid: 64, finish: 60, pass: 82, handle: 80, speed: 76, accel: 78, perD: 64, steal: 70, iq: 82, height: 172, rebound: 40, block: 30 }, 'floorGeneral', { captain: true, trust: 0.55, voice: 'leader', lines: 'captain' }),
-    P('ishida', 'Ren Ishida', '石田 蓮', 10, 'SG', { three: 76, mid: 72, finish: 64, pass: 56, handle: 70, speed: 72, perD: 54, steal: 60, iq: 58, height: 179 }, 'hothead', { trust: 0.35, mood: 0, voice: 'loud', zone: 0.6, lines: 'hothead' }),
-    P('okabe', 'Daichi Okabe', '岡部 大地', 8, 'PF', { three: 40, mid: 58, finish: 68, dunk: 50, pass: 54, handle: 48, speed: 62, strength: 76, jump: 68, perD: 58, intD: 72, rebound: 76, block: 60, height: 188, stamina: 82 }, 'workhorse', { trust: 0.5, voice: 'quiet', lines: 'quiet' }),
-    P('tanaka', 'Gōki Tanaka', '田中 剛輝', 15, 'C', { three: 20, mid: 46, finish: 72, dunk: 72, ft: 55, pass: 50, handle: 38, speed: 54, accel: 52, strength: 84, jump: 64, perD: 42, intD: 80, rebound: 82, block: 76, height: 196, stamina: 64 }, 'gentleGiant', { trust: 0.45, voice: 'quiet', lines: 'giant' }),
-    P('aoki', 'Shun Aoki', '青木 駿', 6, 'PG', { three: 58, pass: 66, handle: 66, speed: 74, steal: 62, iq: 56, height: 170, rebound: 36 }, 'nervousRookie', { trust: 0.7, voice: 'quiet', lines: 'rookie' }),
-    P('endo', 'Takumi Endō', '遠藤 拓海', 12, 'SF', { three: 70, mid: 68, finish: 64, handle: 62, perD: 50, stamina: 56, height: 185, iq: 70 }, 'lazyTalent', { trust: 0.3, voice: 'cold', lines: 'cold' }),
+    P('you', 'You', 'あなた', 7, 'SF', { three: 68, mid: 70, finish: 70, dunk: 45, ft: 74, pass: 66, handle: 70, speed: 72, accel: 74, stamina: 74, strength: 62, jump: 70, perD: 66, intD: 58, steal: 66, block: 52, rebound: 60, iq: 68, height: 184 }, 'floorGeneral', { user: true, zone: 1, trust: 1, species: 'dog', fur: '#d9873a', fur2: '#f6ead8', band: '#b8232f' }),
+    P('mori', 'Kaito Mori', '森 海斗', 4, 'PG', { three: 66, mid: 64, finish: 60, pass: 82, handle: 80, speed: 76, accel: 78, perD: 64, steal: 70, iq: 82, height: 172, rebound: 40, block: 30 }, 'floorGeneral', { captain: true, trust: 0.55, voice: 'leader', lines: 'captain', species: 'fox', fur: '#c8622a', fur2: '#f8efe2', dot: '#ff5a6a' }),
+    P('ishida', 'Ren Ishida', '石田 蓮', 10, 'SG', { three: 76, mid: 72, finish: 64, pass: 56, handle: 70, speed: 72, perD: 54, steal: 60, iq: 58, height: 179 }, 'hothead', { trust: 0.35, mood: 0, voice: 'loud', zone: 0.6, lines: 'hothead', species: 'tiger', fur: '#e08a2a', fur2: '#f8efe0', tuft: '#1e1a18', dot: '#4ad8ff' }),
+    P('okabe', 'Daichi Okabe', '岡部 大地', 8, 'PF', { three: 40, mid: 58, finish: 68, dunk: 50, pass: 54, handle: 48, speed: 62, strength: 76, jump: 68, perD: 58, intD: 72, rebound: 76, block: 60, height: 188, stamina: 82 }, 'workhorse', { trust: 0.5, voice: 'quiet', lines: 'quiet', species: 'bear', fur: '#7a5030', fur2: '#c8a07a', dot: '#7cff6a' }),
+    P('tanaka', 'Gōki Tanaka', '田中 剛輝', 15, 'C', { three: 20, mid: 46, finish: 72, dunk: 72, ft: 55, pass: 50, handle: 38, speed: 54, accel: 52, strength: 84, jump: 64, perD: 42, intD: 80, rebound: 82, block: 76, height: 196, stamina: 64 }, 'gentleGiant', { trust: 0.45, voice: 'quiet', lines: 'giant', species: 'panda', fur: '#f2efe8', fur2: '#ffffff', dot: '#ffb43a' }),
+    P('aoki', 'Shun Aoki', '青木 駿', 6, 'PG', { three: 58, pass: 66, handle: 66, speed: 74, steal: 62, iq: 56, height: 170, rebound: 36 }, 'nervousRookie', { trust: 0.7, voice: 'quiet', lines: 'rookie', species: 'rabbit', fur: '#e8e0d6', fur2: '#fff8f0', dot: '#c88aff' }),
+    P('endo', 'Takumi Endō', '遠藤 拓海', 12, 'SF', { three: 70, mid: 68, finish: 64, handle: 62, perD: 50, stamina: 56, height: 185, iq: 70 }, 'lazyTalent', { trust: 0.3, voice: 'cold', lines: 'cold', species: 'cat', fur: '#3a3a44', fur2: '#6a6a74', eye: '#e8c84a', dot: '#ff8ad8' }),
   ];
   // Ryūmon High: made-up opponents ("brainless" bots with simple, realistic patterns)
   const SUR = ['Saitō', 'Kimura', 'Hayashi', 'Shimizu', 'Yamaguchi', 'Matsumoto', 'Inoue', 'Kondō', 'Fujita', 'Nakano', 'Ogawa', 'Murata', 'Takeda', 'Hirano', 'Kudō'];
+  // the made-up opponents: one look line each (species + colours) — that's all a new character needs
+  const LOOKS = [
+    { species: 'wolf', fur: '#7a808a', fur2: '#d8dce0' }, { species: 'wolf', fur: '#4a4a52', fur2: '#a8a8b0' },
+    { species: 'lion', fur: '#d8a85a', fur2: '#f4e4c0', mane: '#8a4a1a' }, { species: 'boar', fur: '#6a4a3a', fur2: '#a88a78' },
+    { species: 'tanuki', fur: '#8a6a4a', fur2: '#e8dcc8' }, { species: 'dog', fur: '#2a2a30', fur2: '#c89a6a' },
+    { species: 'cat', fur: '#e8e4dc', fur2: '#ffffff', eye: '#4a8ad8' }, { species: 'fox', fur: '#b8b0a8', fur2: '#f4f0ec' },
+    { species: 'bear', fur: '#3a2a20', fur2: '#8a6a50' }, { species: 'tiger', fur: '#f0ece4', fur2: '#ffffff', tuft: '#2a2a30' },
+  ];
   GK.makeOpponents = function (seed) {
     const r = GK.seeded(seed || Date.now());
     const names = SUR.slice().sort(() => r() - 0.5);
@@ -89,7 +97,8 @@
     ];
     return base.map(([pos, num, rt], i) => {
       const jitter = {}; Object.keys(rt).forEach((k) => { jitter[k] = k === 'height' ? rt[k] : GK.clamp(Math.round(rt[k] + (r() - 0.5) * 10), 15, 95); });
-      const p = P('ryu' + i, names[i] + ' #' + num, names[i], num, pos, jitter, 'bot', { bot: true, zone: i === 1 ? 0.4 : 0.15 });
+      const look = LOOKS[Math.floor(r() * LOOKS.length)];
+      const p = P('ryu' + i, names[i] + ' #' + num, names[i], num, pos, jitter, 'bot', Object.assign({ bot: true, zone: i === 1 ? 0.4 : 0.15 }, look));
       p.brain.greed = GK.clamp(0.3 + r() * 0.4, 0, 1); p.brain.aggression = GK.clamp(0.35 + r() * 0.4, 0, 1);
       return p;
     });

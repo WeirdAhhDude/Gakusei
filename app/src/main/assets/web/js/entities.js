@@ -5,6 +5,7 @@
 (function (GK) {
   const C = GK.COURT, G = 9.81, BALL_R = 0.12;
   const M = () => GK.match;
+  const nm = (p) => (p.user ? 'You' : p.name.replace(/ #\d+$/, ''));
 
   // ================================================================ PLAYER
   class Player {
@@ -17,9 +18,10 @@
       this.dribbling = false; this.pickedUp = false; this.steps = 0; this.stepAcc = 0; this.meterT = 0; this.gatherRun = false;
       this.dribHold = false; this.invulnT = 0; this.offT = 0; this.downT = 0; this.rushT = 0; this.rushCd = 0; this.stealCd = 0; this.jumpCd = 0;
       this.setT = 0; this.keyT = 0; this.cone = null; this.bubble = null; this.anim = 0; this.frame = 0; this.pulse = 0;
+      this.staggerT = 0; this.bumpT = 0; this.blockT = 0; this.injT = 0; this.autoStanceT = 0; this.held = false; this.feintT = 0; this.meterTf = 0.78; this.greenT = 0; this.rushT0 = 0.3; this.rushV = 7;
       this.st = { pts: 0, fgm: 0, fga: 0, tpm: 0, tpa: 0, ftm: 0, fta: 0, oreb: 0, dreb: 0, ast: 0, stl: 0, blk: 0, tov: 0, pf: 0, pm: 0, sec: 0 };
       const T = team.def;
-      this.look = { skin: d.skin || '#e8b58e', hair: d.hair || '#1c1a1e', hairStyle: 'short', jersey: T.jersey, trim: T.trim, shorts: T.shorts, num: T.num, n: d.num, h: d.r.height, shoe: T.id === 'home' ? '#26262e' : '#f0f0ea', sock: '#f4f4f0' };
+      this.look = { species: d.species || 'dog', fur: d.fur || '#c8783a', fur2: d.fur2, band: d.band, mane: d.mane, tuft: d.tuft, eye: d.eye, inner: d.inner, jersey: T.jersey, trim: T.trim, shorts: T.shorts, num: T.num, n: d.num, h: d.r.height, shoe: T.id === 'home' ? '#26262e' : '#f0f0ea', sock: '#f4f4f0' };
       GK.sprites.lookKey(this.look);
     }
     get hasBall() { return M().ball.holder === this; }
@@ -28,37 +30,41 @@
     get onOffense() { return M().poss === this.team.i; }
     get speed() { return Math.hypot(this.vx, this.vy); }
     get attackSide() { return this.team.attack; }
-    get defendSide() { return 1 - this.team.attack; }
+    get defendSide() { const m = M(); return m ? m.teams[1 - this.team.i].attack : 1 - this.team.attack; } // in half court both teams use one basket
     rating(k) { return (this.r[k] || 50) + (this.zoneT > 0 ? 12 : 0); }
     say(text, dur = 1.6) { this.bubble = { text, t: dur }; GK.emit('say', { p: this, text }); }
 
     // --- movement limits
     maxSpeed() {
       const r = this.r;
-      let walk = 3.3 + (r.speed - 50) * 0.016, sprint = 5.5 + (r.speed - 50) * 0.035;
+      let walk = 2.9 + (r.speed - 50) * 0.014, sprint = 4.9 + (r.speed - 50) * 0.03;
       if (this.zoneT > 0) { walk *= 1.08; sprint *= 1.12; }
       if (this.hasBall && this.dribbling) sprint *= 0.93;
-      if (this.in.stance) return Math.min(walk, 3.1 + (r.perD - 50) * 0.015) * (this.dribHold ? 0.6 : 1);
-      if (this.dribHold) return 1.4;
       const tired = this.stamina < 10 ? 0.78 : this.stamina < 30 ? 0.9 : 1;
-      const canSprint = this.in.sprint && this.stamina > 4 && !this.cramp;
-      let v = canSprint ? sprint : walk * Math.min(1, this.in.mag / 0.85);
+      let v;
+      if (this.in.stance) v = Math.min(walk, 2.7 + (r.perD - 50) * 0.014) * (this.dribHold ? 0.6 : 1);
+      else if (this.dribHold) v = 1.2;
+      else { const canSprint = this.in.sprint && this.stamina > 4 && !this.cramp; v = canSprint ? sprint : walk * Math.min(1, this.in.mag / 0.85); }
       if (this.cramp) v *= 0.55;
       if (this.offT > 0) v *= 0.4;
-      if (this.state === 'gather') v = Math.min(v, 3.6);
+      if (this.staggerT > 0) v *= 0.35;
+      if (this.blockT > 0) v *= 0.5;   // walled up by a defender standing in front of you
+      if (this.injT > 0) v *= 0.8;
+      if (this.state === 'gather') v = Math.min(v, 2.6);
       return v * tired;
     }
-    accel() { return 14 + (this.r.accel - 50) * 0.12; }
+    accel() { return 12 + (this.r.accel - 50) * 0.1; }
 
     // --- stamina: big pool, drains fast when you push, slow to come back (faster the longer you rest)
     exert(n) { this.stamina = Math.max(0, this.stamina - n * (this.zoneT > 0 ? 0.5 : 1) * (1.25 - this.r.stamina / 200)); this.restT = 0; }
     tickStamina(dt) {
-      const sprinting = this.in.sprint && this.speed > 4.6 && this.state !== 'down';
-      if (sprinting) this.exert(2.8 * dt);
+      const sprinting = this.in.sprint && this.speed > 4.1 && this.state !== 'down';
+      const jogging = !sprinting && this.speed > 2.5;
+      if (sprinting) this.exert(4.4 * dt);            // flat out eats the tank
       else if (this.dribHold) this.exert(0.5 * dt);
-      else if (this.speed > 3.4) this.restT += dt * 0.3; // jogging: barely recovers
+      else if (jogging) this.exert(0.3 * dt);         // jogging costs a little too
       else this.restT += dt;
-      if (!sprinting) {
+      if (!sprinting && !jogging) {
         const rate = (0.25 + Math.min(20, this.restT) * 0.12) * (0.6 + this.r.stamina / 120) * (this.speed < 0.4 ? 1.25 : 1);
         this.stamina = Math.min(100, this.stamina + rate * dt);
       }
@@ -79,7 +85,10 @@
       if (!this.hasBall || this.state === 'gather' || !this.canAct()) return false;
       this.gatherRun = this.speed > 4.4;
       this.dribbling = false; this.pickedUp = true; this.dribHold = false; this.cone = null;
-      this.state = 'gather'; this.stateT = 0; this.steps = 0; this.stepAcc = 0; this.meterT = 0;
+      this.state = 'gather'; this.stateT = 0; this.steps = 0; this.stepAcc = 0; this.meterT = 0; this.held = false;
+      // the release window comes faster on a layup than on a jumper
+      const d = C.distHoop(this.x, this.y, this.attackSide);
+      this.meterTf = d < 3.1 && (this.gatherRun || this.speed > 2) ? 0.5 : 0.78;
       return true;
     }
     // release = shoot. Near the hoop on the move it's a layup (or a dunk for the bouncy ones)
@@ -89,7 +98,7 @@
       const side = this.attackSide, d = C.distHoop(this.x, this.y, side);
       const toward = Math.cos(GK.angDiff(Math.atan2(C.hoopY - this.y, C.hoopX[side] - this.x), Math.atan2(this.vy, this.vx))) > 0.3;
       const moving = (this.gatherRun || this.steps >= 1) && toward;
-      this.shotQ = quality == null ? null : quality;
+      this.shotQ = quality == null ? null : quality; this.held = false; this.feintT = 0;
       if (d < 3.1 && (moving || d < 1.6)) {
         this.state = 'layup'; this.stateT = 0;
         this.dunk = (this.r.dunk >= 60 || this.zoneT > 0) && d < 2.2 && this.gatherRun && this.stamina > 25 && Math.random() < 0.35 + (this.r.dunk - 60) / 80;
@@ -106,10 +115,10 @@
       return true;
     }
     jumpH() { return (0.42 + this.r.jump * 0.0055) * (this.stamina < 15 ? 0.8 : 1) * (this.zoneT > 0 ? 1.15 : 1); }
-    passTo(target, lob) {
-      if (!this.hasBall || !target || target === this || target.team !== this.team || !this.canAct()) return false;
+    passTo(target, lob, power) {
+      if (!this.hasBall || !target || target === this || target.team !== this.team || !this.canAct() || target.benched) return false;
       if (this.state !== 'gather') { this.dribbling = false; this.pickedUp = true; }
-      this.state = 'pass'; this.stateT = 0; this.passTarget = target; this.passLob = !!lob; this.cone = null;
+      this.state = 'pass'; this.stateT = 0; this.passTarget = target; this.passLob = !!lob; this.passPower = power == null ? null : power; this.cone = null; this.held = false;
       this.face = Math.atan2(target.y - this.y, target.x - this.x);
       return true;
     }
@@ -117,8 +126,9 @@
     jump(ang) {
       if (this.hasBall || !this.canAct() || this.z > 0.01 || this.jumpCd > 0 || this.stamina < 3) return false;
       this.state = 'jump'; this.stateT = 0; this.vz = Math.sqrt(2 * G * this.jumpH());
+      const h = M().ball.holder; this.bitOn = h && h.team !== this.team && h.state === 'gather' && Math.hypot(h.x - this.x, h.y - this.y) < 2.3 ? h : null;
       if (ang != null) { const lean = 1.6; this.vx = this.vx * 0.4 + Math.cos(ang) * lean; this.vy = this.vy * 0.4 + Math.sin(ang) * lean; this.face = ang; }
-      this.exert(3.5); this.jumpCd = 0.35; this.cone = null;
+      this.exert(4); this.jumpCd = 0.35; this.cone = null;
       return true;
     }
     steal(ang) {
@@ -127,16 +137,25 @@
       this.exert(2); this.stealCd = 0.8; this.cone = null;
       return true;
     }
+    // a burst. You can bend it with the stick. On defense, if your man just burst, you burst WITH him:
+    // you track his line a step further back (between him and the rim), then snap into your stance for 0.5 s.
     rush(ang) {
       if (!this.canAct() || this.rushCd > 0 || this.stamina < 6 || this.state === 'gather') return false;
+      const m = M();
       if (ang == null) ang = this.in.mag > 0.2 ? Math.atan2(this.in.my, this.in.mx) : this.face;
-      const v = 8.6 + (this.r.accel - 50) * 0.05 + (this.zoneT > 0 ? 1 : 0);
+      const man = this.man; this.rushFollow = null;
+      if (!this.hasBall && m.poss >= 0 && !this.onOffense && man && !man.benched && (man.rushT > 0 || m.time - (man.rushAt || -9) < 0.6) && Math.hypot(man.x - this.x, man.y - this.y) < 4.5) {
+        this.rushFollow = man; const t = this.followPoint(); ang = Math.atan2(t.y - this.y, t.x - this.x);
+      }
+      const v = 7.4 + (this.r.accel - 50) * 0.045 + (this.zoneT > 0 ? 1 : 0);
+      this.rushV = v; this.rushT0 = this.rushT = 0.34; this.rushCd = 0.9; this.rushAt = m.time;
       this.vx = Math.cos(ang) * v; this.vy = Math.sin(ang) * v; this.face = ang;
-      this.rushT = 0.28; this.rushCd = 0.9; this.exert(6);
+      this.exert(9);
       if (this.hasBall && this.dribbling) this.dribT = 0;
       GK.emit('fx', { kind: 'dust', x: this.x, y: this.y });
       return true;
     }
+    followPoint() { const f = this.rushFollow, h = C.hoop(this.defendSide); const px = f.x + f.vx * 0.25, py = f.y + f.vy * 0.25, a = Math.atan2(h.y - py, h.x - px); return { x: px + Math.cos(a) * 1.0, y: py + Math.sin(a) * 1.0 }; }
     // hold DRIBBLE: keep dribbling in place (exposed); release: a quick move + a moment where nobody can steal it
     dribbleHold(on) {
       if (!this.hasBall || !this.dribbling) { this.dribHold = false; return false; }
@@ -146,16 +165,41 @@
       if (!this.hasBall || !this.dribbling) { this.dribHold = false; return false; }
       this.dribHold = false;
       if (ang == null) ang = this.in.mag > 0.2 ? Math.atan2(this.in.my, this.in.mx) : this.face;
-      const v = 6.6 + (this.r.handle - 50) * 0.04;
+      const v = 6.2 + (this.r.handle - 50) * 0.035;
       this.vx = Math.cos(ang) * v; this.vy = Math.sin(ang) * v; this.face = ang;
-      this.rushT = 0.2; this.invulnT = 0.55 + (this.r.handle - 50) * 0.004; this.exert(3.5);
+      this.rushV = v; this.rushT0 = this.rushT = 0.24; this.invulnT = 0.55 + (this.r.handle - 50) * 0.004; this.exert(5);
       GK.emit('fx', { kind: 'dust', x: this.x, y: this.y });
       GK.emit('sfx', 'squeak');
+      // a sharp move can wrong-foot the man in front of you (and sometimes put him on the floor)
+      const m = M(), d = m.players.filter((o) => o.team !== this.team && !o.benched && o.state !== 'down').sort((a, b) => GK.dist(a, this) - GK.dist(b, this))[0];
+      if (d && GK.dist(d, this) < 1.5 && !(d.staggerT > 0)) {
+        const lateral = Math.abs(Math.sin(GK.angDiff(ang, Math.atan2(d.y - this.y, d.x - this.x))));
+        const ch = (0.08 + (this.rating('handle') - d.rating('perD')) / 200 + (d.in.stance ? 0 : 0.08) + (d.speed > 2.5 ? 0.06 : 0)) * lateral;
+        if (Math.random() < ch) d.stagger(0.6, 0.2 + (this.rating('handle') - 70) / 150, this);
+      }
       return true;
+    }
+    // wrong-footed: you wobble (stars over your head), you're slow for a moment — and you might hit the floor
+    stagger(t, tripP = 0, by = null) {
+      if (this.state === 'down') return;
+      this.staggerT = Math.max(this.staggerT, t); this.offT = Math.max(this.offT, t * 0.5); this.dribHold = false;
+      if (Math.random() < tripP && !this.hasBall) {
+        this.knockDown(1.1); this.dizzy = true;
+        const m = M();
+        if (by) { GK.emit('banner', { text: 'ANKLES!', sub: `${nm(by)} broke ${nm(this)}`, kind: 'big' }); GK.cine('ankles', by); GK.emit('crowd', 'ooh'); m.ref.log(`${nm(by)} breaks ${nm(this)}'s ankles`); by.addAdren(16); }
+        if (Math.random() < 0.06) this.injure();
+      }
+    }
+    injure() {
+      if (this.injT > 0) return;
+      const m = M(); this.injT = 35;
+      this.say(this.user ? 'Ow— my ankle…' : GK.pick(['Ugh, my ankle…', 'Agh—!', 'I\'m fine… I\'m fine.']), 2);
+      m.events.push({ kind: 'injury', who: this, t: m.clock }); m.ref.log(`${nm(this)} tweaks an ankle`);
+      if (this.user) GK.emit('banner', { text: 'OUCH', sub: 'You tweaked your ankle — slower for a while', kind: 'ref' });
     }
     knockDown(t = 1.2) {
       if (this.hasBall) { M().ball.drop(this); }
-      this.state = 'down'; this.stateT = 0; this.downT = t; this.vx *= 0.3; this.vy *= 0.3; this.dribHold = false; this.cone = null;
+      this.state = 'down'; this.stateT = 0; this.downT = t; this.vx *= 0.3; this.vy *= 0.3; this.dribHold = false; this.cone = null; this.held = false; this.staggerT = 0;
       GK.emit('fx', { kind: 'dust', x: this.x, y: this.y, n: 8 });
     }
 
@@ -163,7 +207,10 @@
     update(dt) {
       const m = M(), ball = m.ball;
       this.stateT += dt;
-      for (const k of ['invulnT', 'offT', 'rushT', 'rushCd', 'stealCd', 'jumpCd']) if (this[k] > 0) this[k] = Math.max(0, this[k] - dt);
+      const wasRush = this.rushT > 0;
+      for (const k of ['invulnT', 'offT', 'rushT', 'rushCd', 'stealCd', 'jumpCd', 'staggerT', 'bumpT', 'blockT', 'autoStanceT', 'feintT']) if (this[k] > 0) this[k] = Math.max(0, this[k] - dt);
+      if (this.injT > 0) this.injT = Math.max(0, this.injT - dt);
+      if (wasRush && this.rushT <= 0 && this.rushFollow) { this.rushFollow = null; this.autoStanceT = 0.5; } // back in your stance
       if (this.bubble && (this.bubble.t -= dt) <= 0) this.bubble = null;
       if (this.zoneT > 0) { this.zoneT -= dt; this.adren = Math.max(0, this.adren - dt * 100 / 16); if (this.zoneT <= 0) { this.zoneT = 0; this.adren = 0; GK.emit('zoneEnd', this); } }
       else this.adren = Math.max(0, this.adren - dt * 0.6);
@@ -171,9 +218,11 @@
       this.pulse = this.state === 'gather' ? (this.pulse + dt * 6) % (Math.PI * 2) : 0;
 
       // ---- state machine
-      if (this.state === 'down') { this.vx *= 0.85; this.vy *= 0.85; if (this.stateT >= this.downT) { this.state = 'free'; this.stateT = 0; } }
+      if (this.state === 'down') { this.vx *= 0.85; this.vy *= 0.85; if (this.stateT >= this.downT) { this.state = 'free'; this.stateT = 0; this.dizzy = false; } }
       if (this.state === 'gather') {
         this.meterT += dt;
+        // hold SHOOT past a second and it's a pump fake: you keep the ball up (release does nothing now)
+        if (this.user && !m.autoplay && GK.input && GK.input.mode === 'shot' && GK.input.holdMain && !this.held && this.meterT >= 1.0) { this.held = true; this.feintT = 0.3; GK.emit('pumpfake', this); }
         // steps: moving while holding the ball counts steps — the third one is a travel
         if (this.speed > 0.9) {
           this.stepAcc += dt * GK.clamp(this.speed / 3.6, 0.5, 1.3);
@@ -182,7 +231,7 @@
       }
       if (this.state === 'pass' && this.stateT >= 0.12) {
         const t = this.passTarget; this.state = 'free'; this.stateT = 0;
-        if (t && this.hasBall) ball.launchPass(this, t, this.passLob);
+        if (t && this.hasBall) ball.launchPass(this, t, this.passLob, this.passPower);
       }
       if (this.state === 'steal' && !this.stealDone && this.stateT >= 0.12) { this.stealDone = true; m.ref.resolveSteal(this); }
       if (this.state === 'steal' && this.stateT >= 0.28) { this.state = 'free'; this.stateT = 0; }
@@ -195,15 +244,29 @@
         if (this.z <= 0) {
           this.z = 0; this.vz = 0;
           if (this.state === 'shoot' || this.state === 'layup') { if (!this.released && this.hasBall) ball.launchShot(this, 'jumper'); this.released = false; this.state = 'free'; this.stateT = 0; this.pickedUp = false; }
-          if (this.state === 'jump') { this.state = 'free'; this.stateT = 0; this.offT = 0.12; }
+          if (this.state === 'jump') {
+            this.state = 'free'; this.stateT = 0; this.offT = 0.12;
+            // bit on a pump fake: you land wrong-footed while he's still holding it
+            const h = this.bitOn; this.bitOn = null;
+            if (h && m.ball.holder === h && h.state === 'gather') { this.stagger(0.5, 0.05); if (h.user && Math.random() < 0.6) GK.emit('toast', `${nm(this)} bit on the fake!`); }
+          }
           GK.emit('sfx', 'land');
         }
       }
 
       // ---- horizontal movement
       const air = this.z > 0.02;
-      if (this.rushT > 0 || air || this.state === 'down') {
-        if (!air) { const f = Math.pow(0.04, dt); if (this.rushT <= 0) { this.vx *= f; this.vy *= f; } }
+      if (this.state === 'down') { const f = Math.pow(0.04, dt); this.vx *= f; this.vy *= f; }
+      else if (air) { /* momentum */ }
+      else if (this.rushT > 0) {
+        // a burst you can bend: steer toward the stick (or toward your man's line if you're following his rush)
+        let a = Math.atan2(this.vy, this.vx), sp = Math.hypot(this.vx, this.vy), ta = null;
+        if (this.rushFollow) { const t = this.followPoint(); ta = Math.atan2(t.y - this.y, t.x - this.x); }
+        else if (this.in.mag > 0.3) ta = Math.atan2(this.in.my, this.in.mx);
+        if (ta != null) a += GK.clamp(GK.angDiff(a, ta), -6 * dt, 6 * dt);
+        const k = this.rushT / (this.rushT0 || 0.3), target = this.rushV * (0.55 + 0.45 * k);
+        sp += (target - sp) * Math.min(1, dt * 10);
+        this.vx = Math.cos(a) * sp; this.vy = Math.sin(a) * sp; this.face = a;
       } else if (this.state === 'shoot' || this.state === 'pass') {
         this.vx *= Math.pow(0.001, dt); this.vy *= Math.pow(0.001, dt);
       } else {
@@ -226,7 +289,10 @@
           if (side === 0 && this.x > half - 0.12) { this.x = half - 0.12; if (this.vx > 0) this.vx = 0; }
         }
       }
-      // keep inside the gym (you can step out of bounds — the ref will see it)
+      // nobody wanders out of bounds with the ball by accident (you can still get knocked out, or throw it away)
+      if (m.phase === 'live' && this.hasBall && this.state !== 'down') { this.x = GK.clamp(this.x, (C.xMin || 0) + 0.06, C.L - 0.06); this.y = GK.clamp(this.y, 0.06, C.W - 0.06); }
+      if (C.half) this.x = Math.max(this.x, C.L / 2 + 0.05); // half court: the other half isn't in play
+      // keep inside the gym
       this.x = GK.clamp(this.x, -2.5, C.L + 2.5); this.y = GK.clamp(this.y, -0.8, C.W + 1.2);
 
       // ---- facing: where you move, or (in a defensive stance) toward your man / the ball
@@ -245,10 +311,13 @@
     }
     pose() {
       if (this.state === 'down') return 'down';
+      if (this.staggerT > 0 && this.state !== 'shoot' && this.state !== 'layup') return 'stagger';
       if ((this.state === 'shoot' || this.state === 'layup')) return 'shoot';
       if (this.state === 'jump') return 'jump';
       if (this.state === 'steal') return 'reach';
-      if (this.state === 'gather' || this.state === 'pass') return 'hold';
+      if (this.state === 'pass') return 'pass';
+      if (this.feintT > 0) return 'feint';
+      if (this.state === 'gather') return 'hold';
       if (this.hasBall) return this.dribbling ? 'dribble' : 'hold';
       if (this.in.stance) return this.onOffense ? 'screen' : 'defend';
       if (this.celebrateT > 0) return 'celebrate';
@@ -268,7 +337,7 @@
     give(p, how) {
       const m = M();
       this.holder = p; this.state = 'held'; this.flight = null; this.vx = this.vy = this.vz = 0; this.lastTouch = p;
-      p.dribbling = false; p.pickedUp = false; p.steps = 0; p.dribT = 0; this.dribT = 0;
+      p.dribbling = false; p.pickedUp = false; p.steps = 0; p.dribT = 0; this.dribT = 0; p.held = false; p.feintT = 0;
       if (p.ai) { p.ai.t = 0; p.ai.plan = null; } // decide right away what to do with it
       if (p.state === 'jump' || p.state === 'steal') { /* caught in the air / mid-reach */ } else if (p.state !== 'down') { p.state = 'free'; p.stateT = 0; }
       m.ref.onPossession(p, how);
@@ -276,7 +345,7 @@
     drop(p) { // fumbled (knocked down, stripped)
       this.holder = null; this.state = 'loose'; this.flight = { kind: 'loose' };
       this.z = 1.0; this.vx = GK.rand(-2, 2); this.vy = GK.rand(-2, 2); this.vz = 1.5; this.lastTouch = p;
-      p.dribbling = false; p.pickedUp = false; if (p.state === 'gather') p.state = 'free';
+      p.dribbling = false; p.pickedUp = false; p.held = false; if (p.state === 'gather') p.state = 'free';
     }
     handPos(p) {
       const fx = Math.cos(p.face), fy = Math.sin(p.face), rx = -fy, ry = fx; // right-hand side
@@ -328,21 +397,29 @@
       }
     }
     // ---------------------------------------------------------------- passes
-    launchPass(from, to, lob) {
+    // power 0..1 (how long you held SHOOT): soft passes float and can die short (and get picked off),
+    // hard ones get there fast — but a bullet from close range can bounce off weak hands
+    launchPass(from, to, lob, power) {
       const m = M();
       const h0 = { x: this.x, y: this.y, z: Math.max(1.0, this.z) };
+      const ideal = Ball.idealPower(Math.hypot(to.x - h0.x, to.y - h0.y));
+      if (power == null) power = GK.clamp(ideal + GK.rand(-1, 1) * (0.02 + (100 - from.rating('pass')) / 900), 0.05, 1);
+      const passV = 6.5 + power * 12 + (from.rating('pass') - 60) * 0.03 + (from.zoneT > 0 ? 1.5 : 0);
+      lob = !!lob || (power < ideal - 0.16 && Math.hypot(to.x - h0.x, to.y - h0.y) > 5);
       // lead the receiver: aim where they will be
       let tx = to.x, ty = to.y, T = 0.4;
-      const passV = 10.5 + (from.r.pass - 50) * 0.06 + (from.zoneT > 0 ? 2 : 0);
       for (let k = 0; k < 3; k++) { const d = Math.hypot(tx - h0.x, ty - h0.y); T = d / (lob ? passV * 0.62 : passV) + 0.05; tx = to.x + to.vx * T * 0.85; ty = to.y + to.vy * T * 0.85; }
+      // too soft for the distance: it dies short of him
+      const reach = GK.clamp((power + 0.2) / (ideal + 0.2), 0.35, 1), short = reach < 0.97;
+      if (short) { tx = h0.x + (tx - h0.x) * reach; ty = h0.y + (ty - h0.y) * reach; T *= reach; }
       // a bit of inaccuracy (worse when tired, rushed or far)
       const d = Math.hypot(tx - h0.x, ty - h0.y);
       const err = d * (0.012 + (100 - from.rating('pass')) * 0.0009) * (from.stamina < 20 ? 1.6 : 1) * (from.state === 'gather' && from.meterT < 0.08 ? 1.4 : 1);
       tx += GK.rand(-err, err); ty += GK.rand(-err, err);
-      const z1 = lob ? 1.9 : 1.25;
+      const z1 = short ? 0.35 : lob ? 1.9 : 1.25;
       const vz = (z1 - h0.z + 0.5 * G * T * T) / T;
       this.holder = null; this.state = 'air';
-      this.flight = { kind: 'pass', from, to, lob: !!lob, t: 0, T, x0: h0.x, y0: h0.y, z0: h0.z, vx: (tx - h0.x) / T, vy: (ty - h0.y) / T, vz, rolled: new Set() };
+      this.flight = { kind: 'pass', from, to, lob: !!lob, t: 0, T, x0: h0.x, y0: h0.y, z0: h0.z, vx: (tx - h0.x) / T, vy: (ty - h0.y) / T, vz, rolled: new Set(), speed: passV, power, short, dist: d };
       this.x = h0.x; this.y = h0.y; this.z = h0.z; this.lastTouch = from;
       from.dribbling = false; from.pickedUp = false; from.state = 'free';
       m.ref.onPass(from, to);
@@ -372,5 +449,6 @@
       m.ref.onShot(p, this.flight);
     }
   }
+  Ball.idealPower = (d) => GK.clamp((d - 2) / 17, 0.12, 0.95);
   GK.Ball = Ball;
 })(window.GK);

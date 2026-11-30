@@ -9,30 +9,38 @@ A realistic Japanese high-school slice-of-life game for Android. About 60% of it
   - They pass to you, or don't, based on the score, their mood, their ego and how much they **trust** you.
   - Ignore an open teammate and you'll hear about it at the timeout ("WHY DIDN'T YOU PASS?! I was WIDE open!").
   - Walk around on defense and the coach benches you.
-- **Kuroko-no-Basket flavour, used sparingly.** Adrenaline builds through big plays and can tip a player into **the Zone (ゾーン)**. NPCs can enter it too. Everything else stays sober: stamina, fouls, cramps, real rules.
-- **Pixel art, not cartoon.**
-  - Taller proportions, team jerseys, shadows and floor reflections.
-  - A real wooden floor, painted keys, the table crew, benches and an LED scorer's board.
-  - Every player uses the same body model. Teams differ only by jersey.
+- **Kuroko-no-Basket flavour, used sparingly.** Adrenaline builds through big plays and can tip a player into **the Zone (ゾーン)**. NPCs can enter it too. Real rules, stamina and fouls stay underneath, but the moments get the anime treatment: slow motion, punch-in zoom, letterbox bars, impact flashes, crowd camera flashes, broken ankles.
+- **Fun to handle.** Bodies bump and you can see it. Crossovers wrong-foot defenders (stars over their heads, sometimes they hit the floor). Defenders bite on pump fakes. Blocks swat the ball across the gym.
+- **Pixel art, animal students (in the Mirehollow family).**
+  - Each character is **one line of data**: species (dog, fox, wolf, cat, tiger, lion, bear, panda, rabbit, tanuki, boar), fur colours, optional headband or mane.
+  - The body is a cheap paper-doll rig. Heads and jerseys are small cached pixel images; arms, legs and tails are drawn live from a few numbers per pose. A dribble is an arm sway following the ball, not a hand-drawn animation, so a new character needs no new animation work.
+  - A real wooden floor, painted keys, high windows, banners, benches, the scorer's table and packed stands.
 
-## How to play (touch, landscape)
+## The view
+
+Portrait. The court runs up the screen, seen from behind your own basket: **the hoop you attack is at the top**, yours is at the bottom and drawn see-through so it never hides the play when you defend. Each teammate has a **colour dot** over their head that matches their name chip at the bottom, so you know who's who without reading.
+
+**1v1, 2v2 and 3v3 are played on half court**, FIBA 3x3 style: 12-second shot clock, a check ball at the top of the arc after a basket or a dead ball, and after a defensive rebound or steal the ball has to be **cleared behind the arc** before it can score. A basket that wasn't cleared doesn't count. Scoring stays 2/3 points; official 3x3 uses 1/2.
+
+## How to play (touch, portrait)
 
 | Control | What it does |
 |---|---|
-| **Joystick** (bottom-left, floating) | Move. Push it **all the way** to sprint (drains stamina fast). |
-| **SHOOT** (hold → release) | Hold: you pick up the ball and **pulse white** (everyone can see you're stopping). A ring times your release; the top is a perfect release. Release: shoot. Shot strength depends on distance. Running at the rim gives a **layup** or dunk, and those can be blocked. |
-| Two steps | While holding SHOOT you may take **2 steps**. A third step is a **travel**. |
-| **Pass** | **Hold SHOOT and tap a teammate** (on the court or on a number chip). Every shot can become a pass, and every pass starts like a shot. Passes travel through the air and can be **intercepted**. A long or risky pass is lobbed automatically. |
-| **DRIBBLE** (hold → release) | Hold: dribble in place for as long as you like. It barely costs stamina, but it is easier to steal. A 90° cone shows your aim; drag on the button or use the joystick. Release: a quick, weaker burst in that direction with a moment where nobody can steal it. |
-| **JUMP** (without the ball) | Hold, aim the cone, release. Use it to block, contest and rebound. Jumping into a shooter is a foul. |
-| **STEAL** (on defense) | Hold, aim the cone, release: reach for the ball. Reaching through the body is a foul. |
-| **RUSH** | A short, explosive burst. Costs a chunk of stamina. |
+| **Joystick** (bottom-left, floating) | Move. Push it **all the way** to sprint. Sprinting and rushing eat stamina hard. |
+| **SHOOT** (hold → release) | The 2K way. Hold and you pick up the ball, **pulse white** (everyone can see you're stopping), and a bar fills next to you. **Let go in the green.** Green is a big boost; early or late hurts. Shooters and open looks get more green. Running at the rim gives a **layup** or dunk with a faster bar, and those can be blocked. |
+| Contest cone | While you hold the ball a **white cone** points from you to the rim. Every defender standing in it makes the shot harder, based on how close he is and his defence, block and height, more if he's in the air. The cone turns red when it's crowded. On defense, get into the shooter's cone. |
+| **Pump fake** | Hold SHOOT **past one second**: you keep the ball up (HOLD) and releasing does nothing. Then tap SHOOT again to shoot (hold → release), walk to take your **2 steps** (a third is a **travel**), or tap a teammate's name to pass right away. Impatient defenders jump at it and land wrong-footed. |
+| **Pass** | Tap a teammate's **name** at the bottom. His chip lights up in his colour and SHOOT becomes **PASS**. Hold longer for a harder, further pass; the white tick on the bar is "just right". Too soft and it floats, dies short or gets picked off (better defenders read it). A bullet from close range can bounce off weak hands. Tap the name again to cancel. |
+| **DRIBBLE** (hold → release) | Hold: dribble in place for as long as you like. It barely costs stamina, but it is easier to steal. A 90° cone shows your aim; drag on the button or use the joystick. Release: a quick move you can **bend with the stick**, with a moment where nobody can steal it. Done sharply in front of a defender, it can wrong-foot him or break his ankles. |
+| **JUMP** (without the ball) | Hold, aim the cone, release. Use it to block, contest and rebound. Jumping at a pump fake gets you wrong-footed. Blocks **swat** the ball away. |
+| **STEAL** (on defense) | Hold, aim the cone, release: reach for the ball. Reaching through the body is a foul, and reaching at a crossover leaves you staggered. |
+| **RUSH** | A short, explosive burst you can **steer**. Running into a defender who's in front of you slows you down; rush through him instead and he gets rocked. **On defense:** press RUSH right after your man bursts and you follow his line a step further back, between him and the rim, then you're automatically in your stance for half a second. |
 | **DEFEND / SCREEN / SHIELD** (hold) | On defense: a stance with arms out. You move slower, but you contest passes and draw charges if you're set. On offense: **set a screen**. Standing still is legal; moving into the defender is a **moving screen** foul, and contact can knock players down. With the ball: shield it. |
 | **📣 Calls** | "Ball!", "Screen me!", "Iso!", "Shoot it!", "D up!", "Switch!", "Help!", "Slow down!", "Push it!". Teammates may or may not listen. |
 | **Ⓐ Team talk** | Freezes the game. Type anything ("CMON DEFENCE", "give me the ball", "slow it down"). Each teammate answers in character and either follows the matching tactic or refuses ("Shut up and play."). |
 | **TIMEOUT** | Each team gets 2. The other coach calls theirs during your runs and in close finishes. The huddle shows a game review in your teammates' own words, a substitutions panel and team tactics. |
 
-Keyboard (for testing on a computer): WASD + Shift, J shoot/jump, K dribble/steal, L rush, Space defend, 1–4 pass (while holding J), Q calls, T talk, P pause.
+Keyboard (for testing on a computer): WASD + Shift, J shoot/pass/jump, K dribble/steal, L rush, Space defend, 1–4 pick a teammate, Q calls, T talk, P pause.
 
 ## Rules implemented (FIBA, which Japanese high-school basketball follows through the JBA)
 
@@ -49,12 +57,14 @@ Keyboard (for testing on a computer): WASD + Shift, J shoot/jump, K dribble/stea
 - **Free throws:** a timing ring for you; NPCs shoot by rating and composure.
 - **Overtime** if the game is tied.
 - **Game length:** 1, 2, 3 or 5 minutes of running clock. The clock stops on whistles, as it does in the last 2 minutes of a FIBA game. Real games are 4 × 10 minutes (FIBA, which Japanese high schools also use; junior high plays 4 × 8).
-- **Modes:** 1v1 to 5v5. 1v1 uses check-ball inbounds.
+- **Modes:** 4v4 and 5v5 on the full court. 1v1, 2v2 and 3v3 on half court with FIBA 3x3-style rules (see *The view*).
+- **Fewer whistles:** the refs let incidental contact go. Bumps, staggers and even falls happen without a foul unless it's clear.
+- **Out of bounds:** a ball handler doesn't step out by accident any more; the edge of the court holds you. Loose balls, deflections and swats can still go out.
 
 ## Systems
 
 - **Stamina** (the green bar).
-  - Huge, but sprinting, rushing and jumping eat it quickly.
+  - Huge, but sprinting flat out, rushing and jumping eat it quickly. Jogging costs a little too.
   - Recovery is slow. It speeds up the longer you rest (walking, standing, the bench, timeouts).
   - Low stamina means slower feet, worse shots and steals against you. Pushing at 0 can give you a **cramp**, which benches you.
   - If you stand around or refuse to get back on defense, the coach **benches you for being lazy**, and teammates' trust drops.
@@ -67,7 +77,13 @@ Keyboard (for testing on a computer): WASD + Shift, J shoot/jump, K dribble/stea
   - whether they hustle back on defense;
   - how they handle pressure in the last seconds;
   - what they say at timeouts and after the game.
-- **NPCs use the same moves as you.** They gather and pulse white, pass, lob, dribble-move, rush, steal, jump, set screens, call for the ball, foul, get tired and cramp.
+- **NPCs use the same moves as you.** They gather and pulse white, pump fake, pass, lob, dribble-move, rush (and rush-follow on defense), steal, jump, set screens, call for the ball, foul, get tired and cramp.
+- **Contact, staggers and knocks.**
+  - Bumps jolt both players.
+  - A handler running into a defender in front of him gets slowed.
+  - Hard collisions stagger both. A stagger shows stars over the head and slows you for a moment, and sometimes you trip.
+  - A trip can rarely turn into a **tweaked ankle**: slower for a while, and the coach subs you out.
+- **Cinematics:** dunks, blocks, broken ankles, buzzer beaters, clutch baskets, steals, perfect releases and the Zone get a short hitstop, slow motion, a punch-in zoom, letterbox bars, an impact flash and camera flashes in the stands.
 - **Team AI.**
   - Offense: motion, pick & roll, isolation, pound it inside, push the pace, slow down, feed the hot hand.
   - Defense: man-to-man, tight pressure, pack the paint, switch everything.
@@ -113,6 +129,8 @@ The web game lives in `app/src/main/assets/web/` (plain JavaScript with no build
 | `js/rules.js` | The referee: clocks, shots and odds, blocks, goaltending, rebounds, fouls, FTs, violations, inbounds |
 | `js/ai.js` | Team and player AI: offense, defense, help, calls, team talk |
 | `js/game.js` | Match setup, the fixed 60 Hz loop, subs, bench, timeouts, Zone and cramp events |
-| `js/court.js`, `js/sprites.js` | Pixel renderer (low-res buffer scaled up), procedural sprites, court, crowd and effects |
+| `js/court.js` | The gym (portrait): floor, lines, banners, benches, stands, and the hoops |
+| `js/sprites.js` | The character rig: species heads, jerseys, live limbs and tails, poses, plus the ball |
+| `js/game.js` | Also the renderer: camera, depth sorting, cones, meters, cinematics (slow-mo, zoom, letterbox, flashes) |
 | `js/input.js`, `js/hud.js` | Touch controls, HUD, menus, huddle, box score, logs |
 | `js/audio.js` | Synthesized sound effects (no audio files) |

@@ -52,17 +52,19 @@
     setBtn('#btnMain', role.main, u && u.benched); setBtn('#btnSec', role.sec, u && (u.benched || (u.hasBall && !u.dribbling))); setBtn('#btnGuard', role.guard, u && u.benched);
     $('#btnRush').classList.toggle('off', !u || u.rushCd > 0 || u.stamina < 6 || u.benched);
     $('#btnMain').classList.toggle('hot', !!(u && u.state === 'gather'));
-    // pass chips
+    $('#btnMain').classList.toggle('pass', role.main === 'PASS');
+    if (role.main === 'PASS' && GK.input.target) $('#btnMain').style.setProperty('--tc', GK.input.target.d.dot || '#fff');
+    // teammate chips (tap = pick your pass target)
     renderChips(m);
     // bubbles & floats
     renderBubbles(m);
-    // minimap
-    renderMini(m);
     // bench / spectating
     $('#benchNote').classList.toggle('on', !!(u && u.benched));
     if (u && u.benched) $('#benchNote').textContent = `🪑 On the bench — back in ~${Math.max(0, Math.ceil(m.userBenchT))}s (at a dead ball)`;
     // 3-second warning
-    $('#warn3').classList.toggle('on', !!(u && u.keyT > 1.8 && u.onOffense));
+    const clearIt = !!(u && m.half && !m.cleared && m.poss === 0 && m.phase === 'live' && u.hasBall);
+    $('#warn3').classList.toggle('on', !!(u && ((u.keyT > 1.8 && u.onOffense) || clearIt)));
+    $('#warn3').textContent = clearIt ? 'CLEAR IT — take it behind the arc ↑' : '3 SECONDS — get out of the lane!';
   };
   function setBtn(sel, label, off) { const b = $(sel); if (b.dataset.l !== label) { b.dataset.l = label; b.querySelector('b').textContent = label; } b.classList.toggle('off', !!off); }
   function renderChips(m) {
@@ -70,13 +72,19 @@
     const key = mates.map((p) => p.id).join();
     if (row.dataset.k !== key) {
       row.dataset.k = key; row.innerHTML = '';
-      mates.forEach((p, i) => { const c = h(`<button class="chip" data-id="${p.id}"><b>${p.d.num}</b><span>${esc(nm(p).split(' ').pop())}</span><i></i></button>`); c.addEventListener('pointerdown', (e) => { e.preventDefault(); GK.input.passTo(p); }); row.appendChild(c); });
+      mates.forEach((p) => {
+        const c = h(`<button class="chip" data-id="${p.id}" style="--dot:${p.d.dot || '#fff'}"><em></em><b>${p.d.num}</b><span>${esc(nm(p).split(' ').pop())}</span><i></i></button>`);
+        c.addEventListener('pointerdown', (e) => { e.preventDefault(); GK.input.tapMate(p); });
+        row.appendChild(c);
+      });
     }
-    const can = u.hasBall && (GK.input.holdMain || u.state === 'gather' || GK.settings.easyPass);
-    row.classList.toggle('live', can);
+    const t = GK.input.target, feint = u.hasBall && u.state === 'gather' && u.held;
+    row.classList.toggle('live', u.hasBall);
+    row.classList.toggle('feint', feint);
     row.querySelectorAll('.chip').forEach((c) => {
       const p = mates.find((q) => q.id === c.dataset.id); if (!p) return;
       const open = GK.ai.openness(p); c.classList.toggle('open', open > 2.4 && m.phase === 'live' && p.onOffense);
+      c.classList.toggle('sel', t === p);
       c.querySelector('i').style.width = p.stamina + '%';
     });
   }
@@ -96,24 +104,8 @@
     for (const [id, el] of bubbleEls) if (!seen.has(id)) { el.remove(); bubbleEls.delete(id); }
     // floating +points
     const fl = $('#floats'); fl.innerHTML = '';
-    for (const f of m.floats) { const s = GK.render.toScreen(m, f.x, f.y, 2.4 + f.t * 1.2); const e = h(`<div class="float">${esc(f.text)}</div>`); e.style.transform = `translate(${s.x}px, ${s.y}px) translate(-50%,-50%)`; e.style.opacity = 1 - f.t / 1.2; e.style.color = f.col; fl.appendChild(e); }
+    for (const f of m.floats) { const s = GK.render.toScreen(m, f.x, f.y, (f.z || 2.4) + f.t * 1.2); const e = h(`<div class="float${f.small ? ' sm' : ''}">${esc(f.text)}</div>`); e.style.transform = `translate(${s.x}px, ${s.y}px) translate(-50%,-50%)`; e.style.opacity = 1 - f.t / 1.2; e.style.color = f.col; fl.appendChild(e); }
   }
-  function renderMini(m) {
-    const c = $('#mini'), x = c.getContext('2d'), W = c.width, Hh = c.height, sx = W / C.L, sy = Hh / C.W;
-    x.clearRect(0, 0, W, Hh);
-    x.fillStyle = 'rgba(200,140,80,0.55)'; x.fillRect(0, 0, W, Hh);
-    x.strokeStyle = 'rgba(255,255,255,0.8)'; x.lineWidth = 1; x.strokeRect(0.5, 0.5, W - 1, Hh - 1);
-    x.beginPath(); x.moveTo(W / 2, 0); x.lineTo(W / 2, Hh); x.stroke();
-    x.fillStyle = 'rgba(184,35,47,0.5)'; x.fillRect(0, (C.hoopY - 2.45) * sy, 5.8 * sx, 4.9 * sy); x.fillRect(W - 5.8 * sx, (C.hoopY - 2.45) * sy, 5.8 * sx, 4.9 * sy);
-    for (const p of m.players) {
-      if (p.benched) continue;
-      x.fillStyle = p.team.i === 0 ? '#f4efe4' : '#2a3c80'; x.strokeStyle = p.team.i === 0 ? '#b8232f' : '#e8b830';
-      x.beginPath(); x.arc(p.x * sx, p.y * sy, p.user ? 3.2 : 2.6, 0, 7); x.fill(); x.stroke();
-      if (p.user) { x.strokeStyle = '#ffd84a'; x.beginPath(); x.arc(p.x * sx, p.y * sy, 5, 0, 7); x.stroke(); }
-    }
-    x.fillStyle = '#ff8a2a'; x.beginPath(); x.arc(m.ball.x * sx, m.ball.y * sy, 1.8, 0, 7); x.fill();
-  }
-
   // ================================================================ messages
   let bannerT = null;
   H.banner = function ({ text, sub, kind }) {
@@ -250,13 +242,11 @@
       <button class="btn ghost" id="pTO" ${m.teams[0].timeouts <= 0 ? 'disabled' : ''}>Call timeout (${m.teams[0].timeouts} left)</button>
       <button class="btn ghost" id="pLog">Match log</button>
       <label class="tog"><input type="checkbox" id="pSnd" ${S.sound ? 'checked' : ''}> Sound</label>
-      <label class="tog"><input type="checkbox" id="pEasy" ${S.easyPass ? 'checked' : ''}> Easy passing (tap a teammate without holding SHOOT)</label>
       <button class="btn ghost" id="pQuit">Quit to menu</button></div>`);
     card.querySelector('#pRes').onclick = () => { H.close(); GK.paused = false; };
     card.querySelector('#pTO').onclick = () => { H.close(); GK.paused = false; m.ref.requestTimeout(0); };
     card.querySelector('#pLog').onclick = () => H.logView(m, () => { H.close(); GK.paused = false; });
     card.querySelector('#pSnd').onchange = (e) => { S.sound = e.target.checked; GK.saveSettings(); };
-    card.querySelector('#pEasy').onchange = (e) => { S.easyPass = e.target.checked; GK.saveSettings(); };
     card.querySelector('#pQuit').onclick = () => { GK.paused = false; H.close(); GK.match = null; H.title(); };
   };
   H.logView = function (m, back) {
@@ -297,23 +287,25 @@
     $('#hud').classList.add('hidden');
     const card = H.modal(`<div class="sL"><div class="title"><div class="logo">学生 <span>GAKUSEI</span></div><div class="muted">Basketball prototype · ${GK.TEAMS.home.jp} vs ${GK.TEAMS.away.jp}</div></div>
       <button class="btn big" id="tGo">Tip off ▶</button>
-      <label class="tog"><input type="checkbox" id="tSnd" ${S.sound ? 'checked' : ''}> Sound</label>
-      <label class="tog"><input type="checkbox" id="tEasy" ${S.easyPass ? 'checked' : ''}> Easy passing</label></div>
+      <label class="tog"><input type="checkbox" id="tSnd" ${S.sound ? 'checked' : ''}> Sound</label></div>
       <div class="sR"><h3>Mode</h3><div class="row wrap" id="tMode">${[1, 2, 3, 4, 5].map((n) => `<button class="chip2 ${S.mode === n ? 'sel' : ''}" data-v="${n}">${n}v${n}</button>`).join('')}</div>
+      <div class="muted small">1v1–3v3 are half court (FIBA 3x3 style: 12 s, clear the ball behind the arc after a stop).</div>
       <h3>Game length</h3><div class="row wrap" id="tMin">${[1, 2, 3, 5].map((n) => `<button class="chip2 ${S.minutes === n ? 'sel' : ''}" data-v="${n}">${n} min</button>`).join('')}</div>
       <h3>Opponents</h3><div class="row wrap" id="tDiff">${['easy', 'normal', 'hard'].map((n) => `<button class="chip2 ${S.difficulty === n ? 'sel' : ''}" data-v="${n}">${n}</button>`).join('')}</div>
       <details><summary>Controls</summary><div class="help">
-        <p><b>Joystick</b> (bottom-left): move. Push it all the way to <b>sprint</b> (drains stamina).</p>
-        <p><b>SHOOT</b>: hold to pick up the ball (you pulse white, a ring times your release — top = perfect), release to shoot. Running at the rim = <b>layup</b> (or dunk). While holding: up to <b>2 steps</b>; a third is a <b>travel</b>. <b>Hold SHOOT + tap a teammate</b> (or a number chip) to <b>pass</b> — so every shot can be a fake.</p>
-        <p><b>DRIBBLE</b>: hold = dribble in place (aim with the button), release = quick move with a moment where nobody can steal it.</p>
-        <p><b>JUMP</b> / <b>STEAL</b>: hold and drag to aim the 90° cone, release to act. Jump to block, contest and rebound.</p>
-        <p><b>RUSH</b>: a burst of speed. <b>DEFEND</b>: hold for a stance (arms out, contests passes); standing still = a set position (draw charges). On offense it's a <b>SCREEN</b> — move while screening and it's a foul.</p>
+        <p><b>Joystick</b> (bottom-left): move. Push it all the way to <b>sprint</b> — it eats stamina fast.</p>
+        <p><b>SHOOT</b> (like 2K): hold it — a bar fills next to you. <b>Let go in the green.</b> Running at the rim = a <b>layup</b> (faster bar). Defenders standing in your <b>white cone</b> (toward the rim) make it harder — it turns red.</p>
+        <p><b>Pump fake</b>: hold SHOOT past a second — you keep the ball up (HOLD). Then: tap SHOOT again to shoot, walk to take your <b>2 steps</b> (a third is a <b>travel</b>), or tap a teammate's name to pass right away.</p>
+        <p><b>Pass</b>: tap a teammate's <b>name</b> (bottom) — his colour dot lights up and SHOOT becomes <b>PASS</b>. Hold longer = harder & further (the white tick is just right). Too soft = short / picked off. A bullet from close can bounce off weak hands. Tap the name again to cancel.</p>
+        <p><b>DRIBBLE</b>: hold = dribble in place (aim), release = a quick move you can bend with the stick. Done sharply, it wrong-foots defenders (ankles!).</p>
+        <p><b>JUMP</b> / <b>STEAL</b>: hold and drag to aim the 90° cone, release to act. Jumping at a pump fake gets you wrong-footed.</p>
+        <p><b>RUSH</b>: a burst you can steer. Running into a defender in front of you slows you down — rush through him instead. On defense, RUSH right after your man bursts and you follow his line (a step back), then you're back in your stance.</p>
+        <p><b>DEFEND</b>: hold for a stance (arms out). Standing still = set (draw charges). On offense it's a <b>SCREEN</b> — move into him and it's a foul.</p>
         <p><b>📣</b>: calls (Ball!, Screen me!, D up!…) — teammates may or may not listen. <b>Ⓐ</b>: team talk (the game freezes). <b>Timeout</b>: huddle, subs, tactics.</p>
-        <p>Keyboard: WASD + Shift, J shoot/jump, K dribble/steal, L rush, Space defend, 1-4 pass (holding J), Q calls, T talk, P pause.</p></div></details></div>`, 'setup wide');
+        <p>Keyboard: WASD + Shift, J shoot/pass/jump, K dribble/steal, L rush, Space defend, 1-4 pick a teammate, Q calls, T talk, P pause.</p></div></details></div>`, 'setup wide');
     const chips = (id, key, conv) => card.querySelectorAll(`#${id} .chip2`).forEach((b) => (b.onclick = () => { S[key] = conv(b.dataset.v); GK.saveSettings(); card.querySelectorAll(`#${id} .chip2`).forEach((x) => x.classList.toggle('sel', x === b)); }));
     chips('tMode', 'mode', Number); chips('tMin', 'minutes', Number); chips('tDiff', 'difficulty', String);
     card.querySelector('#tSnd').onchange = (e) => { S.sound = e.target.checked; GK.saveSettings(); };
-    card.querySelector('#tEasy').onchange = (e) => { S.easyPass = e.target.checked; GK.saveSettings(); };
     card.querySelector('#tGo').onclick = () => { H.close(); GK.audio && GK.audio.unlock(); GK.start({ mode: S.mode, minutes: S.minutes, difficulty: S.difficulty }); };
   };
 })(window.GK);

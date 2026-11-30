@@ -1,162 +1,198 @@
-// Gakusei — the gym: a prerendered Japanese school gym floor (FIBA court, parquet, other sports' lines,
-// banners, bleachers) plus the hoops (drawn live: they have height and a net that swishes).
+// Gakusei — the gym, seen from behind your own basket (portrait): the hoop you attack is at the top,
+// the one you defend is at the bottom (drawn see-through so it never hides the play). A prerendered
+// Japanese school gym floor (FIBA court, parquet, other sports' lines, banners, benches, stands) plus
+// the hoops, drawn live because they have height and a net that swishes.
+// Ground coordinates here are (u, v): u across the court (0..15), v down the screen (0 = top baseline).
 'use strict';
 (function (GK) {
   const C = GK.COURT;
-  const V = (GK.view = { P: 20, HZ: 0.8, X0: -4, Y0: -5, X1: 32, Y1: 19 }); // px per metre, height factor, world extent of the gym image
+  // P px per metre on the floor, ZS px per metre of height, CS how much bigger players are drawn
+  const V = (GK.view = { P: 14, ZS: 15, U0: -4.4, U1: 19.4, V0: -9.4, V1: 43 });
   const gym = (GK.gym = {});
 
   gym.build = function (home, away) {
-    const P = V.P, W = (V.X1 - V.X0) * P, H = (V.Y1 - V.Y0) * P;
+    const P = V.P, W = Math.round((V.U1 - V.U0) * P), H = Math.round((V.V1 - V.V0) * P);
     const [c, x] = GK.sprites.mk(W, H);
-    const X = (m) => Math.round((m - V.X0) * P), Y = (m) => Math.round((m - V.Y0) * P);
+    const X = (u) => Math.round((u - V.U0) * P), Y = (v) => Math.round((v - V.V0) * P);
     const rnd = GK.seeded(7);
+    const L = C.L, CW = C.W;
 
-    // ---------------------------------------------------------- walls, banners, bleachers (top), apron (bottom)
-    x.fillStyle = '#2b3138'; x.fillRect(0, 0, W, Y(-2.2));
-    x.fillStyle = '#353c45'; for (let i = 0; i < W; i += 24) x.fillRect(i, 0, 1, Y(-2.2)); // wall panels
-    x.fillStyle = '#20252b'; x.fillRect(0, Y(-2.3), W, 3);
-    const banner = (cx, text, bg, fg, w) => {
-      x.fillStyle = 'rgba(0,0,0,0.35)'; x.fillRect(cx - w / 2 + 2, 6, w, 22);
-      x.fillStyle = bg; x.fillRect(cx - w / 2, 4, w, 22);
-      x.fillStyle = GK.shade(bg, 0.75); x.fillRect(cx - w / 2, 24, w, 2);
-      x.fillStyle = fg; x.font = 'bold 15px "Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-      x.fillText(text, cx, 15);
+    // ---------------------------------------------------------- the end wall (behind the hoop you attack)
+    x.fillStyle = '#2b3138'; x.fillRect(0, 0, W, Y(-3.4));
+    x.fillStyle = '#343b44'; for (let i = 0; i < W; i += 22) x.fillRect(i, 0, 1, Y(-3.4));
+    x.fillStyle = '#1c2026'; x.fillRect(0, Y(-3.4), W, 3);
+    x.fillStyle = '#3a4048'; x.fillRect(0, Y(-3.4) - 6, W, 2); // padded wall rail
+    const banner = (cx, cy, text, bg, fg, w, h = 20, font = 13) => {
+      x.fillStyle = 'rgba(0,0,0,0.35)'; x.fillRect(cx - w / 2 + 2, cy + 2, w, h);
+      x.fillStyle = bg; x.fillRect(cx - w / 2, cy, w, h);
+      x.fillStyle = GK.shade(bg, 0.72); x.fillRect(cx - w / 2, cy + h - 2, w, 2);
+      x.fillStyle = fg; x.font = `bold ${font}px "Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillText(text, cx, cy + h / 2);
     };
-    banner(X(6), '必勝', '#f4efe4', '#b8232f', 60);
-    banner(X(14), home.jp + ' バスケットボール部', home.trim, '#ffffff', 220);
-    banner(X(22), '一致団結', '#f4efe4', '#1d2b5a', 76);
-    banner(X(-1.5), '闘魂', '#1d2b5a', '#e8b830', 44);
-    banner(X(29.5), '全力', '#b8232f', '#ffffff', 44);
-    // bleachers with a crowd (tiny pixel people)
-    const by0 = Y(-2.2), by1 = Y(-0.5);
-    for (let r = 0; r < 6; r++) {
-      const yy = by0 + 3 + r * Math.floor((by1 - by0 - 4) / 6);
-      x.fillStyle = r % 2 ? '#4a3a2c' : '#55432f'; x.fillRect(0, yy + 3, W, 3);
-      for (let i = 2; i < W - 2; i += 4 + Math.floor(rnd() * 3)) {
-        if (rnd() < 0.18) continue;
-        const shirt = rnd.pick(['#f4efe4', '#b8232f', '#1d2b5a', '#2f6a4a', '#6a6a72', '#e8b830', '#e6e0d8', '#2a2a30']);
-        x.fillStyle = shirt; x.fillRect(i, yy + 1, 3, 3);
-        x.fillStyle = rnd.pick(['#e8b58e', '#d8a070', '#f0c8a0']); x.fillRect(i + 1, yy - 1, 2, 2);
-        x.fillStyle = rnd.pick(['#1c1a1e', '#2a221c', '#4a3020', '#1c1a1e']); x.fillRect(i + 1, yy - 2, 2, 1);
+    const wb = Y(-3.4); // the bottom of the wall
+    // high windows letting the afternoon in
+    for (let i = 0; i < 8; i++) { const wx = 8 + i * 40; x.fillStyle = '#1a2230'; x.fillRect(wx, 6, 26, 16); x.fillStyle = '#9ac0e0'; x.fillRect(wx + 1, 7, 24, 14); x.fillStyle = '#c8e0f4'; x.fillRect(wx + 1, 7, 24, 4); x.fillStyle = '#1a2230'; x.fillRect(wx + 12, 7, 1, 14); }
+    banner(X(7.5), wb - 34, home.jp + ' バスケ部', home.trim, '#ffffff', 150);
+    banner(X(1.2), wb - 30, '必勝', '#f4efe4', '#b8232f', 40, 18, 12);
+    banner(X(13.8), wb - 30, '一致団結', '#f4efe4', '#1d2b5a', 62, 18, 12);
+    banner(X(-2.6), wb - 26, '闘魂', '#1d2b5a', '#e8b830', 34, 16, 11);
+    banner(X(17.6), wb - 26, '全力', '#b8232f', '#ffffff', 34, 16, 11);
+    // a clock on the wall
+    x.fillStyle = '#f2efe6'; x.beginPath(); x.arc(X(7.5), wb - 52, 7, 0, 7); x.fill(); x.strokeStyle = '#4a3a30'; x.lineWidth = 1; x.stroke();
+    x.fillStyle = '#2a2a2a'; x.fillRect(X(7.5), wb - 57, 1, 5); x.fillRect(X(7.5), wb - 52, 4, 1);
+
+    // ---------------------------------------------------------- the floor: honey maple, boards running along the court
+    const fy0 = Y(-3.4) + 3;
+    for (let xx = 0; xx < W; xx += 3) {
+      let yy = fy0 - Math.floor(rnd() * 40);
+      while (yy < H) {
+        const len = 26 + Math.floor(rnd() * 48), tone = 0.92 + rnd() * 0.14;
+        x.fillStyle = GK.shade('#d29a5e', tone); x.fillRect(xx, yy, 3, len);
+        x.fillStyle = GK.shade('#d29a5e', tone * 1.04); x.fillRect(xx, yy, 1, len);
+        x.fillStyle = 'rgba(90,50,20,0.35)'; x.fillRect(xx, yy, 3, 1);
+        yy += len;
       }
+      x.fillStyle = 'rgba(80,45,18,0.2)'; x.fillRect(xx + 2, fy0, 1, H - fy0);
     }
-    // ---------------------------------------------------------- the floor: honey maple parquet with a varnish sheen
-    const fy0 = Y(-0.5), fy1 = H;
-    for (let yy = fy0; yy < fy1; yy += 3) {
-      let xx = -Math.floor(rnd() * 40);
-      while (xx < W) {
-        const len = 28 + Math.floor(rnd() * 46);
-        const tone = 0.92 + rnd() * 0.14;
-        x.fillStyle = GK.shade('#d29a5e', tone); x.fillRect(xx, yy, len, 3);
-        x.fillStyle = GK.shade('#d29a5e', tone * 1.04); x.fillRect(xx, yy, len, 1);
-        x.fillStyle = 'rgba(90,50,20,0.35)'; x.fillRect(xx, yy, 1, 3);
-        xx += len;
-      }
-      x.fillStyle = 'rgba(80,45,18,0.22)'; x.fillRect(0, yy + 2, W, 1);
-    }
-    // grain speckle
-    for (let i = 0; i < W * H / 60; i++) { x.fillStyle = rnd() < 0.5 ? 'rgba(120,70,30,0.12)' : 'rgba(255,235,200,0.08)'; x.fillRect(Math.floor(rnd() * W), fy0 + Math.floor(rnd() * (fy1 - fy0)), 2, 1); }
-    // out-of-bounds apron: a slightly darker stain
-    x.fillStyle = 'rgba(70,35,10,0.22)';
-    x.fillRect(0, fy0, W, Y(0) - fy0); x.fillRect(0, Y(C.W), W, H - Y(C.W)); x.fillRect(0, Y(0), X(0), Y(C.W) - Y(0)); x.fillRect(X(C.L), Y(0), W - X(C.L), Y(C.W) - Y(0));
+    for (let i = 0; i < W * H / 60; i++) { x.fillStyle = rnd() < 0.5 ? 'rgba(120,70,30,0.12)' : 'rgba(255,235,200,0.08)'; x.fillRect(Math.floor(rnd() * W), fy0 + Math.floor(rnd() * (H - fy0)), 1, 2); }
+    // the apron outside the lines: a darker stain
+    x.fillStyle = 'rgba(70,35,10,0.24)';
+    x.fillRect(0, fy0, W, Y(0) - fy0); x.fillRect(0, Y(L), W, H - Y(L)); x.fillRect(0, Y(0), X(0), Y(L) - Y(0)); x.fillRect(X(CW), Y(0), W - X(CW), Y(L) - Y(0));
 
     // ---------------------------------------------------------- other sports' lines (every Japanese school gym has them)
-    const rectLine = (x0, y0, x1, y1, col) => { x.strokeStyle = col; x.lineWidth = 1; x.strokeRect(X(x0) + 0.5, Y(y0) + 0.5, X(x1) - X(x0), Y(y1) - Y(y0)); };
-    rectLine(5, 3, 23, 12, 'rgba(235,200,40,0.55)');       // volleyball
-    x.fillStyle = 'rgba(235,200,40,0.55)'; x.fillRect(X(14), Y(3), 1, Y(12) - Y(3)); x.fillRect(X(11), Y(3), 1, Y(12) - Y(3)); x.fillRect(X(17), Y(3), 1, Y(12) - Y(3));
-    rectLine(1.2, 1.5, 14.6, 7.6, 'rgba(60,170,110,0.45)'); // badminton
-    rectLine(13.4, 7.4, 26.8, 13.5, 'rgba(60,170,110,0.45)');
-    rectLine(2.4, 2.2, 13.4, 6.8, 'rgba(70,120,210,0.35)'); // another one, blue
+    const rectLine = (u0, v0, u1, v1, col) => { x.strokeStyle = col; x.lineWidth = 1; x.strokeRect(X(u0) + 0.5, Y(v0) + 0.5, X(u1) - X(u0), Y(v1) - Y(v0)); };
+    rectLine(3, 5, 12, 23, 'rgba(235,200,40,0.5)');
+    x.fillStyle = 'rgba(235,200,40,0.5)'; [11, 14, 17].forEach((v) => x.fillRect(X(3), Y(v), X(12) - X(3), 1));
+    rectLine(1.5, 1.2, 7.6, 14.6, 'rgba(60,170,110,0.42)');
+    rectLine(7.4, 13.4, 13.5, 26.8, 'rgba(60,170,110,0.42)');
+    rectLine(2.2, 2.4, 6.8, 13.4, 'rgba(70,120,210,0.32)');
 
     // ---------------------------------------------------------- the basketball court
-    const paint = home.paint;
-    const line = 'rgba(255,255,255,0.95)';
+    const paint = home.paint, line = 'rgba(255,255,255,0.95)';
     x.strokeStyle = line; x.lineWidth = 1;
-    const arc = (cx, cy, r, a0, a1, dashed) => { x.beginPath(); if (dashed) x.setLineDash([3, 3]); x.arc(X(cx) + 0.5, Y(cy) + 0.5, r * P, a0, a1); x.stroke(); x.setLineDash([]); };
-    for (const side of [0, 1]) {
-      const dir = side === 0 ? 1 : -1, bx = side === 0 ? 0 : C.L, hx = C.hoopX[side];
-      // the key (painted)
-      const kx0 = side === 0 ? 0 : C.L - C.keyLen;
-      x.fillStyle = paint; x.fillRect(X(kx0), Y(C.hoopY - C.keyW / 2), X(kx0 + C.keyLen) - X(kx0), Y(C.hoopY + C.keyW / 2) - Y(C.hoopY - C.keyW / 2));
-      x.strokeRect(X(kx0) + 0.5, Y(C.hoopY - C.keyW / 2) + 0.5, X(kx0 + C.keyLen) - X(kx0), Y(C.hoopY + C.keyW / 2) - Y(C.hoopY - C.keyW / 2));
-      // lane space marks
-      [1.75, 2.6, 3.45, 4.3].forEach((d) => { const mx = X(bx + dir * d); x.fillStyle = line; x.fillRect(mx, Y(C.hoopY - C.keyW / 2) - 2, 1, 2); x.fillRect(mx, Y(C.hoopY + C.keyW / 2) + 1, 1, 2); });
+    const arc = (cu, cv, r, a0, a1, dashed) => { x.beginPath(); if (dashed) x.setLineDash([3, 3]); x.arc(X(cu) + 0.5, Y(cv) + 0.5, r * P, a0, a1); x.stroke(); x.setLineDash([]); };
+    const hu = C.hoopY; // the hoops sit at the middle of the width
+    for (const top of [true, false]) {
+      const base = top ? 0 : L, dir = top ? 1 : -1, hv = top ? C.hoopX[0] : L - C.hoopX[0];
+      // the key
+      const kv0 = top ? 0 : L - C.keyLen;
+      x.fillStyle = paint; x.fillRect(X(hu - C.keyW / 2), Y(kv0), X(hu + C.keyW / 2) - X(hu - C.keyW / 2), Y(kv0 + C.keyLen) - Y(kv0));
+      x.strokeRect(X(hu - C.keyW / 2) + 0.5, Y(kv0) + 0.5, X(hu + C.keyW / 2) - X(hu - C.keyW / 2), Y(kv0 + C.keyLen) - Y(kv0));
+      [1.75, 2.6, 3.45, 4.3].forEach((d) => { const my = Y(base + dir * d); x.fillStyle = line; x.fillRect(X(hu - C.keyW / 2) - 2, my, 2, 1); x.fillRect(X(hu + C.keyW / 2) + 1, my, 2, 1); });
       // free-throw circle: solid outside the key, dashed inside
-      const ftx = bx + dir * C.keyLen;
-      arc(ftx, C.hoopY, C.ftR, side === 0 ? -Math.PI / 2 : Math.PI / 2, side === 0 ? Math.PI / 2 : Math.PI * 1.5, false);
-      arc(ftx, C.hoopY, C.ftR, side === 0 ? Math.PI / 2 : -Math.PI / 2, side === 0 ? Math.PI * 1.5 : Math.PI / 2, true);
+      const ftv = base + dir * C.keyLen;
+      arc(hu, ftv, C.ftR, top ? 0 : Math.PI, top ? Math.PI : Math.PI * 2, false);
+      arc(hu, ftv, C.ftR, top ? Math.PI : 0, top ? Math.PI * 2 : Math.PI, true);
       // restricted area
-      arc(hx, C.hoopY, C.restricted, side === 0 ? -Math.PI / 2 : Math.PI / 2, side === 0 ? Math.PI / 2 : Math.PI * 1.5, false);
-      // three-point line: corners + arc
-      const ang = Math.asin((C.hoopY - C.cornerY) / C.three), cornerX = hx + dir * Math.cos(ang) * C.three;
+      arc(hu, hv, C.restricted, top ? 0 : Math.PI, top ? Math.PI : Math.PI * 2, false);
+      // three-point line: straight corners + the arc
+      const ang = Math.asin((C.hoopY - C.cornerY) / C.three), cornerV = hv + dir * Math.cos(ang) * C.three;
       x.fillStyle = line;
-      x.fillRect(Math.min(X(bx), X(cornerX)), Y(C.cornerY), Math.abs(X(cornerX) - X(bx)), 1);
-      x.fillRect(Math.min(X(bx), X(cornerX)), Y(C.W - C.cornerY), Math.abs(X(cornerX) - X(bx)), 1);
-      if (side === 0) arc(hx, C.hoopY, C.three, -ang, ang, false); else arc(hx, C.hoopY, C.three, Math.PI - ang, Math.PI + ang, false);
-      // the backboard's floor shadow line
-      x.fillStyle = 'rgba(0,0,0,0.12)'; x.fillRect(X(C.boardX[side]) - 1, Y(C.hoopY - 0.9), 3, Y(C.hoopY + 0.9) - Y(C.hoopY - 0.9));
+      x.fillRect(X(C.cornerY), Math.min(Y(base), Y(cornerV)), 1, Math.abs(Y(cornerV) - Y(base)));
+      x.fillRect(X(CW - C.cornerY), Math.min(Y(base), Y(cornerV)), 1, Math.abs(Y(cornerV) - Y(base)));
+      if (top) arc(hu, hv, C.three, Math.PI / 2 - ang, Math.PI / 2 + ang, false); else arc(hu, hv, C.three, -Math.PI / 2 - ang, -Math.PI / 2 + ang, false);
     }
     // boundary, centre line and circle with the school crest
-    x.strokeStyle = line; x.strokeRect(X(0) + 0.5, Y(0) + 0.5, X(C.L) - X(0), Y(C.W) - Y(0));
-    x.fillStyle = line; x.fillRect(X(C.L / 2), Y(0), 1, Y(C.W) - Y(0));
-    x.fillStyle = paint; x.beginPath(); x.arc(X(C.L / 2) + 0.5, Y(C.hoopY) + 0.5, C.centerR * P, 0, Math.PI * 2); x.fill();
-    arc(C.L / 2, C.hoopY, C.centerR, 0, Math.PI * 2, false);
-    x.fillStyle = 'rgba(255,255,255,0.85)'; x.font = 'bold 26px "Hiragino Mincho ProN","Noto Serif JP","Yu Mincho",serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.fillText(home.jp[0], X(C.L / 2) + 1, Y(C.hoopY) + 1);
-    // bench areas & coaching box ticks on the near sideline
-    x.fillStyle = line; [5.0, 8.0, 20.0, 23.0].forEach((m) => x.fillRect(X(m), Y(C.W), 1, 8));
-    // team benches + scorer's table on the near side
-    const bench = (x0, x1) => { x.fillStyle = '#3a3f48'; x.fillRect(X(x0), Y(15.9), X(x1) - X(x0), 7); x.fillStyle = '#5a606a'; x.fillRect(X(x0), Y(15.9), X(x1) - X(x0), 2); };
-    bench(2.5, 8.5); bench(19.5, 25.5);
-    x.fillStyle = '#20242c'; x.fillRect(X(11.6), Y(15.8), X(16.4) - X(11.6), 12); x.fillStyle = '#e8b830'; x.font = 'bold 8px monospace'; x.fillText('SCORER  得点', X(14), Y(15.8) + 7);
-    x.fillStyle = 'rgba(255,255,255,0.4)'; x.font = 'bold 10px monospace'; x.fillText(home.short + ' BENCH', X(5.5), Y(17.2)); x.fillText(away.short + ' BENCH', X(22.5), Y(17.2));
-    // a soft varnish sheen and vignette
-    const g = x.createLinearGradient(0, fy0, W, H); g.addColorStop(0, 'rgba(255,240,210,0.0)'); g.addColorStop(0.45, 'rgba(255,240,210,0.10)'); g.addColorStop(0.55, 'rgba(255,240,210,0.0)'); g.addColorStop(1, 'rgba(0,0,0,0.08)');
-    x.fillStyle = g; x.fillRect(0, fy0, W, H - fy0);
+    x.strokeStyle = line; x.strokeRect(X(0) + 0.5, Y(0) + 0.5, X(CW) - X(0), Y(L) - Y(0));
+    x.fillStyle = line; x.fillRect(X(0), Y(L / 2), X(CW) - X(0), 1);
+    x.fillStyle = paint; x.beginPath(); x.arc(X(hu) + 0.5, Y(L / 2) + 0.5, C.centerR * P, 0, Math.PI * 2); x.fill();
+    arc(hu, L / 2, C.centerR, 0, Math.PI * 2, false);
+    x.fillStyle = 'rgba(255,255,255,0.85)'; x.font = 'bold 22px "Hiragino Mincho ProN","Noto Serif JP","Yu Mincho",serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText(home.jp[0], X(hu) + 1, Y(L / 2) + 1);
+
+    // ---------------------------------------------------------- left side: benches & the scorer's table
+    x.fillStyle = 'rgba(30,20,12,0.35)'; x.fillRect(0, fy0, X(-1.2), H - fy0);
+    const bench = (v0, v1, col, label) => {
+      x.fillStyle = '#2c3038'; x.fillRect(X(-3.2), Y(v0), 10, Y(v1) - Y(v0));
+      x.fillStyle = '#4a505a'; x.fillRect(X(-3.2), Y(v0), 3, Y(v1) - Y(v0));
+      for (let v = v0 + 0.5; v < v1; v += 1.1) { x.fillStyle = col; x.fillRect(X(-3.2) + 3, Y(v), 6, 6); x.fillStyle = GK.shade(col, 0.7); x.fillRect(X(-3.2) + 3, Y(v) + 5, 6, 1); } // towels on the seats
+      x.save(); x.translate(X(-1.9), Y((v0 + v1) / 2)); x.rotate(-Math.PI / 2); x.fillStyle = 'rgba(255,255,255,0.5)'; x.font = 'bold 9px monospace'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(label + ' BENCH', 0, 0); x.restore();
+    };
+    bench(17.5, 24, home.trim, home.short); bench(4, 10.5, away.trim, away.short);
+    x.fillStyle = '#20242c'; x.fillRect(X(-2.6), Y(11.6), 14, Y(16.4) - Y(11.6));
+    x.save(); x.translate(X(-2.6) + 7, Y(14)); x.rotate(-Math.PI / 2); x.fillStyle = '#e8b830'; x.font = 'bold 8px monospace'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('得点 SCORER', 0, 0); x.restore();
+    x.fillStyle = line; [5.0, 8.0, 20.0, 23.0].forEach((v) => x.fillRect(X(0) - 6, Y(v), 6, 1)); // coaching box ticks
+
+    // ---------------------------------------------------------- right side: the stands, packed with students
+    const s0 = X(16.4);
+    x.fillStyle = '#2a2420'; x.fillRect(s0, fy0, W - s0, H - fy0);
+    for (let col = 0; col < 7; col++) {
+      const xx = s0 + 4 + col * 6;
+      x.fillStyle = col % 2 ? '#4a3a2c' : '#55432f'; x.fillRect(xx + 4, fy0, 2, H - fy0);
+      for (let yy = fy0 + 2; yy < H - 4; yy += 4 + Math.floor(rnd() * 3)) {
+        if (rnd() < 0.16) continue;
+        const shirt = rnd.pick(['#f4efe4', '#b8232f', '#1d2b5a', '#2f6a4a', '#6a6a72', '#e8b830', '#e6e0d8', '#2a2a30']);
+        x.fillStyle = shirt; x.fillRect(xx + 1, yy, 3, 3);
+        x.fillStyle = rnd.pick(['#d29a5e', '#8a5a3a', '#e8d8c0', '#5a4a40', '#c8783a', '#f0ece4']); x.fillRect(xx, yy + 1, 2, 2); // a furry head
+      }
+    }
+    x.fillStyle = '#1a1612'; x.fillRect(s0, fy0, 2, H - fy0);
+    // behind your basket: a padded wall and more stands (the camera can scroll down here)
+    const by0 = Y(L + 4.6);
+    x.fillStyle = '#2a2420'; x.fillRect(0, by0, W, H - by0);
+    x.fillStyle = '#3a4048'; x.fillRect(0, by0, W, 4); x.fillStyle = '#1d2b5a'; x.fillRect(0, by0 + 4, W, 6);
+    x.fillStyle = '#e8b830'; x.font = 'bold 8px monospace'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('光陽学園  KŌYŌ GAKUEN  BASKETBALL', W / 2, by0 + 7);
+    for (let row = 0; by0 + 14 + row * 6 < H - 2; row++) {
+      const yy = by0 + 14 + row * 6;
+      x.fillStyle = row % 2 ? '#4a3a2c' : '#55432f'; x.fillRect(0, yy + 4, W, 2);
+      for (let xx = 2; xx < W - 3; xx += 4 + Math.floor(rnd() * 3)) {
+        if (rnd() < 0.18) continue;
+        x.fillStyle = rnd.pick(['#f4efe4', '#b8232f', '#1d2b5a', '#2f6a4a', '#6a6a72', '#e8b830', '#e6e0d8', '#2a2a30']); x.fillRect(xx, yy + 1, 3, 3);
+        x.fillStyle = rnd.pick(['#d29a5e', '#8a5a3a', '#e8d8c0', '#5a4a40', '#c8783a', '#f0ece4']); x.fillRect(xx + 1, yy - 1, 2, 2);
+      }
+    }
+
+    // ---------------------------------------------------------- a soft varnish sheen
+    const g = x.createLinearGradient(0, fy0, W, H); g.addColorStop(0, 'rgba(255,240,210,0)'); g.addColorStop(0.45, 'rgba(255,240,210,0.10)'); g.addColorStop(0.55, 'rgba(255,240,210,0)'); g.addColorStop(1, 'rgba(0,0,0,0.08)');
+    x.fillStyle = g; x.fillRect(0, fy0, s0, H - fy0);
     gym.img = c; gym.W = W; gym.H = H;
+    gym.stands = { u0: 16.4, u1: V.U1 };
     return c;
   };
 
-  // ---------------------------------------------------------------- the hoops (stanchion, board, rim, net)
-  // project world → buffer pixels with the game's camera
-  gym.drawHoop = function (x, side, proj, net) {
-    const P = V.P, HZ = V.HZ;
-    const hx = C.hoopX[side], bx = C.boardX[side], dir = side === 0 ? 1 : -1;
-    const base = proj(side === 0 ? -1.5 : C.L + 1.5, C.hoopY, 0);
-    // padded base behind the baseline
-    x.fillStyle = 'rgba(0,0,0,0.25)'; x.fillRect(Math.round(base.x - 13), Math.round(base.y - 4), 28, 10);
-    x.fillStyle = '#1d2b5a'; x.fillRect(Math.round(base.x - 12), Math.round(base.y - 10), 24, 14);
-    x.fillStyle = '#2a3c78'; x.fillRect(Math.round(base.x - 12), Math.round(base.y - 10), 24, 3);
-    x.fillStyle = '#e8b830'; x.fillRect(Math.round(base.x - 3), Math.round(base.y - 5), 6, 2);
-    // the pole and the arm to the board
-    const top = proj(side === 0 ? -1.5 : C.L + 1.5, C.hoopY, 3.7), armEnd = proj(bx - dir * 0.05, C.hoopY, 3.7);
-    x.fillStyle = '#3a4048'; x.fillRect(Math.round(top.x - 2), Math.round(top.y), 4, Math.round(base.y - 10 - top.y));
-    x.fillStyle = '#5a626c'; x.fillRect(Math.round(top.x - 2), Math.round(top.y), 1, Math.round(base.y - 10 - top.y));
-    x.fillStyle = '#3a4048'; x.fillRect(Math.round(Math.min(top.x, armEnd.x)), Math.round(top.y), Math.round(Math.abs(armEnd.x - top.x)), 3);
-    // backboard: 1.8 m wide, seen edge-on from the sideline, so it reads as a tall slim board
-    const tl = proj(bx, C.hoopY - 0.9, 3.95), br = proj(bx, C.hoopY + 0.9, 2.9);
-    const bw = 4, bxp = Math.round(tl.x - (side === 0 ? bw : 0)), byT = Math.round(tl.y), byB = Math.round(br.y);
-    x.fillStyle = 'rgba(0,0,0,0.22)'; x.fillRect(bxp + dir * 2, byT + 2, bw, byB - byT);
-    x.fillStyle = '#eef2f6'; x.fillRect(bxp, byT, bw, byB - byT);
-    x.fillStyle = 'rgba(190,220,240,0.55)'; x.fillRect(bxp + 1, byT + 1, bw - 2, byB - byT - 2); // glass
-    const sq0 = proj(bx, C.hoopY - 0.3, 3.5), sq1 = proj(bx, C.hoopY + 0.3, 3.05);
-    x.fillStyle = '#c8232f'; x.fillRect(bxp + 1, Math.round(sq0.y), bw - 2, 1); x.fillRect(bxp + 1, Math.round(sq1.y), bw - 2, 1);
-    x.fillStyle = '#20242c'; x.fillRect(bxp, byT, bw, 1); x.fillRect(bxp, byB - 1, bw, 1); x.fillRect(bxp + (side === 0 ? 0 : bw - 1), byT, 1, byB - byT);
-    const b0 = proj(bx, C.hoopY, 3.05);
-    // rim + net
-    const r = proj(hx, C.hoopY, C.rimZ), rx = C.rimR * P;
-    const sway = net ? Math.sin(net * 30) * net * 3 : 0, drop = net ? net * 3 : 0;
-    x.strokeStyle = 'rgba(255,255,255,0.9)'; x.lineWidth = 1;
-    for (let k = -2; k <= 2; k++) {
-      x.beginPath(); x.moveTo(Math.round(r.x + k * rx / 2.2) + 0.5, Math.round(r.y) + 0.5);
-      x.lineTo(Math.round(r.x + k * rx / 4 + sway) + 0.5, Math.round(r.y + 8 + drop) + 0.5); x.stroke();
+  // ---------------------------------------------------------------- the hoops
+  // part: 'base' (stanchion), 'board' (board + back of the rim), 'rim' (front of the rim + net).
+  // proj(x, y, z) → buffer pixels. A hoop at the bottom of the screen is seen from behind and faded out.
+  gym.drawHoop = function (x, side, part, proj, net, alpha) {
+    const P = V.P, hx = C.hoopX[side], bx = C.boardX[side], hy = C.hoopY;
+    const baseX = side === 0 ? -1.6 : C.L + 1.6;
+    x.save(); x.globalAlpha = alpha;
+    if (part === 'base') {
+      const b = proj(baseX, hy, 0), top = proj(baseX, hy, 3.6), arm = proj(bx, hy, 3.6);
+      x.fillStyle = 'rgba(0,0,0,0.25)'; x.fillRect(Math.round(b.x - 13), Math.round(b.y - 2), 27, 8);
+      x.fillStyle = '#1d2b5a'; x.fillRect(Math.round(b.x - 12), Math.round(b.y - 8), 24, 12);
+      x.fillStyle = '#2a3c78'; x.fillRect(Math.round(b.x - 12), Math.round(b.y - 8), 24, 3);
+      x.fillStyle = '#e8b830'; x.fillRect(Math.round(b.x - 3), Math.round(b.y - 3), 6, 2);
+      x.fillStyle = '#3a4048'; x.fillRect(Math.round(top.x - 2), Math.round(top.y), 4, Math.round(b.y - 8 - top.y));
+      x.fillStyle = '#5a626c'; x.fillRect(Math.round(top.x - 2), Math.round(top.y), 1, Math.round(b.y - 8 - top.y));
+      x.fillStyle = '#3a4048'; x.fillRect(Math.round(top.x - 2), Math.round(Math.min(top.y, arm.y)), 4, Math.max(2, Math.round(Math.abs(arm.y - top.y))));
+    } else if (part === 'board') {
+      const tl = proj(bx, hy - 0.9, 3.95), br = proj(bx, hy + 0.9, 2.9);
+      const x0 = Math.round(Math.min(tl.x, br.x)), x1 = Math.round(Math.max(tl.x, br.x)), y0 = Math.round(tl.y), y1 = Math.round(br.y);
+      const front = proj(hx, hy, 0).y < proj(bx, hy, 0).y ? false : true; // the board faces you when the hoop is up top
+      x.fillStyle = 'rgba(0,0,0,0.25)'; x.fillRect(x0 + 2, y0 + 2, x1 - x0, y1 - y0);
+      x.fillStyle = '#e8eef4'; x.fillRect(x0, y0, x1 - x0, y1 - y0);
+      x.fillStyle = front ? 'rgba(170,210,235,0.75)' : 'rgba(120,130,140,0.9)'; x.fillRect(x0 + 1, y0 + 1, x1 - x0 - 2, y1 - y0 - 2);
+      if (front) {
+        x.fillStyle = 'rgba(255,255,255,0.35)'; x.fillRect(x0 + 2, y0 + 2, 3, y1 - y0 - 4); // a glint
+        const s0 = proj(bx, hy - 0.3, 3.5), s1 = proj(bx, hy + 0.3, 3.05);
+        x.strokeStyle = '#d8323a'; x.lineWidth = 1; x.strokeRect(Math.round(Math.min(s0.x, s1.x)) + 0.5, Math.round(s0.y) + 0.5, Math.round(Math.abs(s1.x - s0.x)), Math.round(s1.y - s0.y));
+      }
+      x.fillStyle = '#20242c'; x.fillRect(x0, y0, x1 - x0, 1); x.fillRect(x0, y1 - 1, x1 - x0, 1); x.fillRect(x0, y0, 1, y1 - y0); x.fillRect(x1 - 1, y0, 1, y1 - y0);
+      // back half of the rim
+      const r = proj(hx, hy, C.rimZ), rx = Math.round(C.rimR * P * 1.45), ry = Math.max(2, Math.round(rx * 0.5));
+      x.strokeStyle = '#b84a10'; x.lineWidth = 1; x.beginPath(); x.ellipse(Math.round(r.x) + 0.5, Math.round(r.y) + 0.5, rx, ry, 0, Math.PI, Math.PI * 2); x.stroke();
+      const b0 = proj(bx, hy, C.rimZ); x.fillStyle = '#c84a10'; x.fillRect(Math.round(r.x), Math.round(Math.min(b0.y, r.y - ry)), 1, Math.max(1, Math.round(Math.abs(r.y - ry - b0.y))));
+    } else {
+      // front of the rim + the net (sways when something goes through)
+      const r = proj(hx, hy, C.rimZ), rx = Math.round(C.rimR * P * 1.45), ry = Math.max(2, Math.round(rx * 0.5));
+      const sway = net ? Math.sin(net * 30) * net * 2 : 0, drop = net ? net * 3 : 0;
+      const cx = Math.round(r.x), cy = Math.round(r.y);
+      x.strokeStyle = 'rgba(255,255,255,0.92)'; x.lineWidth = 1;
+      for (let k = -2; k <= 2; k++) { x.beginPath(); x.moveTo(cx + Math.round(k * rx / 2.2) + 0.5, cy + 0.5); x.lineTo(cx + Math.round(k * rx / 4 + sway) + 0.5, cy + 9 + drop + 0.5); x.stroke(); }
+      for (const yy of [3, 6]) { x.beginPath(); x.moveTo(cx - Math.round(rx * (0.85 - yy * 0.06)) + sway * yy / 9 + 0.5, cy + yy + drop * yy / 9 + 0.5); x.lineTo(cx + Math.round(rx * (0.85 - yy * 0.06)) + sway * yy / 9 + 0.5, cy + yy + drop * yy / 9 + 0.5); x.stroke(); }
+      x.strokeStyle = '#ee6a22'; x.lineWidth = 1.4; x.beginPath(); x.ellipse(cx + 0.5, cy + 0.5, rx, ry, 0, 0, Math.PI); x.stroke();
     }
-    x.beginPath(); x.moveTo(Math.round(r.x - rx * 0.6 + sway) + 0.5, Math.round(r.y + 4 + drop / 2) + 0.5); x.lineTo(Math.round(r.x + rx * 0.6 + sway) + 0.5, Math.round(r.y + 4 + drop / 2) + 0.5); x.stroke();
-    x.strokeStyle = '#e8641e'; x.lineWidth = 1.2;
-    x.beginPath(); x.ellipse(r.x, r.y, rx, rx * 0.42, 0, 0, Math.PI * 2); x.stroke();
-    x.strokeStyle = '#b84a10'; x.beginPath(); x.ellipse(r.x, r.y + 0.6, rx, rx * 0.42, 0, 0.2, Math.PI - 0.2); x.stroke();
-    // bracket from rim to board
-    x.fillStyle = '#c84a10'; x.fillRect(Math.round(Math.min(r.x + dir * -rx, b0.x)), Math.round(r.y), Math.round(Math.abs(b0.x - (r.x - dir * rx))) || 1, 1);
+    x.restore();
   };
 })(window.GK);

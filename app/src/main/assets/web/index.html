@@ -12,14 +12,15 @@
     <div id="bubbles"></div>
     <div id="floats"></div>
     <div id="hud">
-      <div id="scoreboard">
-        <div class="tm home"><span class="nm">KOY</span><b id="sbHome">0</b><span class="fo" id="sbFoulsH"></span></div>
-        <div class="mid"><div id="sbClock">2:00</div><div class="shot"><span id="sbPoss" class="poss"></span><b id="sbShot">24</b></div></div>
-        <div class="tm away"><b id="sbAway">0</b><span class="nm">RYU</span><span class="fo" id="sbFoulsA"></span></div>
+      <div id="topbar">
+        <button id="btnPause" class="mini">⏸</button>
+        <div id="scoreboard">
+          <div class="tm home"><span class="nm">KOY</span><b id="sbHome">0</b><span class="fo" id="sbFoulsH"></span></div>
+          <div class="mid"><div id="sbClock">2:00</div><div class="shot"><span id="sbPoss" class="poss"></span><b id="sbShot">24</b></div></div>
+          <div class="tm away"><b id="sbAway">0</b><span class="nm">RYU</span><span class="fo" id="sbFoulsA"></span></div>
+        </div>
+        <button id="btnTO" class="mini">TIMEOUT</button>
       </div>
-      <button id="btnTO" class="mini">TIMEOUT</button>
-      <button id="btnPause" class="mini">⏸</button>
-      <canvas id="mini" width="140" height="75"></canvas>
       <div id="bars">
         <div class="bar"><span id="stamLabel">STAMINA</span><div class="track"><i id="stamFill"></i></div></div>
         <div class="bar" id="adrBar"><span id="adrLabel">ADRENALINE</span><div class="track"><i id="adrFill"></i></div></div>
@@ -38,6 +39,7 @@
       <div id="benchNote"></div>
       <div id="warn3">3 SECONDS — get out of the lane!</div>
     </div>
+    <div id="lbTop" class="lb"></div><div id="lbBot" class="lb"></div>
     <div id="banner"></div>
     <div id="toasts"></div>
     <div id="ftMeter"></div>

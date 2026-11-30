@@ -39,6 +39,8 @@
     whistle: () => { const o = tone('sine', 2900, 2700, 0.45, 0.16); const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 38; lg.gain.value = 90; lfo.connect(lg); lg.connect(o.frequency); lfo.start(); lfo.stop(ctx.currentTime + 0.5); },
     buzzer: () => { tone('square', 175, 170, 0.9, 0.16); tone('square', 352, 350, 0.9, 0.07); },
     zone: () => { tone('sine', 220, 880, 0.6, 0.16); noise(0.6, 0.1, 'highpass', 3000); },
+    bump: () => { tone('sine', 85, 45, 0.09, 0.2); noise(0.05, 0.12, 'lowpass', 500); },
+    tick: () => tone('triangle', 1200, 1500, 0.04, 0.06),
   };
   GK.on('sfx', (k) => { if (!on() || !SFX[k]) return; try { SFX[k](); } catch (e) { /* ignore */ } });
   GK.on('crowd', (k) => {

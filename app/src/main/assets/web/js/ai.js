@@ -13,8 +13,9 @@
   const mates = (p) => p.team.onCourt.filter((o) => o !== p && !o.benched);
   A.openness = (p, x = p.x, y = p.y) => { let d = 9; for (const o of opps(p)) d = Math.min(d, Math.hypot(o.x - x, o.y - y) * (o.state === 'down' ? 3 : 1)); return d; };
   A.shotValue = (p, x = p.x, y = p.y, open = A.openness(p, x, y)) => {
-    const side = p.attackSide, d = C.distHoop(x, y, side);
+    const side = p.attackSide, d = C.distHoop(x, y, side), m = M();
     if (!C.frontcourt(x, side) && d > 9) return 0;
+    if (C.half && m && !m.cleared && m.poss === p.team.i) return 0; // half court: clear it first
     const three = C.isThree(x, y, side), r = (k) => p.rating(k);
     let prob = d < 1.8 ? 0.62 + (r('finish') - 60) / 160 : d < 3 ? 0.56 + (r('mid') - 60) / 180 : !three ? 0.5 - (d - 3) * 0.012 + (r('mid') - 60) / 170 : d < 8.2 ? 0.385 - (d - 6.75) * 0.03 + (r('three') - 60) / 160 : 0.12;
     prob += open < 0.8 ? -0.18 : open < 1.4 ? -0.1 : open < 2.2 ? -0.03 : 0.04;
@@ -77,6 +78,19 @@
     team.onCourt.forEach((p) => { const s = spotFor(team, p.spotIdx); const back = baseline ? GK.lerp(s.x, C.L / 2, 0.55) : s.x; teleport(p, back, s.y); });
     other.onCourt.forEach((p) => { const man = p.man; const h = C.hoop(p.defendSide); teleport(p, man ? GK.lerp(man.x, h.x, 0.35) : h.x, man ? GK.lerp(man.y, h.y, 0.35) : h.y); });
   };
+  // half court: the team with the ball checks it at the top of the arc, the defense picks up its men
+  A.placeForCheck = function (m, team) {
+    A.assign(m);
+    const other = m.teams[1 - team.i], hx = C.hoopX[team.attack], dir = team.attack === 1 ? -1 : 1;
+    const mates = A.order(team.onCourt.filter((p) => !p.benched));
+    const h = (team.i === 0 && mates.find((p) => p.user && !m.autoplay)) || mates[0];
+    const rest = mates.filter((p) => p !== h);
+    teleport(h, hx + dir * 7.9, C.hoopY); h.face = Math.atan2(0, -dir);
+    const spots = [[5.6, -4.6], [5.6, 4.6], [2.2, 3.2], [2.2, -3.2]];
+    rest.forEach((p, i) => { const sp = spots[i % spots.length]; teleport(p, hx + dir * sp[0], C.hoopY + sp[1]); });
+    other.onCourt.forEach((p) => { const man = p.man && p.man.team === team ? p.man : h; teleport(p, GK.lerp(man.x, hx, 0.22), GK.lerp(man.y, C.hoopY, 0.22)); p.face = Math.atan2(man.y - p.y, man.x - p.x); });
+    return h;
+  };
   A.placeForFT = function (m, s) {
     const side = s.attackSide, dir = side === 0 ? 1 : -1, hx = C.hoopX[side];
     const lane = [[1.75, -2.75], [1.75, 2.75], [2.6, -2.75], [2.6, 2.75], [3.45, -2.75], [3.45, 2.75]];
@@ -126,7 +140,7 @@
     else { p.in.mx = dx / d; p.in.my = dy / d; p.in.mag = Math.min(1, d / 1.1); }
     // sprint when it matters, and when you've got the legs (hustle decides how much you push)
     const wantsSprint = g.sprint && d > 2.2;
-    p.in.sprint = wantsSprint && (p.stamina > 38 || (p.stamina > 14 && p.brain.hustle > 0.7) || (p.hasBall && p.stamina > 10));
+    p.in.sprint = wantsSprint && (p.stamina > 40 || (p.stamina > 20 && p.brain.hustle > 0.7) || (p.hasBall && p.stamina > 16));
     p.in.stance = !!g.stance;
     p.faceTarget = g.face || null;
   }
@@ -188,12 +202,24 @@
       const jumped = def && def.z > 0.2 && dDef < 1.8;
       if (p.ai.plan === 'pass' && p.ai.passTo) { p.passTo(p.ai.passTo, p.ai.lob); p.ai.plan = null; return; }
       if (jumped && p.brain.iq > 0.55 && p.meterT < 0.9) { p.ai.goal = null; return; } // let him fly by
+      if (p.ai.pumpUntil > m.time) { if (!p.ai.faked) { p.ai.faked = true; p.feintT = 0.3; GK.emit('pumpfake', p); } return; }
+      p.ai.faked = false;
       if (p.meterT > 0.12 + Math.random() * 0.25 || dHoop < 2.5) { p.shoot(null); p.ai.plan = null; }
       return;
     }
     if (p.state !== 'free') return;
     // just past half court with momentum going back? keep it in the frontcourt
     if (m.inFront && Math.abs(p.x - C.L / 2) < 1.6) { p.ai.goal = { x: C.L / 2 + (side === 1 ? 3 : -3), y: p.y, sprint: true }; return; }
+    // half court: after a stop the ball has to go back behind the arc before you can score
+    if (C.half && !m.cleared) {
+      const a = Math.atan2(p.y - C.hoopY, p.x - hx), r = 7.7;
+      let gx = hx + Math.cos(a) * r, gy = C.hoopY + Math.sin(a) * r;
+      if (gy < 1 || gy > C.W - 1 || (side === 1 ? gx < C.L / 2 + 0.6 : gx > C.L / 2 - 0.6)) { gx = hx + dir * 7.9; gy = C.hoopY + (p.y - C.hoopY) * 0.4; }
+      p.ai.goal = { x: gx, y: gy, sprint: m.shotClock < 7 }; p.ai.plan = null;
+      const o = A.openTeammates(p).find((q) => C.isThree(q.p.x, q.p.y, side) && q.openness > 2.2 && A.laneRisk(p, q.p) < 0.3);
+      if (o && Math.random() < 0.25) p.passTo(o.p, false);
+      return;
+    }
     // backcourt: bring it up
     if (!C.frontcourt(p.x, side)) {
       const s = spotFor(p.team, 0);
@@ -338,6 +364,8 @@
       p.ai.goal = { x: px + Math.cos(a) * gap, y: py + Math.sin(a) * gap, sprint: far || (beat && dHoop < 8), stance: !beat || dHoop > 8, face: h, tol: 0.15 };
       // contest shots: react to the release (pump fakes fool the impatient)
       const dd = GK.dist(p, h);
+      // he bursts: burst with him (you trail a step further back, then you're set again)
+      if (h.rushT > 0 && dd > 0.8 && p.rushCd <= 0 && p.stamina > 15 && Math.random() < 0.3 + p.brain.iq * 0.45) { p.rush(); return; }
       if ((h.state === 'shoot' || h.state === 'layup') && dd < 1.9 && p.z === 0) { p.jump(Math.atan2(h.y - p.y, h.x - p.x)); return; }
       if (h.state === 'gather' && dd < 1.6 && p.z === 0 && Math.random() < (1 - p.brain.iq) * 0.35 + 0.05) { p.jump(Math.atan2(h.y - p.y, h.x - p.x)); return; }
       // poke at the ball
@@ -378,8 +406,8 @@
       return;
     }
     if (crash) { p.ai.goal = { x: hx + (side === 0 ? 1.8 : -1.8), y: hy + (p.y < hy ? -1.2 : 1.2), sprint: true }; return; }
-    // guards get back
-    const back = C.hoopX[1 - side];
+    // guards get back (half court: back to the top of the arc)
+    const back = C.half ? hx + (side === 1 ? -7.5 : 7.5) : C.hoopX[1 - side];
     p.ai.goal = { x: GK.lerp(p.x, back, 0.25), y: GK.lerp(p.y, hy, 0.2), sprint: false };
   }
   function looseThink(m, p) {
@@ -471,22 +499,31 @@
   };
 
   // ---------------------------------------------------------------- substitutions (coach logic at dead balls)
+  // a pump fake: impatient defenders nearby leave their feet
+  GK.on('pumpfake', (s) => {
+    const m = M(); if (!m) return;
+    for (const d of m.players) {
+      if (d.team === s.team || d.user && !m.autoplay || d.benched || d.state !== 'free' || d.z > 0) continue;
+      const dd = GK.dist(d, s); if (dd > 2.0) continue;
+      if (Math.random() < (1 - d.brain.iq) * 0.55 + 0.06 - (d.rating('perD') - 60) / 300) d.jump(Math.atan2(s.y - d.y, s.x - d.x));
+    }
+  });
   A.autoSubs = function (m) {
     if (m.teamSize === 1) return;
     for (const t of m.teams) {
       for (const p of t.onCourt.slice()) {
         if (p.user) continue;
-        const need = p.fouledOut || p.cramp || (p.stamina < 15 && m.clock > 6);
+        const need = p.fouledOut || p.cramp || p.injT > 0 || (p.stamina < 15 && m.clock > 6);
         if (!need) continue;
-        const sub = t.bench.filter((b) => !b.fouledOut && !b.cramp && b.stamina > 55).sort((a, b) => (a.d.pos === p.d.pos ? -1 : 0) - (b.d.pos === p.d.pos ? -1 : 0) || b.stamina - a.stamina)[0];
-        if (sub) m.substitute(p, sub, p.cramp ? 'cramp' : p.fouledOut ? 'fouled out' : 'tired');
+        const sub = t.bench.filter((b) => !b.fouledOut && !b.cramp && !(b.injT > 0) && b.stamina > 55).sort((a, b) => (a.d.pos === p.d.pos ? -1 : 0) - (b.d.pos === p.d.pos ? -1 : 0) || b.stamina - a.stamina)[0];
+        if (sub) m.substitute(p, sub, p.cramp ? 'cramp' : p.fouledOut ? 'fouled out' : p.injT > 0 ? 'ankle' : 'tired');
       }
     }
     // the coach notices a player who walks around or runs himself into the ground
     const u = m.user;
     if (u && !u.benched && m.teamSize > 1 && u.team.bench.length) {
-      const lazy = (m.userIdleT || 0) > 25, gassed = (u.stamina < 4 && u.lowT > 6) || u.cramp;
-      if (lazy || gassed) m.benchUser(lazy ? 'lazy' : 'gassed');
+      const lazy = (m.userIdleT || 0) > 25, gassed = (u.stamina < 4 && u.lowT > 6) || u.cramp, hurt = u.injT > 20;
+      if (lazy || gassed || hurt) m.benchUser(lazy ? 'lazy' : hurt ? 'hurt' : 'gassed');
     } else if (u && u.benched && m.userBenchT <= 0) m.unbenchUser();
   };
 })(window.GK);
