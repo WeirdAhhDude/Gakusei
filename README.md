@@ -48,7 +48,7 @@ Keyboard (for testing on a computer): WASD + Shift, J shoot/jump, K dribble/stea
 - **Personal fouls:** **5 personal fouls** and you're out.
 - **Free throws:** a timing ring for you; NPCs shoot by rating and composure.
 - **Overtime** if the game is tied.
-- **Game length:** 1, 2, 3 or 5 minutes of running clock. The clock stops on whistles, as it does in the last 2 minutes of a FIBA game. Real games are 4 × 10 minutes in FIBA, and 4 × 8 minutes at many Japanese high-school levels.
+- **Game length:** 1, 2, 3 or 5 minutes of running clock. The clock stops on whistles, as it does in the last 2 minutes of a FIBA game. Real games are 4 × 10 minutes (FIBA, which Japanese high schools also use; junior high plays 4 × 8).
 - **Modes:** 1v1 to 5v5. 1v1 uses check-ball inbounds.
 
 ## Systems
