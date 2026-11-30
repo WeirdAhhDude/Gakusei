@@ -1,5 +1,50 @@
 # Changelog
 
+## 0.4.0: the school, AI talk, duels v2, new controls
+
+- **The school** (title → SCHOOL)
+  - A two-floor campus with a rooftop. 1F has classes, the staff room, the principal's office, the nurse, the cafeteria, the genkan, toilets and stairs. 2F has classes, the library, the science lab and the music room. Outside: the gate, the courtyard, the park, the pool, the sports field, the bike lot, the gym (PLAY a match from here) and the clubhouse.
+  - Every place is a named spot, so the game knows where everyone is.
+  - 40 students in black gakuran and sailor uniforms, with varied skin, hair and faces. They follow the school day (class, lunch, clubs, home), gossip in groups, spread rumours (including about your games), and back away or record what they see.
+  - Talk to anyone. **Remember** turns a student into an official character with an info tab, a Journal entry and an importable portrait.
+- **AI options** (title → AI): your OpenRouter key, model picker, temperature and reasoning, and per-feature switches (duel talk, coach, students, team talk, Remember). Calls happen only when you talk; with no key everything stays offline.
+- **Duels v2**
+  - A Mirehollow-style dialog with a big portrait, free text and a GO button.
+  - 10% chance.
+  - Results: the defender winning steals the ball (fixed), the handler winning gets a 0.5 s untouchable burst, and the loser is stunned.
+  - Every minigame is faster on the NPC side, light pads especially.
+- **Slider QTEs:** steal (10% → 60% with defence), rebound (10%, harder with more and better opponents, easier with help) and block.
+- **Controls**
+  - **Pass by sliding:** hold SHOOT and teammate-coloured diamonds appear; slide toward one, load power and release. A too-hard pass can be uncatchable for weak hands. Tapping a name chip is an instant ideal pass.
+  - **DASH:** flick the joystick twice. A short burst with no real cooldown, an escalating breath cost and a vulnerable window.
+  - **Steal:** tap to auto-aim, or hold to grow the lunge. **Rush + steal** reaches much further; missing it costs endlag and breath. Cooldown 5 s, down to 1 s at max defence.
+  - **Rush:** slightly longer and further, costs more, 3 s cooldown. **Rush + jump** is shorter but higher, with a bigger catch window (better rebounds) and a small injury risk.
+  - **Shield:** a see-through bubble, very slow, your back to the nearest defender.
+  - **Screens** bounce players who run into them.
+  - **Low 1st breath** shrinks and slows rushes, dashes and crossovers, and lengthens cooldowns.
+  - Crossover distance restored. The pass meter fills faster.
+- **Bench and coach:** BENCH opens a dialog with Coach Hayami (AI or offline), who decides whether you rest or go back in. The bench restores the 2nd breath fast; the 1st breath recovers slightly slower in general.
+- **Matchups:** pick who marks whom before tip-off, from the pause menu and in timeouts.
+- **Defense fixed:** defenders no longer all run at the ball. One helper and one doubler at most, everyone else stays home, so passing matters. Handlers notice defenders sneaking up from behind.
+- **Stats, Kuroko-style:** lows are weaker, highs are absurd. The radar has no budget (10–300).
+- **Test stars:** RED (your SG) and BLUE (their PG), with signature combos.
+- **Styles shape NPC play** (Ace shoots, Playmaker passes, Defender gambles, Emperor attacks).
+- **Look**
+  - 8 new hair styles (Hinata, Gojo, Kaneki and Terumi-like among them), glasses, gakuran and sailor uniforms.
+  - A full **character customization** screen with jersey, uniform and back previews.
+  - Characters lean into their movement.
+  - A squarer, more minimal UI.
+  - A bigger court with bigger hoops.
+  - The camera zooms out to keep everyone in view.
+  - A white landing circle shows where loose balls and rebounds come down.
+- **Zone look:** the world dims and slows slightly; Zone players stay bright with a red aura and a long red trail.
+- **Air-steal cinematics:** freeze, shake, letterbox and flashes when you rob a player in the air.
+- **Music**
+  - Three songs: Koushu and Raising the Curtain (playlist), Gyakushuu (Zone).
+  - A pickable Zone song with previews.
+  - A simultaneous crossfade into and out of the Zone.
+  - Quieter music in QTEs and dialogs.
+
 ## 0.3.0: humans, two breaths, the Zone, duels
 
 - **Look and camera**

@@ -78,6 +78,8 @@
   GK.ROSTER_HOME = [
     P('you', 'You', 'あなた', 7, 'SF', { three: 68, mid: 70, finish: 70, dunk: 45, ft: 74, pass: 66, handle: 70, speed: 72, accel: 74, stamina: 74, strength: 62, jump: 70, perD: 66, intD: 58, steal: 66, block: 52, rebound: 60, iq: 68, height: 184 }, 'floorGeneral', { user: true, trust: 1, skin: '#e8b48a', hair: '#1c1a1e', hairStyle: 'spiky', eye: '#d84a3a', band: '#b8232f', styles: ['defender', 'playmaker'] }),
     P('mori', 'Kaito Mori', '森 海斗', 4, 'PG', { three: 66, mid: 64, finish: 60, pass: 82, handle: 80, speed: 76, accel: 78, perD: 64, steal: 70, iq: 82, height: 172, rebound: 40, block: 30 }, 'floorGeneral', { captain: true, trust: 0.55, voice: 'leader', lines: 'captain', skin: '#f0c8a0', hair: '#2a1e18', hairStyle: 'neat', eye: '#5a8ad8', dot: '#ff5a6a', styles: ['playmaker'] }),
+    // RED — a test monster on your side, to see what an elite player does with the system
+    P('red', 'RED', 'レッド', 0, 'SG', { three: 86, mid: 88, finish: 89, dunk: 86, ft: 86, pass: 86, handle: 97, speed: 96, accel: 97, stamina: 90, strength: 78, jump: 92, perD: 88, intD: 70, steal: 90, block: 66, rebound: 70, iq: 92, height: 186 }, 'scorer', { trust: 0.5, voice: 'loud', lines: 'cold', skin: '#e8b48a', hair: '#d81f2a', hairStyle: 'up', eye: '#ff3030', dot: '#ff2a2a', styles: ['emperor', 'ace'], brain: { iq: 0.92, composure: 0.9 } }),
     P('ishida', 'Ren Ishida', '石田 蓮', 10, 'SG', { three: 76, mid: 72, finish: 64, pass: 56, handle: 70, speed: 72, perD: 54, steal: 60, iq: 58, height: 179 }, 'hothead', { trust: 0.35, mood: 0, voice: 'loud', lines: 'hothead', skin: '#e4ae84', hair: '#e8c860', hairStyle: 'spiky', eye: '#e8a030', dot: '#4ad8ff', styles: ['ace'] }),
     P('okabe', 'Daichi Okabe', '岡部 大地', 8, 'PF', { three: 40, mid: 58, finish: 68, dunk: 50, pass: 54, handle: 48, speed: 62, strength: 76, jump: 68, perD: 58, intD: 72, rebound: 76, block: 60, height: 188, stamina: 82 }, 'workhorse', { trust: 0.5, voice: 'quiet', lines: 'quiet', skin: '#c88c62', hair: '#151215', hairStyle: 'buzz', eye: '#6ad86a', dot: '#7cff6a', styles: ['defender'] }),
     P('tanaka', 'Gōki Tanaka', '田中 剛輝', 15, 'C', { three: 20, mid: 46, finish: 72, dunk: 72, ft: 55, pass: 50, handle: 38, speed: 54, accel: 52, strength: 84, jump: 64, perD: 42, intD: 80, rebound: 82, block: 76, height: 196, stamina: 64 }, 'gentleGiant', { trust: 0.45, voice: 'quiet', lines: 'giant', skin: '#d8a07a', hair: '#3a2a22', hairStyle: 'bowl', eye: '#e8c84a', dot: '#ffb43a', styles: ['defender'] }),
@@ -112,7 +114,7 @@
       p.brain.iq = Math.max(p.brain.iq, 0.66); // for now everyone reads the floor decently
       p.zoneAware = r() < 0.55;
       return p;
-    });
+    }).map((p, i) => i === 0 ? Object.assign(P('blue', 'BLUE', 'ブルー', 0, 'PG', { three: 88, mid: 86, finish: 84, dunk: 66, ft: 90, pass: 97, handle: 96, speed: 95, accel: 96, stamina: 90, strength: 66, jump: 86, perD: 90, intD: 64, steal: 94, block: 54, rebound: 58, iq: 96, height: 178 }, 'coldPro', { bot: true, skin: '#f0c8a0', hair: '#2a6ae8', hairStyle: 'slick', eye: '#4ab8ff', styles: ['playmaker', 'emperor'], zoneAware: true }), { brain: Object.assign({}, GK.BRAIN_PRESETS.coldPro, { iq: 0.96 }) }) : p);
   };
 
   // ---------------------------------------------------------------- voices (mid-game shouts, timeout talk)

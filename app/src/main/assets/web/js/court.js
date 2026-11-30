@@ -7,7 +7,7 @@
 (function (GK) {
   const C = GK.COURT;
   // P px per metre on the floor, ZS px per metre of height, CS how much bigger players are drawn
-  const V = (GK.view = { P: 16, ZS: 17, U0: -4.4, U1: 19.4, V0: -9.4, V1: 43 });
+  const V = (GK.view = { P: 18, ZS: 19, U0: -4.4, U1: 19.4, V0: -9.4, V1: 43 });
   const gym = (GK.gym = {});
 
   gym.build = function (home, away) {
@@ -180,12 +180,12 @@
       }
       x.fillStyle = '#20242c'; x.fillRect(x0, y0, x1 - x0, 1); x.fillRect(x0, y1 - 1, x1 - x0, 1); x.fillRect(x0, y0, 1, y1 - y0); x.fillRect(x1 - 1, y0, 1, y1 - y0);
       // back half of the rim
-      const r = proj(hx, hy, C.rimZ), rx = Math.round(C.rimR * P * 1.45), ry = Math.max(2, Math.round(rx * 0.5));
+      const r = proj(hx, hy, C.rimZ), rx = Math.round(C.rimR * P * 2), ry = Math.max(2, Math.round(rx * 0.5));
       x.strokeStyle = '#b84a10'; x.lineWidth = 1; x.beginPath(); x.ellipse(Math.round(r.x) + 0.5, Math.round(r.y) + 0.5, rx, ry, 0, Math.PI, Math.PI * 2); x.stroke();
       const b0 = proj(bx, hy, C.rimZ); x.fillStyle = '#c84a10'; x.fillRect(Math.round(r.x), Math.round(Math.min(b0.y, r.y - ry)), 1, Math.max(1, Math.round(Math.abs(r.y - ry - b0.y))));
     } else {
       // front of the rim + the net (sways when something goes through)
-      const r = proj(hx, hy, C.rimZ), rx = Math.round(C.rimR * P * 1.45), ry = Math.max(2, Math.round(rx * 0.5));
+      const r = proj(hx, hy, C.rimZ), rx = Math.round(C.rimR * P * 2), ry = Math.max(2, Math.round(rx * 0.5));
       const sway = net ? Math.sin(net * 30) * net * 2 : 0, drop = net ? net * 3 : 0;
       const cx = Math.round(r.x), cy = Math.round(r.y);
       x.strokeStyle = 'rgba(255,255,255,0.92)'; x.lineWidth = 1;

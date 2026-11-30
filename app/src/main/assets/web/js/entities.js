@@ -42,16 +42,17 @@
     // --- movement limits
     maxSpeed() {
       const r = this.r;
-      let walk = 2.9 + (r.speed - 50) * 0.014, sprint = 4.9 + (r.speed - 50) * 0.03;
+      const spk = GK.sk(r.speed);
+      let walk = 2.9 * (0.85 + 0.15 * spk), sprint = 4.9 * (0.8 + 0.2 * spk);
       const zk = this.zoneK; if (zk) { walk *= 1 + 0.08 * zk; sprint *= 1 + 0.12 * zk; }
-      if (this.boostT > 0) { walk *= 1.12; sprint *= 1.12; }
+      if (this.boostT > 0) { walk *= 1.25; sprint *= 1.25; }
       if (this.hasBall && this.dribbling) sprint *= 0.93;
       // out of breath: the first breath empty slows a sprint, the second breath low slows everything — both low, you crawl
       let tired = this.b2 < 12 ? 0.8 : this.b2 < 30 ? 0.9 : 1;
       if (this.b1 < 12) tired *= 0.9;
       if (this.b1 < 15 && this.b2 < 25) tired *= 0.85;
       let v;
-      if (this.in.stance) v = Math.min(walk, 2.7 + (r.perD - 50) * 0.014) * (this.dribHold ? 0.6 : 1);
+      if (this.in.stance) v = this.hasBall ? walk * 0.45 : Math.min(walk, 2.7 * (0.85 + 0.15 * GK.sk(r.perD))) * (this.dribHold ? 0.6 : 1); // shielding the ball = very slow
       else if (this.dribHold) v = 1.2;
       else { const canSprint = this.in.sprint && this.b1 > 4 && !this.cramp; v = canSprint ? sprint : walk * Math.min(1, this.in.mag / 0.85); }
       if (this.cramp) v *= 0.55;
@@ -88,7 +89,7 @@
       else this.restT += dt;
       if (!sprinting && !jogging) {
         const walking = this.speed > 0.4;
-        this.b1 = Math.min(100, this.b1 + (walking ? 7 : 11) * (0.6 + Math.min(6, this.restT) * 0.12) * (0.7 + this.r.stamina / 200) * dt);
+        this.b1 = Math.min(100, this.b1 + (walking ? 6 : 9.5) * (0.6 + Math.min(6, this.restT) * 0.12) * (0.7 + this.r.stamina / 200) * dt);
         if (this.b1 > 70 && this.zoneT <= 0) this.b2 = Math.min(100, this.b2 + 0.1 * dt); // the second breath only creeps back
       }
       if (this.zoneT > 0) {
@@ -145,11 +146,11 @@
       }
       return true;
     }
-    jumpH() { return (0.42 + this.r.jump * 0.0055) * (this.stamina < 15 ? 0.8 : 1) * (1 + 0.15 * this.zoneK); }
+    jumpH() { return 0.75 * (0.8 + 0.2 * GK.sk(this.r.jump)) * (this.stamina < 15 ? 0.8 : 1) * (1 + 0.15 * this.zoneK); }
     // quick up (ease-out), a hang at the top, then down. A running jump off a RUSH is faster and a touch higher.
     startJump(H, fast) {
       const T = 2 * Math.sqrt(2 * H / G) * 0.92 * (fast ? 0.82 : 1);
-      this.jmp = { t: 0, H: H * (fast ? 1.07 : 1), up: T * 0.42, down: T * 0.58 };
+      this.jmp = { t: 0, H: H * (fast ? 1.14 : 1), up: T * 0.42, down: T * 0.58 };
       this.z = 0.001; this.vz = 3 * this.jmp.H / this.jmp.up;
     }
     passTo(target, lob, power) {
@@ -166,20 +167,29 @@
       this.state = 'jump'; this.stateT = 0; this.startJump(this.jumpH(), fast);
       const h = M().ball.holder; this.bitOn = h && h.team !== this.team && h.state === 'gather' && Math.hypot(h.x - this.x, h.y - this.y) < 2.3 ? h : null;
       // the lunge: you fly where the stick points (straight up if it's centred); off a rush you keep your momentum
-      const keep = fast ? 0.9 : 0.4;
+      const keep = fast ? 0.55 : 0.4;
+      if (fast) { this.catchT = 0.9; if (Math.random() < 0.006 + (this.b2 < 30 ? 0.01 : 0)) this.landHurt = true; }
       if (ang != null) { const lean = 2.4; this.vx = this.vx * keep + Math.cos(ang) * lean; this.vy = this.vy * keep + Math.sin(ang) * lean; this.face = ang; }
       else { this.vx *= keep; this.vy *= keep; }
       this.rushT = 0; this.exert(4, 'jump'); this.jumpCd = 0.35; this.cone = null;
       return true;
     }
-    steal(ang) {
+    // STEAL. A quick tap auto-aims at the ball handler; holding it slowly stretches your reach and your lunge
+    // (power 0..1). Off a RUSH it reaches much further — but a miss leaves you stuck (endlag) and costs more breath.
+    // Cooldown: 5 s for a poor defender, down to 1 s for an elite one.
+    stealCdFor() { return GK.clamp(5 - 4 * (GK.sk(this.radar.defence) - 0.67) / 1.37, 1, 5); }
+    steal(ang, power = 0) {
       if (this.hasBall || !this.canAct() || this.stealCd > 0) return false;
-      this.state = 'steal'; this.stateT = 0; this.stealAng = ang == null ? this.face : ang; this.face = this.stealAng; this.stealDone = false;
-      this.exert(2.5, 'def'); this.stealCd = 0.8; this.cone = null;
-      // a lunge at the ball
-      const lv = 3.2 + (this.r.accel - 60) * 0.02; this.vx = Math.cos(this.stealAng) * lv; this.vy = Math.sin(this.stealAng) * lv; this.rushV = lv; this.rushT0 = this.rushT = 0.14;
+      const m = M(), rushing = this.rushT > 0 || m.time - (this.rushAt || -9) < 0.25;
+      if (ang == null) { const h = m.ball.holder; ang = h && h.team !== this.team && GK.dist(h, this) < 2.4 ? Math.atan2(h.y - this.y, h.x - this.x) : this.face; }
+      this.state = 'steal'; this.stateT = 0; this.stealAng = ang; this.face = ang; this.stealDone = false;
+      this.stealReach = (1 + power * 0.55) * (rushing ? 1.55 : 1); this.stealRush = rushing;
+      this.exert(2.5 + power * 2 + (rushing ? 3 : 0), 'def'); this.stealCd = this.stealCdFor(); this.cone = null;
+      const lv = (3.2 + power * 2.4 + (rushing ? 2 : 0)) * (0.85 + 0.15 * GK.sk(this.r.accel));
+      this.vx = Math.cos(ang) * lv; this.vy = Math.sin(ang) * lv; this.rushV = lv; this.rushT0 = this.rushT = 0.14 + power * 0.08;
       return true;
     }
+    stealMissed() { if (this.stealRush) { this.offT = Math.max(this.offT, 0.7); this.exert(5, 'def'); } }
     // a burst. You can bend it with the stick. On defense, if your man just burst, you burst WITH him:
     // you track his line a step further back (between him and the rim), then snap into your stance for 0.5 s.
     rush(ang) {
@@ -190,13 +200,25 @@
       if (!this.hasBall && m.poss >= 0 && !this.onOffense && man && !man.benched && (man.rushT > 0 || m.time - (man.rushAt || -9) < 0.6) && Math.hypot(man.x - this.x, man.y - this.y) < 4.5) {
         this.rushFollow = man; const t = this.followPoint(); ang = Math.atan2(t.y - this.y, t.x - this.x);
       }
-      const v = (7.4 + (this.r.accel - 50) * 0.045) * (1 + 0.15 * this.zoneK) * (this.hasBall ? 0.9 + this.r.handle / 600 : 1);
-      this.rushV = v; this.rushT0 = this.rushT = 0.34 * (1 + 0.1 * this.zoneK); this.rushCd = 0.9; this.rushAt = m.time;
+      const br = 0.6 + 0.4 * this.b1 / 100; // out of breath = a shorter, slower burst and a longer cooldown
+      const v = 7.4 * (0.75 + 0.25 * GK.sk(this.r.accel)) * (1 + 0.15 * this.zoneK) * (this.hasBall ? 0.8 + 0.2 * GK.sk(this.r.handle) : 1) * br;
+      this.rushV = v; this.rushT0 = this.rushT = 0.42 * (1 + 0.1 * this.zoneK) * (0.7 + 0.3 * br); this.rushCd = 3 * (1 + (1 - this.b1 / 100) * 0.6); this.rushAt = m.time;
       this.vx = Math.cos(ang) * v; this.vy = Math.sin(ang) * v; this.face = ang;
-      this.exert(9, this.hasBall ? 'handle' : 'move');
+      this.exert(12, this.hasBall ? 'handle' : 'move');
       if (this.user) GK.emit('kick', 0.6);
       if (this.hasBall && this.dribbling) this.dribT = 0;
       GK.emit('fx', { kind: 'dust', x: this.x, y: this.y });
+      return true;
+    }
+    // DASH: two quick flicks of the stick. A short burst (shorter than a rush), almost no cooldown — but chained dashes
+    // cost more and more breath, and while dashing the ball is easier to strip.
+    dash(ang) {
+      if (!this.canAct() || this.b1 < 4 || (this.dashCd || 0) > 0 || this.state === 'gather') return false;
+      const m = M(); this.dashN = Math.max(0, (this.dashN || 0) - (m.time - (this.dashAt || -9)) / 1.2) + 1; this.dashAt = m.time;
+      const v = 6.4 * (0.8 + 0.2 * GK.sk(this.r.speed)) * (0.7 + 0.3 * this.b1 / 100) * (1 + 0.1 * this.zoneK);
+      this.vx = Math.cos(ang) * v; this.vy = Math.sin(ang) * v; this.face = ang; this.rushV = v; this.rushT0 = this.rushT = 0.18; this.dashT = 0.3; this.dashCd = 0.2;
+      this.exert(2.5 * (1 + (this.dashN - 1) * 0.8), this.hasBall ? 'handle' : 'move');
+      GK.emit('fx', { kind: 'dust', x: this.x, y: this.y, n: 3 }); GK.emit('sfx', 'squeak'); if (this.user) GK.emit('kick', 0.4);
       return true;
     }
     followPoint() { const f = this.rushFollow, h = C.hoop(this.defendSide); const px = f.x + f.vx * 0.25, py = f.y + f.vy * 0.25, a = Math.atan2(h.y - py, h.x - px); return { x: px + Math.cos(a) * 1.0, y: py + Math.sin(a) * 1.0 }; }
@@ -209,9 +231,10 @@
       if (!this.hasBall || !this.dribbling) { this.dribHold = false; return false; }
       this.dribHold = false;
       if (ang == null) ang = this.in.mag > 0.2 ? Math.atan2(this.in.my, this.in.mx) : this.face;
-      const v = (5.5 + (this.r.handle - 50) * 0.032) * (1 + 0.15 * this.zoneK);
+      const br = 0.65 + 0.35 * this.b1 / 100;
+      const v = 6.2 * (0.75 + 0.25 * GK.sk(this.r.handle)) * (1 + 0.15 * this.zoneK) * br;
       this.vx = Math.cos(ang) * v; this.vy = Math.sin(ang) * v; this.face = ang;
-      this.rushV = v; this.rushT0 = this.rushT = 0.22 * (1 + 0.1 * this.zoneK); this.invulnT = (0.55 + (this.r.handle - 50) * 0.004) * (1 + 0.3 * this.zoneK); this.exert(5, 'handle');
+      this.rushV = v; this.rushT0 = this.rushT = 0.24 * (1 + 0.1 * this.zoneK); this.invulnT = 0.45 * GK.sk(this.r.handle) * (1 + 0.3 * this.zoneK); this.exert(5, 'handle');
       if (this.user) GK.emit('kick', 0.8);
       GK.emit('fx', { kind: 'dust', x: this.x, y: this.y });
       GK.emit('sfx', 'squeak');
@@ -219,7 +242,7 @@
       const m = M(), d = m.players.filter((o) => o.team !== this.team && !o.benched && o.state !== 'down').sort((a, b) => GK.dist(a, this) - GK.dist(b, this))[0];
       if (d && GK.dist(d, this) < 1.5 && !(d.staggerT > 0)) {
         const lateral = Math.abs(Math.sin(GK.angDiff(ang, Math.atan2(d.y - this.y, d.x - this.x))));
-        const ch = (0.08 + (this.rating('handle') - d.rating('perD')) / 200 + (d.in.stance ? 0 : 0.08) + (d.speed > 2.5 ? 0.06 : 0)) * lateral * (1 + 0.5 * this.zoneK);
+        const ch = (0.08 + (GK.sk(this.rating('handle')) - GK.sk(d.rating('perD'))) * 0.18 + (d.in.stance ? 0 : 0.08) + (d.speed > 2.5 ? 0.06 : 0)) * lateral * (1 + 0.5 * this.zoneK);
         if (Math.random() < ch) { d.stagger(0.6, 0.2 + (this.rating('handle') - 70) / 150, this); GK.zoneEvent(this, 'drop', d); }
       }
       return true;
@@ -253,7 +276,7 @@
       const m = M(), ball = m.ball;
       this.stateT += dt;
       const wasRush = this.rushT > 0;
-      for (const k of ['invulnT', 'offT', 'rushT', 'rushCd', 'stealCd', 'jumpCd', 'staggerT', 'bumpT', 'blockT', 'autoStanceT', 'feintT', 'boostT', 'noPickT']) if (this[k] > 0) this[k] = Math.max(0, this[k] - dt);
+      for (const k of ['invulnT', 'offT', 'rushT', 'rushCd', 'stealCd', 'jumpCd', 'staggerT', 'bumpT', 'blockT', 'autoStanceT', 'feintT', 'boostT', 'noPickT', 'dashT', 'dashCd', 'catchT']) if (this[k] > 0) this[k] = Math.max(0, this[k] - dt);
       if (this.injT > 0) this.injT = Math.max(0, this.injT - dt);
       if (wasRush && this.rushT <= 0 && this.rushFollow) { this.rushFollow = null; this.autoStanceT = 0.5; } // back in your stance
       if (this.bubble && (this.bubble.t -= dt) <= 0) this.bubble = null;
@@ -293,6 +316,7 @@
         if (landing) {
           this.z = 0; this.vz = 0;
           if (this.state === 'shoot' || this.state === 'layup') { if (!this.released && this.hasBall) ball.launchShot(this, 'jumper'); this.released = false; this.state = 'free'; this.stateT = 0; this.pickedUp = false; }
+          if (this.landHurt) { this.landHurt = false; this.stagger(0.4, 1); this.injure(); }
           if (this.state === 'jump') {
             this.state = 'free'; this.stateT = 0; this.offT = 0.12;
             // bit on a pump fake: you land wrong-footed while he's still holding it
@@ -345,7 +369,10 @@
       this.x = GK.clamp(this.x, -2.5, C.L + 2.5); this.y = GK.clamp(this.y, -0.8, C.W + 1.2);
 
       // ---- facing: where you move, or (in a defensive stance) toward your man / the ball
-      if (this.in.stance && !this.hasBall) {
+      if (this.in.stance && this.hasBall) { // shielding: back turned to the closest defender
+        const d = m.players.filter((o) => o.team !== this.team && !o.benched).sort((a, b) => GK.dist(a, this) - GK.dist(b, this))[0];
+        if (d && GK.dist(d, this) < 3) { const ta = Math.atan2(this.y - d.y, this.x - d.x); this.face += GK.clamp(GK.angDiff(this.face, ta), -dt * 8, dt * 8); }
+      } else if (this.in.stance && !this.hasBall) {
         const t = this.faceTarget || ball; this.face = Math.atan2(t.y - this.y, t.x - this.x);
       } else if (this.speed > 0.5 && this.state !== 'shoot' && this.state !== 'layup' && this.state !== 'steal') this.face = Math.atan2(this.vy, this.vx);
       // ---- stance / screen "set" timer (standing still in a stance)
@@ -455,7 +482,7 @@
       const h0 = { x: this.x, y: this.y, z: Math.max(1.0, this.z) };
       const ideal = Ball.idealPower(Math.hypot(to.x - h0.x, to.y - h0.y));
       if (power == null) power = GK.clamp(ideal + GK.rand(-1, 1) * (0.02 + (100 - from.rating('pass')) / 900), 0.05, 1);
-      const passV = 6.5 + power * 12 + (from.rating('pass') - 60) * 0.03 + (from.zoneT > 0 ? 1.5 : 0);
+      const passV = (6.5 + power * 12) * (0.85 + 0.15 * GK.sk(from.rating('handle'))) + (from.rating('pass') - 60) * 0.03 + (from.zoneT > 0 ? 1.5 : 0);
       lob = !!lob || (power < ideal - 0.16 && Math.hypot(to.x - h0.x, to.y - h0.y) > 5);
       // lead the receiver: aim where they will be
       let tx = to.x, ty = to.y, T = 0.4;

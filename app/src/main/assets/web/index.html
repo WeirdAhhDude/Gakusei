@@ -19,7 +19,7 @@
           <div class="mid"><div id="sbClock">2:00</div><div class="shot"><span id="sbPoss" class="poss"></span><b id="sbShot">24</b></div></div>
           <div class="tm away"><b id="sbAway">0</b><span class="nm">RYU</span><span class="fo" id="sbFoulsA"></span></div>
         </div>
-        <button id="btnTO" class="mini">TIMEOUT</button>
+        <div class="tbR"><button id="btnBench" class="mini">BENCH</button><button id="btnTO" class="mini">TIMEOUT</button></div>
       </div>
       <div id="bars">
         <div class="bar" id="b1Bar"><span id="b1Label">1ST BREATH</span><div class="track"><i id="b1Fill"></i></div></div>
@@ -37,18 +37,21 @@
         <button id="btnTalk" class="act tiny" title="Team talk">Ⓐ</button>
         <button id="btnZone" class="act tiny" title="Test: enter the Zone">Z</button>
       </div>
+      <div id="passMarkers"></div>
       <div id="callMenu"></div>
       <div id="benchNote"></div>
       <div id="warn3">3 SECONDS — get out of the lane!</div>
     </div>
     <div id="lbTop" class="lb"></div><div id="lbBot" class="lb"></div>
     <div id="qte"></div>
+    <div id="talk"></div>
     <div id="banner"></div>
     <div id="toasts"></div>
     <div id="ftMeter"></div>
     <div id="modal"></div>
   </div>
   <script src="js/core.js"></script>
+  <script src="js/llm.js"></script>
   <script src="js/data.js"></script>
   <script src="js/sprites.js"></script>
   <script src="js/court.js"></script>
@@ -60,8 +63,12 @@
   <script src="js/audio.js"></script>
   <script src="music/playlist.js"></script>
   <script src="js/music.js"></script>
+  <script src="js/talk.js"></script>
   <script src="js/qte.js"></script>
   <script src="js/hud.js"></script>
+  <script src="js/menu.js"></script>
+  <script src="js/school_map.js"></script>
+  <script src="js/school.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>

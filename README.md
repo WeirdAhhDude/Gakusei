@@ -1,6 +1,6 @@
 # 学生 Gakusei
 
-A realistic Japanese high-school slice-of-life game for Android. About 60% of it is basketball. This first build is **only the basketball system**. The town, phone, dialogs, story and drama will come later, reusing the base from Mirehollow.
+A realistic Japanese high-school slice-of-life game for Android. About 60% of it is basketball. Since 0.4.0 there is also **the school**, a two-floor campus with a rooftop, a park and a pool, full of students who gossip, spread rumours and react to what they see. You can talk to any of them, and **Remember** the ones who matter so they become part of the cast. Talking to people (duel opponents, the coach, students) can use an AI model through your own OpenRouter key, or offline lines when no key is set.
 
 ## The mood
 
@@ -12,7 +12,9 @@ A realistic Japanese high-school slice-of-life game for Android. About 60% of it
 - **Kuroko-no-Basket flavour, used sparingly.** Adrenaline builds through big plays and can tip a player into **the Zone (ゾーン)**. NPCs can enter it too. Real rules, stamina and fouls stay underneath, but the moments get the anime treatment: slow motion, punch-in zoom, letterbox bars, impact flashes, crowd camera flashes, broken ankles.
 - **Fun to handle.** Bodies bump and you can see it. Crossovers wrong-foot defenders (stars over their heads, sometimes they hit the floor). Defenders bite on pump fakes. Blocks swat the ball across the gym.
 - **Pixel art, high-school players.**
-  - Each character is **one line of data**: skin tone, hair colour, hair style (short, spiky, neat, buzz, long, bowl, mohawk, bun), eye colour and an optional headband. The eye colour is also the colour of their Zone aura.
+  - Each character is **one line of data**: skin tone, hair colour, one of 16 hair styles (short, spiky, side part, buzz, long, bowl, mohawk, bun, fluffy like Hinata, spiked-up like Gojo, shaggy bangs like Kaneki, slicked back like Terumi, ponytail, twintails, bob, hime cut), eye colour, an optional headband and glasses.
+  - Three outfits: the **match jersey**, the black **gakuran** (stand collar, gold buttons) and the black **sailor uniform** (white collar, red scarf, pleated skirt).
+  - Characters **lean** into where they run: barely when walking, hard when sprinting.
   - The body is a cheap paper-doll rig. Heads and jerseys are small cached pixel images; arms and legs are drawn live from a few numbers per pose. A dribble is an arm sway following the ball, crossing hand to hand on every bounce, not a hand-drawn animation, so a new character needs no new animation work.
   - A real wooden floor, painted keys, high windows, banners, benches, the scorer's table and packed stands.
 
@@ -41,17 +43,24 @@ The camera is alive. It always breathes a little and sways harder and rolls into
 | **SHOOT** (hold → release) | The 2K way. Hold and you pick up the ball, **pulse white** (everyone can see you're stopping), and a bar fills next to you. **Let go in the green.** Green is a big boost; early or late hurts. Shooters and open looks get more green. Running at the rim gives a **layup** or dunk with a faster bar, and those can be blocked. |
 | Contest cone | While you hold the ball a **white cone** points from you to the rim. Every defender standing in it makes the shot harder, based on how close he is and his defence, block and height, more if he's in the air. The cone turns red when it's crowded. On defense, get into the shooter's cone. |
 | **Pump fake** | Hold SHOOT **past half a second**: you keep the ball up (HOLD) and releasing does nothing. Then press SHOOT again to start a fresh shot (hold → release in the green), walk to take your **2 steps** (a third is a **travel**), or tap a teammate's name to pass right away. You can fake again and again, but you can still get stripped. Impatient defenders jump at it and land wrong-footed. |
-| **Pass** | Tap a teammate's **name** at the bottom. His chip lights up in his colour and SHOOT becomes **PASS**. Hold longer for a harder, further pass (full power in 0.6 s); the white tick on the bar is "just right". Too soft and it floats, dies short or gets picked off (better defenders read it). A bullet from close range can bounce off weak hands. Tap the name again to cancel. |
+| **Pass (slide)** | While you hold SHOOT with the ball, 1–4 **coloured diamonds** (one per teammate, in his dot colour) fan out beside the button. **Slide your finger toward a colour** and the shot turns into a pass to him; keep holding to load power (full in 0.5 s) and let go to throw. Slide back to the button to shoot again. Too soft floats and gets picked off; too hard can be **uncatchable** for a teammate with bad hands (his handle decides). |
+| **Pass (tap)** | Tap a teammate's **name chip** at the bottom: an instant pass at just the right power. |
 | **DRIBBLE** (hold → release) | Hold: dribble in place for as long as you like. It barely costs stamina, but it is easier to steal. A 90° cone shows your aim; drag on the button or use the joystick. Release: a quick move you can **bend with the stick**, with a moment where nobody can steal it. Done sharply in front of a defender, it can wrong-foot him or break his ankles. |
-| **JUMP** (without the ball) | Press: you jump **where the left stick points** (straight up if it's centred). Jumps are quick off the floor, hang at the top and drop. Off a RUSH the jump is faster and a touch higher. Use it to block, contest and rebound. Chase-down blocks from behind on layups work. Jumping at a pump fake gets you wrong-footed. Blocks **swat** the ball away. |
-| **STEAL** (on defense) | Hold, aim the cone, release: you lunge at the ball. A clean steal is yours; a poke knocks it loose, and it only counts as a steal if your team comes up with it. Reaching through the body is a foul, and reaching at a crossover leaves you staggered. |
-| **RUSH** | A short, explosive burst you can **steer**. Running into a defender who's in front of you slows you down; rush through him instead and he gets rocked. **On defense:** press RUSH right after your man bursts and you follow his line a step further back, between him and the rim, then you're automatically in your stance for half a second. |
-| **DEFEND / SCREEN / SHIELD** (hold) | On defense: a stance with arms out. You move slower, but you contest passes and draw charges if you're set. On offense: **set a screen**. Standing still is legal; moving into the defender is a **moving screen** foul, and contact can knock players down. With the ball: shield it. |
+| **JUMP** (without the ball) | Press: you jump **where the left stick points** (straight up if it's centred). Jumps are quick off the floor, hang at the top and drop. Use it to block, contest and rebound. Chase-down blocks from behind on layups work. Jumping at a pump fake gets you wrong-footed. Blocks **swat** the ball away. A **white glowing circle** on the floor shows where a loose ball or rebound will come down. |
+| **RUSH + JUMP** | Shorter than before but **higher**, with a bigger catch window: better for rebounds and blocks. Landing from it can rarely hurt you. |
+| **STEAL** (on defense) | **Quick tap:** auto-aims at the attacker. **Hold:** the cone grows and the lunge gets longer the longer you hold; release to lunge. A clean steal is yours; a poke knocks it loose. Reaching through the body is a foul, and reaching at a crossover leaves you staggered. Stealing from a player **in the air** (or just after his release) gets a freeze, shake and letterbox. Cooldown: 5 s, down to 1 s at max defence. |
+| **RUSH + STEAL** | RUSH then STEAL: the same steal with a **much longer reach**. Miss and you're stuck in endlag and lose more breath. |
+| **RUSH** | A short, explosive burst you can **steer** (3 s cooldown). Running into a defender who's in front of you slows you down; rush through him instead and he gets rocked. **On defense:** press RUSH right after your man bursts and you follow his line a step further back, between him and the rim, then you're automatically in your stance for half a second. |
+| **DASH** | **Flick the joystick twice** the same way, fast. A shorter rush with no real cooldown, but each dash in a row costs more breath, and you're easy to strip while dashing. |
+| **DEFEND / SCREEN / SHIELD** (hold) | On defense: a stance with arms out. You move slower, but you contest passes and draw charges if you're set. On offense: **set a screen**. Standing still is legal; moving into the defender is a **moving screen** foul. Anyone **running into your screen bounces off**. With the ball: **shield** it. A see-through bubble shows, you move very slowly, and you turn your back to the nearest defender. |
+| **BENCH** (top bar) | Ask Coach Hayami to sit you down to rest, or to put you back in. He answers in a dialog and can say no. On the bench your 2nd breath comes back fast. |
 | **📣 Calls** | "Ball!", "Screen me!", "Iso!", "Shoot it!", "D up!", "Switch!", "Help!", "Slow down!", "Push it!". Teammates may or may not listen. |
 | **Ⓐ Team talk** | Freezes the game. Type anything ("CMON DEFENCE", "give me the ball", "slow it down"). Each teammate answers in character and either follows the matching tactic or refuses ("Shut up and play."). |
 | **TIMEOUT** | Each team gets 2. The other coach calls theirs during your runs and in close finishes. The huddle shows a game review in your teammates' own words, a substitutions panel and team tactics. |
 
-Keyboard (for testing on a computer): WASD + Shift, J shoot/pass/jump, K dribble/steal, L rush, Space defend, 1–4 pick a teammate, Q calls, T talk, P pause.
+Keyboard (for testing on a computer): WASD + Shift (double-tap a direction to dash), J shoot/pass/jump, K dribble/steal, L rush, Space defend, 1–4 pick a teammate, Q calls, T talk, P pause.
+
+**Breath makes everything smaller.** With a low 1st breath, rushes, dashes and crossovers go shorter and slower, and their cooldowns get longer.
 
 ## Rules implemented (FIBA, which Japanese high-school basketball follows through the JBA)
 
@@ -93,40 +102,47 @@ Keyboard (for testing on a computer): WASD + Shift, J shoot/pass/jump, K dribble
   | **The Playmaker** | Three assists in a row without a turnover |
   | **The Emperor** | Drop two different defenders with dribble moves in the same possession, then score or assist right away |
 
-  - **You** are a Defender and a Playmaker for now. The main cast will pick theirs.
+  - **You** are a Defender and a Playmaker for now. The main cast will pick theirs. Styles also shape how NPCs play: Aces shoot more, Playmakers pass more, Defenders gamble for steals, Emperors attack with dashes and crossovers.
   - In the Zone, everything is better:
     - all ratings go up;
     - steal and defensive fields get wider;
     - shots are more accurate;
     - rushes and crossovers go further, with longer untouchable windows and more broken ankles.
-  - Two neon streaks trail off your eyes, and your aura is your eye colour.
+  - **How it looks:** the court and everyone outside the Zone go slightly darker and **slightly slower**. You (and any other player in the Zone) stay bright, with a red aura and a long red trail.
   - The Zone hands your 2nd breath +50% (it can overflow, shown in gold). Your 1st breath barely moves, but the 2nd burns even standing still. Under 30% the Zone weakens; under 10% you fall out.
   - NPCs know: teammates feed the player in the Zone, and the other team doubles him.
   - **Z** (next to Ⓐ) is a test button that drops you into the Zone.
-- **Duels (QTE).** When you're dribbling into a set defender, or you're in your stance on a dribbler, there's a 20% chance the moment becomes a duel.
-  - The game freezes and his portrait slides in. Sometimes a few lines get exchanged ("What you think you gonna do?"), sometimes just "…".
+  - **Music:** the match song fades out while your Zone song fades in at the same time, and the other way round when the Zone ends.
+- **Duels (QTE).** When you're dribbling into a set defender, or you're in your stance on a dribbler, there's a **10%** chance the moment becomes a duel.
+  - The game freezes and a dialog opens, Mirehollow-style: **his big portrait** (or an imported picture), his lines as bubbles, a **GO** button and a text bar. He may trash-talk or stay quiet. Type anything you want, or just hit **GO**.
   - Then you race him in a quick minigame:
     - **Memory:** find the four matching cards.
     - **Mental math:** first to the answer.
     - **Light pads:** follow the pattern; the first to lose track loses.
     - **Stroop:** tap the ink colour, not the word.
     - **Tap circles:** osu-style.
-  - How strong he is sets his speed.
-  - The winner bursts out of it; the loser is frozen and slowed for a beat.
+  - How strong he is sets his speed. NPCs are fast in all of them, light pads especially.
+  - **The defender wins:** he takes the ball, and the handler is stunned. **The handler wins:** a half-second burst, untouchable, and the defender is stunned.
+- **Slider QTEs.** A bar sweeps across a zone; stop it inside. A harder opponent means a faster bar and a smaller zone.
+  - **Steal:** when your steal field is on a dribbling handler and you press STEAL (10% chance, up to 60% at max defence). You time the bar; he rolls on his handle. Only you hit: a clean steal. Only he hits: you're frozen and might lose your ankles. Both miss: the ball is knocked loose. It works the other way too: when someone reaches at you, you time your handle.
+  - **Rebound:** 10% of contested rebounds. More and better opponents around make it harder; teammates close by make it easier.
+  - **Block:** when you shoot over a defender jumping to block, or jump at a shooter. The winner gets the block or the clean shot.
 - **Radar (4 stats).** Every player has a radar chart; see *Players* in the pause menu.
   - **Shoot:** shot and pass accuracy.
   - **Speed:** feet, rush and vertical jump.
   - **Defence:** steal, defend and block windows.
   - **Handle:** crossover windows and distance, rush with the ball, pass speed.
 
-  Each stat also makes its own moves cheaper on your breath. Set yours on the title screen with a 290-point budget.
-- **Ratings.** Every player has ratings for shooting (three, mid, finish, dunk, FT), playmaking, handling, speed, stamina, strength, jump, perimeter and interior D, steal, block, rebound, IQ and height. **You** start solid but not great, in the high 60s.
+  Each stat also makes its own moves cheaper on your breath. Set yours under **Your character** on the title screen. There's **no limit** any more (10–300 each), so you can make something ridiculous.
+- **Ratings, Kuroko-style.** Every player has ratings for shooting (three, mid, finish, dunk, FT), playmaking, handling, speed, stamina, strength, jump, perimeter and interior D, steal, block, rebound, IQ and height. They don't scale realistically: a low rating is a real weakness, and a maxed one is absurd (a max handle crossover goes much further and stays untouchable much longer). **You** start solid but not great, in the high 60s.
+- **Test stars: RED** (your SG) and **BLUE** (their PG). Both are monsters, with ratings in the 90s and signature combos (rush into chained crossovers and dashes, quick give-and-go passing).
+- **Matchups.** Before tip-off (and from the pause menu or a timeout) you choose who marks whom. Tap an opponent to change your player's man. The other team mirrors it.
 - **Brains.** Each NPC runs on a personality: greed, discipline, aggression, hustle, composure, IQ, ego and temper. These decide:
   - when they shoot or pass, and whether they listen to calls and team talk;
   - whether they hustle back on defense;
   - how they handle pressure in the last seconds;
   - what they say at timeouts and after the game.
-- **NPCs use the same moves as you.** They gather and pulse white, pump fake, pass, lob, dribble-move, rush (and rush-follow on defense), steal, jump, set screens, call for the ball, foul, get tired and cramp.
+- **NPCs use the same moves as you.** They gather and pulse white, pump fake, pass, lob, dribble-move, rush (and rush-follow on defense), dash, shield, steal (tap and hold), rush-steal, jump, set screens, call for the ball, foul, get tired and cramp. Handlers **notice a defender sneaking up from behind** and pass or burst away.
 - **Contact, staggers and knocks.**
   - Bumps jolt both players.
   - A handler running into a defender in front of him gets slowed.
@@ -135,7 +151,7 @@ Keyboard (for testing on a computer): WASD + Shift, J shoot/pass/jump, K dribble
 - **Cinematics:** dunks, blocks, broken ankles, buzzer beaters, clutch baskets, steals, perfect releases and the Zone get a short hitstop, slow motion, a punch-in zoom, letterbox bars, an impact flash and camera flashes in the stands.
 - **Team AI.**
   - Offense: motion, pick & roll, isolation, pound it inside, push the pace, slow down, feed the hot hand.
-  - Defense: man-to-man, tight pressure, pack the paint, switch everything.
+  - Defense: man-to-man, tight pressure, pack the paint, switch everything. Each defender sticks to **his own man** (only one helper and one doubler at a time), so passing is the way to beat a set defense.
   - Help defense, switches on screens, transition sprints and boxing out.
   - Auto-substitutions for tired players, and AI timeouts during opponent runs.
 - **Trust** between you and each teammate. It changes with assists, turnovers, ignored open teammates, winning and laziness, and it is saved between games. It makes them more or less willing to feed you and listen to you.
@@ -152,27 +168,49 @@ Keyboard (for testing on a computer): WASD + Shift, J shoot/pass/jump, K dribble
 
   Later, the story layer will read these, so a teammate you froze out in a game can bring it up in the hallway.
 
-## Planned: the AI brain layer (keeping OpenRouter costs low)
+## The AI layer (OpenRouter, your key, opt-in)
 
-Nothing in this build calls an AI model. **It uses zero credits.** Every brain, tactic and reaction is premade data plus conditional patterns (`js/data.js` → `BRAIN_PRESETS`, `TACTICS`; `js/ai.js`). That data is exactly what a later AI layer will choose from:
+The game runs **fully offline with zero credits**. Every NPC, tactic, reaction and student is premade data plus conditional patterns. AI calls happen **only when you actually talk to someone**, so a match where you don't open your mouth costs nothing.
 
-1. **Before a game:** one cheap call picks or nudges each *met* character's brain preset, the opponents' style and the coach's game plan from their story memory.
-2. **During a game:** one small call **at most every ~30 s of play**, or only at timeouts. It sends a compact game summary and returns small changes to the brain, tactic and mood. It never controls players directly; the simulation does that at 60 Hz.
-3. **Ⓐ team talk and calls:** the keyword patterns stay as the free default. Optionally, one short call interprets free text, mapped onto existing tactics, with personalities deciding whether to obey.
-4. **Most NPCs stay "brainless":** realistic conditional patterns, no AI calls, until you actually meet them in the story.
-5. Character creation will reuse Mirehollow's AI autofill.
+Set it up under **AI** on the title screen: paste your OpenRouter key (stored only on the phone), pick a model (Gemini 2.5 Flash by default; the list is loaded from OpenRouter), temperature and reasoning. Then switch each feature on or off:
+
+| Feature | When it calls | What it does |
+|---|---|---|
+| **Duel talk** | You type in a duel dialog | The opponent answers in character, or stays silent. One short reply per message. |
+| **Coach** | You press BENCH and type | Coach Hayami answers and decides: rest you, put you back in, or refuse. |
+| **Students** | You type to a student | The student answers in character, with what they know (their rumours, what they've seen you do, the time and place). |
+| **Team talk** | Ⓐ with free text | Your teammates read the message, then each one obeys or refuses based on his personality. The result maps onto the existing tactics. |
+| **Remember** | You press Remember on a student | One call writes their info tab (personality, how they speak, what they think of you, what they know) from the conversation's tone and what happened. |
+
+Each call sends a small, compact prompt (who they are, where you are, a few recent lines) and asks for a short answer, so a typical conversation costs a fraction of a cent. With no key, or a feature off, everyone falls back to their canned lines.
+
+**Why not give every student a brain?** Forty students thinking all the time would burn credits for nothing. Instead, the crowd is **simulated for free**: schedules, gossip groups, rumours that spread person to person, and reactions to what they witness. The AI only wakes up for the one person you're talking to. **Remember** turns a nobody into a real character with a written sheet, and only those get saved.
+
+## The school
+
+**Title → SCHOOL.** A top-down campus, Yandere-Simulator style, with places that are **named spots** (the game always knows where everyone is, like Mirehollow):
+
+- **1F:** classes 1-A to 1-C, the staff room, the principal's office, the nurse's office, the cafeteria, the entrance with shoe lockers (genkan), toilets, two staircases.
+- **2F:** classes 2-A to 3-B, the library, the science lab, the music room, toilets.
+- **Rooftop** (east stairs): water tank, benches, a fence.
+- **Outside:** the front gate and path, the courtyard with its fountain, the park, the pool with changing rooms, the sports field with a track, the bike lot, the **gym** (walk in and press PLAY for a match), the space behind the gym, and the clubhouse (kendo dojo, art club, literature club).
+
+**Students** wear black gakuran or sailor uniforms (skirts for the girls), with mixed skin tones, hair and faces. They follow the school clock: arriving, sitting in class, lunch in the cafeteria or courtyard, clubs, heading home. Between classes they **gossip in groups**, and **rumours spread**, including ones about your games (a big loss, broken ankles, the Zone). If you sprint into people or something happens in front of them, they **back away, stare, or pull out their phones to record**.
+
+**Talking:** walk up to anyone and press TALK. Any student gets a placeholder name, class, club and personality on the spot. Type whatever you like. **Remember** makes them an official character: they get a profile in the **Journal** with an info tab (AI-written if enabled), you can import a portrait for them, and they're saved.
 
 ## Music
 
-Put the songs in `app/src/main/assets/web/music/` and list them in `music/playlist.js`:
+Three songs ship with 0.4.0: **Koushu** and **Raising the Curtain** (match playlist, shuffled) and **Gyakushuu** (the Zone song). Add more in `app/src/main/assets/web/music/` and list them in `music/playlist.js`:
 
 ```js
-window.GK_PLAYLIST = { tracks: ['song1.mp3', 'song2.mp3'], zone: 'zone.mp3' };
+window.GK_PLAYLIST = { tracks: ['koushu.mp3', 'raising-the-curtain.mp3'], zone: 'gyakushuu.mp3' };
 ```
 
 - `tracks` play shuffled, on a loop, during your matches.
-- `zone` plays only while you're in the Zone.
-- Music gets quieter during duels, dialogs and menus.
+- **Your Zone song is yours to pick:** title → **Music** lets you preview every song and choose which one plays when you enter the Zone.
+- Entering the Zone **crossfades**: the match song fades out while the Zone song fades in together, and back when it ends.
+- Music gets quieter during duels, QTEs, dialogs and menus.
 
 ## Building
 
@@ -192,9 +230,14 @@ The web game lives in `app/src/main/assets/web/` (plain JavaScript with no build
 | `js/ai.js` | Team and player AI: offense, defense, help, calls, team talk |
 | `js/game.js` | Match setup, the fixed 60 Hz loop, subs, bench, timeouts, Zone and cramp events |
 | `js/court.js` | The gym (portrait): floor, lines, banners, benches, stands, and the hoops |
-| `js/sprites.js` | The character rig: species heads, jerseys, live limbs and tails, poses, plus the ball |
+| `js/sprites.js` | The character rig: human heads with 16 hair styles and glasses, jersey/gakuran/sailor outfits, live limbs, poses, plus the ball |
 | `js/game.js` | Also the renderer: camera, depth sorting, rings, cones, meters, cinematics; the Zone triggers and scenario codes |
-| `js/qte.js` | Duels: the dialog intro and the five minigames |
+| `js/qte.js` | Duels (dialog, GO, five minigames, results) and the slider QTEs (steal, rebound, block) |
+| `js/talk.js` | The Mirehollow-style dialog: big portrait, bubbles, buttons, free text bar |
+| `js/llm.js` | OpenRouter calls (`say`, `json`, model list), only used when you talk |
+| `js/menu.js` | Title screen, character customization, radar editor, music, AI settings, matchups, the coach |
+| `js/school_map.js` | The campus: floors, rooms, spots, furniture, stairs, collision and pathfinding |
+| `js/school.js` | Students: schedules, gossip, rumours, witnessing, talking, Remember, Journal, the school HUD |
 | `js/music.js`, `music/playlist.js` | Match music: shuffled playlist, a Zone track, ducking. Put songs in `web/music/` and list them in `playlist.js` |
 | `js/input.js`, `js/hud.js` | Touch controls, HUD, menus, huddle, box score, logs |
 | `js/audio.js` | Synthesized sound effects (no audio files) |

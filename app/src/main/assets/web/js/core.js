@@ -3,7 +3,7 @@
 'use strict';
 window.GK = window.GK || {};
 (function (GK) {
-  GK.VERSION = '0.3.0';
+  GK.VERSION = '0.4.0';
   // ---------------------------------------------------------------- math
   GK.clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   GK.lerp = (a, b, t) => a + (b - a) * t;
@@ -32,6 +32,21 @@ window.GK = window.GK || {};
     return '#' + [r, g, b].map((v) => Math.round(GK.clamp(v, 0, 255)).toString(16).padStart(2, '0')).join('');
   };
 
+  // stat curve: 60 is "normal" (×1). It's not linear on purpose — this is Kuroko, not a sim: 100 is about ×2,
+  // 140 is ridiculous (×4), and the low end really hurts (40 ≈ ×0.67). Used wherever a stat sizes a window or a burst.
+  GK.sk = (v) => { const t = ((v == null ? 60 : v) - 60) / 40; return Math.max(0.3, 1 + 0.55 * t + 0.35 * t * Math.abs(t) * (t > 0 ? 1.4 : 0.6)); };
+  GK.uid = () => Math.random().toString(36).slice(2, 10);
+
+  // ---------------------------------------------------------------- native bridge & http (OpenRouter calls go through
+  // the Android app's native HTTP so there's no CORS; in a desktop browser plain fetch is used)
+  const pending = {};
+  window.GKNative = { resolve(id, status, text) { const p = pending[id]; if (!p) return; delete pending[id]; p({ status, text }); } };
+  GK.isNative = () => !!(window.AndroidBridge && window.AndroidBridge.isNative && window.AndroidBridge.isNative());
+  GK.http = function (method, url, headers, body) {
+    if (GK.isNative()) return new Promise((resolve) => { const id = GK.uid(); pending[id] = resolve; window.AndroidBridge.http(id, method, url, JSON.stringify(headers || {}), body || ''); });
+    return fetch(url, { method, headers, body: method === 'GET' ? undefined : body }).then(async (r) => ({ status: r.status, text: await r.text() })).catch((e) => ({ status: 0, text: JSON.stringify({ error: { message: 'Network error: ' + e.message } }) }));
+  };
+
   // ---------------------------------------------------------------- events
   const listeners = {};
   GK.on = (ev, fn) => (listeners[ev] = listeners[ev] || []).push(fn);
@@ -50,6 +65,9 @@ window.GK = window.GK || {};
     easyPass: false,    // tap a teammate to pass without holding SHOOT
     refStrict: 0.7,     // how many contacts become fouls
     showCones: true,
+    // AI (OpenRouter) — the key stays on this device only
+    apiKey: '', model: 'google/gemini-2.5-flash', temperature: 0.9, thinking: 'off',
+    aiDuels: true, aiCoach: true, aiStudents: true, aiTalk: true, aiRemember: true,
   }, GK.store.get('settings', {}));
   GK.settings.refStrict = 0.45; // 0.2: the refs let more contact go (fewer whistles)
   GK.saveSettings = () => GK.store.set('settings', GK.settings);

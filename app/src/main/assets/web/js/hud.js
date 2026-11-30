@@ -12,6 +12,7 @@
   H.init = function () {
     $('#btnCall').onclick = () => H.toggleCalls();
     $('#btnTalk').onclick = () => H.talk();
+    $('#btnBench').onclick = () => H.coach();
     $('#btnZone').onclick = () => { GK.zoneForce(); };
     $('#btnPause').onclick = () => H.pause();
     $('#btnTO').onclick = () => { const m = GK.match; if (m && m.ref.requestTimeout(0)) H.toast(m.phase === 'timeout' ? 'Timeout!' : 'Timeout called'); };
@@ -149,10 +150,11 @@
       <div class="row"><input id="talkIn" maxlength="140" placeholder="Say something… e.g. CMON DEFENSE"><button class="btn" id="talkGo">Say</button></div>
       <div class="row end"><button class="btn ghost" data-back id="talkBack">Back to the game ▶</button></div>`, 'talk');
     const log = card.querySelector('#talkLog');
-    const say = (text) => {
+    const say = async (text) => {
       if (!text.trim()) return;
       log.appendChild(h(`<div class="ln me"><b>You</b> ${esc(text)}</div>`));
-      const r = GK.ai.teamTalk(text);
+      card.querySelector('#talkIn').value = '';
+      const r = (await GK.ai.teamTalkAI(text).catch(() => null)) || GK.ai.teamTalk(text);
       r.lines.forEach((l, i) => setTimeout(() => { log.appendChild(h(`<div class="ln"><b>${esc(nm(l.p))}</b> ${esc(l.line)}</div>`)); log.scrollTop = log.scrollHeight; }, 250 + i * 320));
       setTimeout(() => { log.appendChild(h(`<div class="ln sys">${r.applied ? '✔ The team goes with it: ' + esc(r.applied) : r.ignored ? '✖ Most of them ignore you.' : '…'}</div>`)); log.scrollTop = log.scrollHeight; }, 300 + r.lines.length * 320);
       card.querySelector('#talkIn').value = '';
@@ -212,7 +214,7 @@
       <h3>Tactics</h3>
       <div class="row wrap"><label>Offense <select id="tOff">${off.map(([k, v]) => `<option value="${k}" ${ts.offense === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select></label>
       <label>Defense <select id="tDef">${def.map(([k, v]) => `<option value="${k}" ${ts.defense === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select></label></div>
-      <div class="row end"><button class="btn" data-back id="toGo">Back to the court ▶</button></div>`, 'huddle');
+      <div class="row end"><button class="btn ghost" id="toMu">Matchups</button><button class="btn" data-back id="toGo">Back to the court ▶</button></div>`, 'huddle');
     let pickOn = null;
     const draw = () => {
       const on = card.querySelector('#onC'), be = card.querySelector('#benchC'); on.innerHTML = '<h4>Court</h4>'; be.innerHTML = '<h4>Bench</h4>';
@@ -224,6 +226,7 @@
     card.querySelector('#tOff').onchange = (e) => { ts.offense = e.target.value; };
     card.querySelector('#tDef').onchange = (e) => { ts.defense = e.target.value; };
     card.querySelector('#toGo').onclick = () => { H.close(); team.run = 0; m.ref.resumeFromTimeout(); };
+    card.querySelector('#toMu').onclick = () => H.matchups(m, () => H.timeout(team));
   };
 
   // ---- free throws: stop the needle in the green
@@ -249,14 +252,18 @@
       <button class="btn ghost" id="pTO" ${m.teams[0].timeouts <= 0 ? 'disabled' : ''}>Call timeout (${m.teams[0].timeouts} left)</button>
       <button class="btn ghost" id="pLog">Match log</button>
       <button class="btn ghost" id="pPl">Players (radar)</button>
+      <button class="btn ghost" id="pMu">Matchups</button>
+      <button class="btn ghost" id="pCo">${m.user.benched ? 'Ask to go back in' : 'Ask the coach for a rest'}</button>
       <label class="tog"><input type="checkbox" id="pSnd" ${S.sound ? 'checked' : ''}> Sound</label>
       <button class="btn ghost" id="pQuit">Quit to menu</button></div>`);
     card.querySelector('#pRes').onclick = () => { H.close(); GK.paused = false; };
     card.querySelector('#pTO').onclick = () => { H.close(); GK.paused = false; m.ref.requestTimeout(0); };
     card.querySelector('#pLog').onclick = () => H.logView(m, () => { H.close(); GK.paused = false; });
     card.querySelector('#pPl').onclick = () => H.players(m, () => { H.close(); GK.paused = false; });
+    card.querySelector('#pMu').onclick = () => H.matchups(m, () => { H.close(); GK.paused = false; });
+    card.querySelector('#pCo').onclick = () => { H.close(); GK.paused = false; H.coach(); };
     card.querySelector('#pSnd').onchange = (e) => { S.sound = e.target.checked; GK.saveSettings(); };
-    card.querySelector('#pQuit').onclick = () => { GK.paused = false; H.close(); GK.match = null; H.title(); };
+    card.querySelector('#pQuit').onclick = () => { GK.paused = false; H.close(); GK.match = null; GK.music && GK.music.stop(); if (GK.mode === 'school-match') { GK.school.resume(); } else H.title(); };
   };
   H.logView = function (m, back) {
     const card = H.modal(`<h2>Match log</h2><div class="log">${m.log.slice().reverse().map((l) => `<div><i>${l.period > 1 ? 'OT ' : ''}${GK.fmtClock(l.t)}</i> <b>${l.score}</b> ${esc(l.text)}</div>`).join('') || '<p class="muted">Nothing yet.</p>'}</div><div class="row end"><button class="btn" data-back id="lgB">Back</button></div>`, 'wide');
@@ -287,6 +294,7 @@
       <div class="row end"><button class="btn ghost" id="fLog">Match log</button><button class="btn ghost" id="fMenu">Menu</button><button class="btn" id="fAgain">Rematch</button></div>`, 'wide');
     card.querySelector('#fLog').onclick = () => H.logView(m, () => H.final(m));
     card.querySelector('#fMenu').onclick = () => { H.close(); GK.match = null; H.title(); };
+    if (GK.mode === 'school-match') { const mb = card.querySelector('#fMenu'); mb.textContent = 'Back to school'; mb.onclick = () => { H.close(); GK.match = null; GK.music && GK.music.stop(); GK.school.resume(); }; }
     card.querySelector('#fAgain').onclick = () => { H.close(); GK.start(m.settings); };
   };
 
@@ -306,7 +314,8 @@
       let [px, py] = pt(i, 1.17);
       x.textAlign = i === 1 ? 'right' : i === 3 ? 'left' : 'center';
       if (i === 1) px = W - 1; if (i === 3) px = 1;
-      if (i === 1 || i === 3) { x.fillText(l, px, py - 6); x.fillText(String(rad[k]), px, py + 5); } else x.fillText(l + ' ' + rad[k], px, py);
+      const val = rad._show ? rad._show[k] : rad[k];
+      if (i === 1 || i === 3) { x.fillText(l, px, py - 6); x.fillText(String(val), px, py + 5); } else x.fillText(l + ' ' + val, px, py);
     });
   };
   const BUDGET = 290, RMIN = 40, RMAX = 95;

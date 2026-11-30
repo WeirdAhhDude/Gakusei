@@ -12,6 +12,7 @@
     C.half = n <= 3; C.xMin = C.half ? C.L / 2 : 0;
     const homeAll = GK.ROSTER_HOME.map((d) => JSON.parse(JSON.stringify(d)));
     const you = homeAll.find((d) => d.user); if (you && GK.settings.radar) GK.applyRadar(you.r, GK.settings.radar); // your radar
+    if (you && GK.myLook) { const L = GK.myLook(); ['skin', 'hair', 'hairStyle', 'eye', 'glasses', 'band'].forEach((k) => (you[k] = L[k])); if (L.gender === 'f') you.r.height = Math.min(you.r.height, 170); }
     const awayAll = GK.makeOpponents(opts.seed);
     const dShift = diff === 'easy' ? -7 : diff === 'hard' ? 6 : 0;
     awayAll.forEach((d) => { for (const k in d.r) if (k !== 'height') d.r[k] = GK.clamp(d.r[k] + dShift, 10, 97); d.brain.iq = GK.clamp(d.brain.iq + dShift / 60, 0.1, 0.95); });
@@ -70,10 +71,10 @@
     const u = m.user, t = u.team;
     const sub = t.bench.filter((b) => !b.fouledOut && !b.cramp && !(b.injT > 0)).sort((a, b) => b.stamina - a.stamina)[0];
     if (!sub) return;
-    substitute(m, u, sub, why === 'lazy' ? 'coach\'s decision' : why === 'hurt' ? 'ankle' : 'exhausted');
-    u.benched = true; m.userBenchT = why === 'lazy' ? 30 : 20; m.userBenchedFor = why; m.userIdleT = 0;
+    substitute(m, u, sub, why === 'lazy' ? 'coach\'s decision' : why === 'hurt' ? 'ankle' : why === 'rest' ? 'a breather' : 'exhausted');
+    u.benched = true; m.userBenchT = why === 'lazy' ? 30 : why === 'rest' ? 25 : 20; m.userBenchedFor = why; m.userIdleT = 0;
     m.events.push({ kind: 'benched', why, t: m.clock });
-    GK.emit('coach', why === 'lazy' ? 'You\'re walking out there. Sit down and watch for a bit.' : why === 'hurt' ? 'Get some ice on that. Sit.' : 'You\'re running on empty. Catch your breath.');
+    if (why !== 'rest') GK.emit('coach', why === 'lazy' ? 'You\'re walking out there. Sit down and watch for a bit.' : why === 'hurt' ? 'Get some ice on that. Sit.' : 'You\'re running on empty. Catch your breath.');
   }
   function unbenchUser(m) {
     const u = m.user, t = u.team; if (!u.benched) return;
@@ -85,10 +86,13 @@
 
   // ================================================================ cinematics
   // hitstop → slow motion, a punch-in zoom on the action, letterbox bars, an impact flash, crowd camera flashes
+  GK.ZONE_COL = '#ff2a2a'; // the Zone's colour (red for now; later: the character's own)
   const CINE = {
     dunk: { hit: 0.06, slow: 0.35, slowT: 0.75, zoom: 1.4, flash: 0.75, shake: 7, letter: true, cams: 1.6 },
     block: { hit: 0.09, slow: 0.4, slowT: 0.55, zoom: 1.32, flash: 0.6, shake: 9, letter: true, cams: 1.2 },
-    ankles: { hit: 0.05, slow: 0.35, slowT: 0.7, zoom: 1.35, flash: 0.3, shake: 3, letter: true, cams: 1 },
+    ankles: { hit: 0.05, slow: 0.35, slowT: 0.7, zoom: 1.35, flash: 0.3, shake: 6, letter: true, cams: 1 },
+    airsteal: { hit: 0.14, slow: 0.3, slowT: 0.65, zoom: 1.45, flash: 0.7, shake: 11, letter: true, cams: 1.4 },
+    duel: { hit: 0.08, slow: 0.5, slowT: 0.4, zoom: 1.25, flash: 0.5, shake: 8, letter: true, cams: 0.6 },
     buzzer: { hit: 0, slow: 0.3, slowT: 1.2, zoom: 1.3, flash: 0.5, shake: 5, letter: true, cams: 2.5 },
     clutch: { hit: 0, slow: 0.45, slowT: 0.6, zoom: 1.22, flash: 0.25, shake: 3, letter: true, cams: 1.5 },
     zone: { hit: 0.05, slow: 0.3, slowT: 0.95, zoom: 1.28, flash: 0.45, shake: 2, letter: true, cams: 0.6, tint: '#7ad0ff' },
@@ -192,6 +196,7 @@
     requestAnimationFrame(GK.loop);
     const m = GK.match;
     const dtReal = Math.min(0.1, (now - (last || now)) / 1000); last = now;
+    if (GK.mode === 'school' && GK.school && GK.school.on) { GK.school.frame(dtReal); return; }
     if (!m) return;
     if (!GK.paused && !GK.freeze) {
       // slow motion sequence (hitstop, then slow-mo)
@@ -219,9 +224,10 @@
     GK.input && GK.input.apply(m, dt);
     GK.ai.update(m, dt);
     m.possT = (m.possT || 0) + dt;
-    for (const p of m.players) p.update(dt);
+    const zoneOn = m.user && m.user.zoneT > 0;
+    for (const p of m.players) p.update(zoneOn && !(p.zoneT > 0) ? dt * 0.85 : dt);
     if (GK.qte && !m.autoplay && !GK.simulating) GK.qte.check(m, dt);
-    for (const t of m.teams) for (const b of t.bench) { b.b1 = Math.min(100, b.b1 + dt * 20); b.b2 = Math.min(100, b.b2 + dt * 0.5); b.lowT = 0; if (b.injT > 0) b.injT = Math.max(0, b.injT - dt * 2); if (b.cramp && b.stamina > 90 && !b.user) b.cramp = Math.random() < 0.999; }
+    for (const t of m.teams) for (const b of t.bench) { b.b1 = Math.min(100, b.b1 + dt * 16); b.b2 = Math.min(100, b.b2 + dt * 2.2); /* the bench brings the second breath back */ b.lowT = 0; if (b.injT > 0) b.injT = Math.max(0, b.injT - dt * 2); if (b.cramp && b.stamina > 90 && !b.user) b.cramp = Math.random() < 0.999; }
     collide(m, dt);
     m.ball.update(dt);
     m.ref.update(dt);
@@ -279,6 +285,17 @@
         if (vrel > 2.4) { GK.emit('fx', { kind: 'dust', x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, n: 3 }); GK.emit('sfx', 'bump'); }
       }
       if (vrel > 5 && m.phase === 'live') { a.stagger(0.3, 0.07); b.stagger(0.3, 0.07); GK.emit('shake', 3); }
+      // running into a set screen: you bounce off it (and at full speed you might go down)
+      if (a.team !== b.team && m.phase === 'live') {
+        const scr = a.in.stance && a.setT > 0.25 && !a.hasBall && a.onOffense ? a : b.in.stance && b.setT > 0.25 && !b.hasBall && b.onOffense ? b : null;
+        const run = scr === a ? b : a;
+        if (scr && run.speed > 2.4 && !(run.staggerT > 0)) {
+          const k = scr === a ? 1 : -1; // push the runner away from the screener
+          run.vx = nx * k * 2.2 + run.vx * 0.15; run.vy = ny * k * 2.2 + run.vy * 0.15;
+          run.stagger(0.4, run.speed > 4.6 ? 0.22 : 0.03); run.offT = Math.max(run.offT, 0.45);
+          GK.emit('sfx', 'bump'); GK.emit('shake', 3); GK.emit('fx', { kind: 'dust', x: run.x, y: run.y, n: 5 }); GK.memo('SCR', scr, run);
+        }
+      }
       if (vrel > 2.6 && a.team !== b.team) {
         const key = a.id < b.id ? a.id + b.id : b.id + a.id;
         if (!m.contactCd.has(key)) { m.contactCd.set(key, m.time + 0.6); m.ref.contact(a, b, vrel); }
@@ -292,7 +309,14 @@
     const focus = u && !u.benched && !m.autoplay ? u : ball.holder || ball;
     const R = GK.render, fp = R.uv(focus.x, focus.y), bp = R.uv(ball.x, ball.y);
     let tv = fp.v + (bp.v - fp.v) * 0.35, tu = C.W / 2 + (fp.u - C.W / 2) * 0.35;
-    if (C.half) tv = 7.5;
+    // frame everybody: the box around all ten players (and the ball) decides how far the camera pulls back
+    let u0 = 99, u1 = -99, v0 = 99, v1 = -99;
+    for (const p of m.players) { if (p.benched) continue; const q = R.uv(p.x, p.y); u0 = Math.min(u0, q.u); u1 = Math.max(u1, q.u); v0 = Math.min(v0, q.v); v1 = Math.max(v1, q.v); }
+    u0 = Math.min(u0, bp.u); u1 = Math.max(u1, bp.u); v0 = Math.min(v0, bp.v); v1 = Math.max(v1, bp.v);
+    const bw = (R.bw || 236) / V.P, bh = (R.bh || 500) / V.P;
+    m.fitT = GK.clamp(Math.min(bw / (u1 - u0 + 3.5), bh * 0.6 / (v1 - v0 + 5)), 0.62, 1);
+    if (m.fitT < 0.99) { tv = GK.lerp(tv, (v0 + v1) / 2, 0.6); tu = GK.lerp(tu, (u0 + u1) / 2, 0.5); }
+    if (C.half) { tv = 7.5; m.fitT = 1; }
     const k = 1 - Math.pow(0.03, dt);
     m.cam.v += (tv - m.cam.v) * k; m.cam.u += (tu - m.cam.u) * k;
   }
@@ -309,8 +333,8 @@
       if (p.stamina < 22 && p.speed > 3 && Math.random() < dt * 4) m.fx.push({ kind: 'sweat', x: p.x, y: p.y, z: p.height * 1.05, vx: GK.rand(-0.6, 0.6), vy: GK.rand(-0.3, 0.3), vz: GK.rand(0.5, 1.4), t: 0, life: 0.5 });
       if (p.zoneT > 0 && Math.random() < dt * 22) m.fx.push({ kind: 'spark', x: p.x + GK.rand(-0.3, 0.3), y: p.y + GK.rand(-0.2, 0.2), z: GK.rand(0, p.height), vx: 0, vy: 0, vz: GK.rand(0.6, 1.6), t: 0, life: 0.5 });
       if ((p.rushT > 0 && p.speed > 5)) { p.trail = p.trail || []; p.trail.push({ x: p.x, y: p.y, z: p.z, t: 0.25 }); }
-      if (p.zoneT > 0) { p.ztr = p.ztr || []; p.ztr.push({ x: p.x, y: p.y, z: p.z, t: 0.5 }); }
-      if (p.ztr) { p.ztr.forEach((t) => (t.t -= dt)); p.ztr = p.ztr.filter((t) => t.t > 0).slice(-16); }
+      if (p.zoneT > 0) { p.ztr = p.ztr || []; p.ztr.push({ x: p.x, y: p.y, z: p.z, t: 1.4 }); }
+      if (p.ztr) { p.ztr.forEach((t) => (t.t -= dt)); p.ztr = p.ztr.filter((t) => t.t > 0).slice(-70); }
       if (p.trail) { p.trail.forEach((t) => (t.t -= dt)); p.trail = p.trail.filter((t) => t.t > 0).slice(-6); }
       if (p.greenT > 0) p.greenT -= dt;
     }
@@ -318,17 +342,19 @@
 
   // ================================================================ rendering (into a small pixel buffer, scaled up crisp)
   const R = (GK.render = { k: 1, sx: 1, sy: 1, flip: true, zoom: { z: 1, ox: 0, oy: 0 } });
-  let cv = null, ctx = null;
-  R.init = function (canvas) { cv = canvas; ctx = cv.getContext('2d'); R.resize(); window.addEventListener('resize', R.resize); };
+  let cv = null, ctx = null, scv = null, sctx = null, vcv = null, vctx = null;
+  R.init = function (canvas) { scv = cv = canvas; sctx = ctx = cv.getContext('2d'); R.resize(); window.addEventListener('resize', R.resize); };
   R.resize = function () {
     const W = window.innerWidth, H = window.innerHeight;
     const k = Math.max(1, Math.min(W / 236, H / 290)); // a little closer than before
-    R.k = k; cv.width = Math.round(W / k); cv.height = Math.round(H / k);
-    cv.style.width = W + 'px'; cv.style.height = H + 'px';
-    R.sx = W / cv.width; R.sy = H / cv.height;
-    ctx.imageSmoothingEnabled = false;
+    R.k = k; scv.width = Math.round(W / k); scv.height = Math.round(H / k);
+    scv.style.width = W + 'px'; scv.style.height = H + 'px';
+    R.sx = W / scv.width; R.sy = H / scv.height; R.bw = scv.width; R.bh = scv.height; R.vz = 1;
+    sctx.imageSmoothingEnabled = false;
+    [vcv, vctx] = S.mk(Math.ceil(scv.width / 0.6), Math.ceil(scv.height / 0.6));
   };
   // ground orientation: (u, v) = across, down the screen. You attack the hoop at the top.
+  R.screen = () => ({ cv: scv, ctx: sctx, w: R.bw, h: R.bh });
   R.uv = (x, y) => (R.flip ? { u: y, v: C.L - x } : { u: C.W - y, v: x });
   R.w2s = (dx, dy) => (R.flip ? { x: dy, y: -dx } : { x: -dy, y: dx });
   R.s2w = (sx, sy) => (R.flip ? { x: -sy, y: sx } : { x: sy, y: -sx });
@@ -347,7 +373,7 @@
   }
   R.proj = (m, x, y, z = 0) => { const q = R.uv(x, y), o = m._o || camOrigin(m); return { x: (q.u - o.u0) * V.P + (m._shx || 0), y: (q.v - o.v0) * V.P - z * V.ZS + (m._shy || 0) }; };
   R.projUV = (m, u, v, z = 0) => { const o = m._o || camOrigin(m); return { x: (u - o.u0) * V.P + (m._shx || 0), y: (v - o.v0) * V.P - z * V.ZS + (m._shy || 0) }; };
-  R.toScreen = (m, x, y, z = 0) => { const p = R.proj(m, x, y, z), Z = R.zoom; return { x: Z.ox + (p.x * R.sx - Z.ox) * Z.z + (Z.sx || 0), y: Z.oy + (p.y * R.sy - Z.oy) * Z.z + (Z.sy || 0) }; };
+  R.toScreen = (m, x, y, z = 0) => { const p = R.proj(m, x, y, z), Z = R.zoom, vz = R.vz || 1; return { x: Z.ox + (p.x * vz * R.sx - Z.ox) * Z.z + (Z.sx || 0), y: Z.oy + (p.y * vz * R.sy - Z.oy) * Z.z + (Z.sy || 0) }; };
 
   const silCache = new WeakMap();
   function silhouette(img, col) {
@@ -377,7 +403,16 @@
   }
 
   function render(m, dtReal) {
-    if (!ctx || !gymImg) return;
+    if (!sctx || !gymImg) return;
+    m.fitZ = GK.lerp(m.fitZ || 1, m.fitT || 1, Math.min(1, dtReal * 2.5));
+    const BW = Math.round(R.bw / m.fitZ), BH = Math.round(R.bh / m.fitZ); R.vz = R.bw / BW;
+    cv = { width: BW, height: BH, style: scv.style }; ctx = vctx; ctx.imageSmoothingEnabled = false;
+    renderWorld(m, dtReal);
+    cv = scv; ctx = sctx;
+    sctx.drawImage(vcv, 0, 0, BW, BH, 0, 0, R.bw, R.bh);
+    applyZoom(m, dtReal);
+  }
+  function renderWorld(m, dtReal) {
     m._o = null; m._shx = 0; m._shy = 0;
     m._o = camOrigin(m);
     if (m.shake) { m._shx = Math.round((Math.random() - 0.5) * m.shake); m._shy = Math.round((Math.random() - 0.5) * m.shake); }
@@ -450,6 +485,13 @@
       }
     }
 
+    // ---- where a loose ball is coming down (glowing circle — go get it)
+    if (!ball.holder && ball.z > 0.45 && (!ball.flight || ball.flight.kind === 'loose' || ball.flight.free) && m.phase !== 'dead') {
+      const t = (ball.vz + Math.sqrt(Math.max(0, ball.vz * ball.vz + 2 * 9.81 * (ball.z - 0.15)))) / 9.81;
+      const s = proj(ball.x + ball.vx * t * 0.85, ball.y + ball.vy * t * 0.85, 0), pu = 1 + Math.sin(m.time * 12) * 0.12;
+      ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(Math.round(s.x), Math.round(s.y), 9 * pu, 4 * pu, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(Math.round(s.x), Math.round(s.y), 8 * pu, 3.4 * pu, 0, 0, Math.PI * 2); ctx.stroke();
+    }
     // ---- depth-sorted world: players, hoops (base / board / rim+net), the ball
     const items = players.map((p) => ({ v: R.uv(p.x, p.y).v, p }));
     for (const side of [0, 1]) {
@@ -487,8 +529,10 @@
     if (m.flash > 0) { ctx.fillStyle = m.cine && m.cine.tint ? `rgba(160,220,255,${m.flash * 0.5})` : `rgba(255,255,255,${m.flash * 0.55})`; ctx.fillRect(0, 0, cv.width, cv.height); }
     const vg = ctx.createRadialGradient(cv.width / 2, cv.height * 0.45, cv.height * 0.35, cv.width / 2, cv.height * 0.45, cv.height * 0.75);
     vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.38)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, cv.width, cv.height);
-    if (u && u.zoneT > 0) { ctx.fillStyle = 'rgba(90,170,255,0.07)'; ctx.fillRect(0, 0, cv.width, cv.height); }
-    applyZoom(m, dtReal);
+    if (u && u.zoneT > 0) { // the Zone: the world dims — except anyone who's in it
+      ctx.fillStyle = 'rgba(8,4,10,0.42)'; ctx.fillRect(0, 0, cv.width, cv.height);
+      for (const p of players) if (p.zoneT > 0) drawPlayer(m, p, proj);
+    }
   }
 
   // is p inside an opponent's steal cone / defensive stance field right now?
@@ -513,7 +557,7 @@
     Z.z += (target - Z.z) * Math.min(1, dt * 14);
     const u = m.user && !m.user.benched ? m.user : null;
     if (!at && u) at = u;
-    if (at) { const s = R.proj(m, at.x, at.y, (at.z || 0) + 1); Z.ox = GK.lerp(Z.ox, s.x * R.sx, 0.3); Z.oy = GK.lerp(Z.oy, s.y * R.sy, 0.3); }
+    if (at) { const s = R.proj(m, at.x, at.y, (at.z || 0) + 1); Z.ox = GK.lerp(Z.ox, s.x * R.vz * R.sx, 0.3); Z.oy = GK.lerp(Z.oy, s.y * R.vz * R.sy, 0.3); }
     const t = performance.now() / 1000, run = u ? GK.clamp((u.speed - 1.5) / 3.5, 0, 1) : 0;
     const amp = 1 + run * 3.2;
     Z.sx = Math.sin(t * 0.7) * amp + Math.sin(t * 2.1) * amp * 0.35 * run;
@@ -551,7 +595,7 @@
     }
     // the Zone: two neon streaks off the eyes, trailing where you've been
     if (p.ztr && p.ztr.length > 1) {
-      const col = p.look.eye || '#5ab8ff', eyeY = rig.top + 6;
+      const col = GK.ZONE_COL, eyeY = rig.top + 6;
       for (const off of [-2, 2]) {
         for (let i = 1; i < p.ztr.length; i++) {
           const a = p.ztr[i - 1], b = p.ztr[i], sa = proj(a.x, a.y, a.z), sb = proj(b.x, b.y, b.z), al = (i / p.ztr.length) * (p.zoneT > 0 ? 0.9 : 0.4);
@@ -563,10 +607,18 @@
     }
     const held = m.ball.holder === p;
     if (held && rig.ballBehind) drawBall(m, proj, { X, Y, p });
+    // lean into the run: a fluid skew toward where you're heading on screen (subtle walking, more at a sprint)
+    const svx = R.w2s(p.vx, p.vy).x, leanT = pose === 'down' || p.z > 0.05 ? 0 : GK.clamp(svx / 5.5, -1, 1) * (0.05 + 0.15 * GK.clamp(p.speed / 5, 0, 1));
+    p.lean = GK.lerp(p.lean || 0, leanT, 0.12);
     ctx.save(); ctx.translate(X, Y);
+    if (pose !== 'down' && Math.abs(p.lean) > 0.005) ctx.transform(1, 0, -p.lean, 1, 0, 0);
     if (pose === 'down') { ctx.rotate(Math.cos(R.w2sAng(p.face)) > 0 ? -Math.PI / 2 : Math.PI / 2); ctx.translate(S.CH * 0.22, 0); }
     ctx.scale(fs, 1);
-    if (p.zoneT > 0) { const sil = silhouette(img, p.look.eye || '#5ab8ff'); ctx.globalAlpha = (0.65 + Math.sin(m.time * 20) * 0.2) * (p.zoneK < 1 ? 0.6 : 1); for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ctx.drawImage(sil, -S.FX + ox, -S.FY + oy); ctx.globalAlpha = 1; }
+    if (p.zoneT > 0) { // the aura: a pulsing red glow two pixels deep
+      const sil = silhouette(img, GK.ZONE_COL); const k = (p.zoneK < 1 ? 0.6 : 1);
+      ctx.globalAlpha = (0.25 + Math.sin(m.time * 9) * 0.1) * k; for (const [ox, oy] of [[-2, 0], [2, 0], [0, -2], [0, 2], [-2, -2], [2, -2]]) ctx.drawImage(sil, -S.FX + ox, -S.FY + oy);
+      ctx.globalAlpha = (0.7 + Math.sin(m.time * 20) * 0.2) * k; for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ctx.drawImage(sil, -S.FX + ox, -S.FY + oy); ctx.globalAlpha = 1;
+    }
     if (p._hot) { const sil = silhouette(img, '#ff3a2a'); ctx.globalAlpha = 0.55 + Math.sin(m.time * 14) * 0.3; for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ctx.drawImage(sil, -S.FX + ox, -S.FY + oy); ctx.globalAlpha = 1; }
     if (p.greenT > 0) { const sil = silhouette(img, '#7cff8a'); ctx.globalAlpha = p.greenT; for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ctx.drawImage(sil, -S.FX + ox, -S.FY + oy); ctx.globalAlpha = 1; }
     ctx.drawImage(img, -S.FX, -S.FY);
@@ -576,6 +628,11 @@
     if (p.injT > 0 && Math.sin(m.time * 6) > 0.6) { ctx.globalAlpha = 0.25; ctx.drawImage(silhouette(img, '#ff6a5a'), -S.FX, -S.FY); ctx.globalAlpha = 1; }
     ctx.restore();
     if (held && !rig.ballBehind) drawBall(m, proj, { X, Y, p });
+    if (held && p.in.stance) { // shielding: a translucent shield over him
+      const r0 = 13 + Math.sin(m.time * 6) * 0.6;
+      ctx.fillStyle = 'rgba(160,210,255,0.13)'; ctx.strokeStyle = 'rgba(200,235,255,0.55)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.ellipse(X, Y + rig.top / 2, r0 * 0.8, r0 * 1.25, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
     // stars over a staggered head
     if (p.staggerT > 0 || (pose === 'down' && p.dizzy)) {
       const ty = Y + rig.top - 3;
@@ -626,7 +683,7 @@
     let sx, sy;
     if (held) {
       const { X, Y, p } = held, rig = p._rig, fs = p._vw.flip ? -1 : 1;
-      sx = X + rig.hx * fs;
+      sx = X + rig.hx * fs - (p.lean || 0) * rig.hy;
       if (p._pose === 'dribble') { const g = proj(p.x, p.y, 0), gb = proj(b.x, b.y, 0); sx = gb.x; sy = Math.round(g.y) + (p._vw.view === 'front' ? 1 : p._vw.view === 'back' ? -1 : 0) - b.z * V.ZS * 1.1; } // crosses hand to hand
       else sy = Y + rig.hy - 1;
     } else { const s = proj(b.x, b.y, b.z); sx = s.x; sy = s.y; }
