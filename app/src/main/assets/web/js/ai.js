@@ -1,0 +1,492 @@
+// Gakusei — team AI. Every NPC (and the user in autoplay) gets an "intent" (move target, sprint, stance) and
+// fires the same actions the user can. Decisions are driven by ratings + brain traits + the team's tactic, so
+// a greedy scorer shoots more, a disciplined captain moves the ball, a lazy talent walks back on defense.
+// A future AI layer only has to change brain values / tactics; this file turns them into basketball.
+'use strict';
+(function (GK) {
+  const C = GK.COURT;
+  const A = (GK.ai = {});
+  const M = () => GK.match;
+
+  // ---------------------------------------------------------------- evaluation helpers
+  const opps = (p) => M().players.filter((o) => o.team !== p.team && !o.benched);
+  const mates = (p) => p.team.onCourt.filter((o) => o !== p && !o.benched);
+  A.openness = (p, x = p.x, y = p.y) => { let d = 9; for (const o of opps(p)) d = Math.min(d, Math.hypot(o.x - x, o.y - y) * (o.state === 'down' ? 3 : 1)); return d; };
+  A.shotValue = (p, x = p.x, y = p.y, open = A.openness(p, x, y)) => {
+    const side = p.attackSide, d = C.distHoop(x, y, side);
+    if (!C.frontcourt(x, side) && d > 9) return 0;
+    const three = C.isThree(x, y, side), r = (k) => p.rating(k);
+    let prob = d < 1.8 ? 0.62 + (r('finish') - 60) / 160 : d < 3 ? 0.56 + (r('mid') - 60) / 180 : !three ? 0.5 - (d - 3) * 0.012 + (r('mid') - 60) / 170 : d < 8.2 ? 0.385 - (d - 6.75) * 0.03 + (r('three') - 60) / 160 : 0.12;
+    prob += open < 0.8 ? -0.18 : open < 1.4 ? -0.1 : open < 2.2 ? -0.03 : 0.04;
+    if (p.stamina < 25) prob -= 0.05;
+    if (p.zoneT > 0) prob += 0.15;
+    let v = Math.max(0, prob) * (three ? 3 : 2);
+    // a three is a coin flip: real players take it open, or if they're shooters — contested threes are bad shots
+    if (three) v -= 0.16 + (open < 1.6 ? 0.3 : 0) - (r('three') - 60) / 90;
+    return v;
+  };
+  A.laneRisk = (from, to) => {
+    let risk = 0;
+    for (const o of opps(from)) {
+      const s = GK.segDist(o.x, o.y, from.x, from.y, to.x, to.y);
+      if (s.t < 0.08 || s.t > 0.98) continue;
+      const reach = 0.7 + (o.in.stance ? 0.3 : 0) + o.rating('steal') / 300;
+      if (s.d < reach) risk += (reach - s.d) / reach * (0.6 + o.brain.aggression * 0.4);
+    }
+    return GK.clamp(risk, 0, 1);
+  };
+  A.openTeammates = (p) => mates(p).map((o) => ({ p: o, openness: A.openness(o), value: A.shotValue(o) })).sort((a, b) => b.value - a.value);
+  const listens = (p, extra = 0) => {
+    const b = p.brain, m = M(), myScore = p.team.score - M().teams[1 - p.team.i].score;
+    const pr = 0.22 + b.discipline * 0.38 + (p.d.trust + (p.trustDelta || 0)) * 0.38 - b.ego * b.greed * 0.3 + (p.d.mood || 0) * 0.2 - (myScore < -8 ? b.temper * 0.15 : 0) + extra;
+    return Math.random() < GK.clamp(pr, 0.05, 0.95) && !(m && p.cramp);
+  };
+  A.listens = listens;
+
+  // ---------------------------------------------------------------- formations (relative to the attacking hoop)
+  const FORM = {
+    5: [[7.8, 0], [6.3, -4.7], [6.3, 4.7], [0.9, -6.3], [2.0, 2.7]],
+    4: [[7.6, 0], [5.8, -4.9], [5.8, 4.9], [2.0, 2.6]],
+    3: [[7.4, 0], [5.6, -5.0], [2.2, 3.0]],
+    2: [[7.4, 0], [5.2, -4.6]],
+    1: [[7.2, 0]],
+  };
+  const POS_ORDER = { PG: 0, G: 0, SG: 1, SF: 2, F: 2, PF: 3, C: 4 };
+  A.order = (players) => players.slice().sort((a, b) => (POS_ORDER[a.d.pos] != null ? POS_ORDER[a.d.pos] : 2) - (POS_ORDER[b.d.pos] != null ? POS_ORDER[b.d.pos] : 2) || b.r.height - a.r.height);
+  const spotFor = (team, idx) => {
+    const n = team.onCourt.length, f = FORM[Math.max(1, Math.min(5, n))][Math.min(idx, n - 1)];
+    const side = team.attack, dir = side === 1 ? -1 : 1;
+    return { x: C.hoopX[side] + dir * f[0], y: C.hoopY + f[1] };
+  };
+  A.spotFor = spotFor;
+
+  // ---------------------------------------------------------------- team setup per possession
+  A.assign = function (m) {
+    // man-to-man matchups by position order
+    for (const t of m.teams) {
+      const mine = A.order(t.onCourt), theirs = A.order(m.teams[1 - t.i].onCourt);
+      mine.forEach((p, i) => { p.man = theirs[i] || theirs[theirs.length - 1]; p.spotIdx = i; });
+    }
+  };
+  A.teamState = (t) => (t.ai = t.ai || { offense: 'motion', defense: 'man', until: {}, screen: null, cutter: null, actT: 3 });
+
+  // ---------------------------------------------------------------- dead-ball placements
+  A.placeForInbound = function (m, team, spot, baseline) {
+    A.assign(m);
+    const other = m.teams[1 - team.i];
+    team.onCourt.forEach((p) => { const s = spotFor(team, p.spotIdx); const back = baseline ? GK.lerp(s.x, C.L / 2, 0.55) : s.x; teleport(p, back, s.y); });
+    other.onCourt.forEach((p) => { const man = p.man; const h = C.hoop(p.defendSide); teleport(p, man ? GK.lerp(man.x, h.x, 0.35) : h.x, man ? GK.lerp(man.y, h.y, 0.35) : h.y); });
+  };
+  A.placeForFT = function (m, s) {
+    const side = s.attackSide, dir = side === 0 ? 1 : -1, hx = C.hoopX[side];
+    const lane = [[1.75, -2.75], [1.75, 2.75], [2.6, -2.75], [2.6, 2.75], [3.45, -2.75], [3.45, 2.75]];
+    const others = m.players.filter((p) => p !== s);
+    const def = others.filter((p) => p.team !== s.team), off = others.filter((p) => p.team === s.team);
+    const slots = [];
+    def.slice(0, 2).forEach((p, i) => slots.push([p, lane[i]])); off.slice(0, 2).forEach((p, i) => slots.push([p, lane[2 + i]])); def.slice(2, 3).forEach((p) => slots.push([p, lane[4]]));
+    slots.forEach(([p, [dx, dy]]) => teleport(p, (side === 0 ? 0 : C.L) + dir * dx, C.hoopY + dy));
+    others.filter((p) => !slots.some(([q]) => q === p)).forEach((p, i) => teleport(p, hx + dir * 8.4, C.hoopY + (i % 2 ? 3 : -3) * (1 + Math.floor(i / 2) * 0.6)));
+  };
+  A.placeForTip = function (m) {
+    A.assign(m);
+    const j = m.teams.map((t) => A.order(t.onCourt).slice().sort((a, b) => b.r.height - a.r.height)[0]);
+    m.jumpers = j; m.tipped = false;
+    m.teams.forEach((t, ti) => {
+      const dir = t.attack === 1 ? -1 : 1;
+      t.onCourt.forEach((p, i) => {
+        if (p === j[ti]) { teleport(p, C.L / 2 + dir * 0.45, C.hoopY); p.face = t.attack === 1 ? 0 : Math.PI; return; }
+        const k = A.order(t.onCourt).filter((q) => q !== j[ti]).indexOf(p);
+        const pos = [[2.6, -2.6], [2.6, 2.6], [-3.2, -1.8], [-3.2, 1.8]][k] || [3, 0];
+        teleport(p, C.L / 2 - dir * pos[0] * -1, C.hoopY + pos[1]);
+      });
+    });
+  };
+  function teleport(p, x, y) { p.x = GK.clamp(x, -0.4, C.L + 0.4); p.y = GK.clamp(y, -0.4, C.W + 0.4); p.vx = p.vy = 0; p.state = p.state === 'down' ? 'down' : 'free'; p.z = 0; p.vz = 0; p.ai = { t: Math.random() * 0.3 }; p.in.mag = 0; p.in.stance = false; }
+
+  // ---------------------------------------------------------------- per-frame driver
+  A.update = function (m, dt) {
+    if (!m.assigned) { A.assign(m); m.assigned = true; }
+    for (const t of m.teams) { const ts = A.teamState(t); ts.actT -= dt; for (const k in ts.until) if (ts.until[k] < m.time) delete ts.until[k]; }
+    for (const p of m.players) {
+      if (p.benched) continue;
+      if (p.user && !m.autoplay) continue;
+      if (m.phase === 'ft' || m.phase === 'timeout' || m.phase === 'over') { p.in.mag = 0; p.in.stance = false; continue; }
+      if (m.phase === 'dead') { p.in.mag = 0; p.in.stance = false; continue; }
+      p.ai = p.ai || { t: 0 };
+      p.ai.t -= dt;
+      if (p.ai.t <= 0) { p.ai.t = 0.14 + (1 - p.brain.iq) * 0.18 + Math.random() * 0.08; think(m, p); }
+      steer(p);
+    }
+    shouts(m, dt);
+  };
+  function steer(p) {
+    const g = p.ai.goal; if (!g) { p.in.mag = 0; return; }
+    const dx = g.x - p.x, dy = g.y - p.y, d = Math.hypot(dx, dy);
+    if (d < (g.tol || 0.25)) { p.in.mag = 0; p.in.mx = 0; p.in.my = 0; }
+    else { p.in.mx = dx / d; p.in.my = dy / d; p.in.mag = Math.min(1, d / 1.1); }
+    // sprint when it matters, and when you've got the legs (hustle decides how much you push)
+    const wantsSprint = g.sprint && d > 2.2;
+    p.in.sprint = wantsSprint && (p.stamina > 38 || (p.stamina > 14 && p.brain.hustle > 0.7) || (p.hasBall && p.stamina > 10));
+    p.in.stance = !!g.stance;
+    p.faceTarget = g.face || null;
+  }
+
+  // ---------------------------------------------------------------- the brain tick
+  function think(m, p) {
+    const ball = m.ball, h = ball.holder, f = ball.flight;
+    const ts = A.teamState(p.team);
+    // free throws, tip-off, inbounds handled first
+    if (m.phase === 'tip') return tipThink(m, p);
+    if (m.phase === 'inbound') return inboundThink(m, p);
+    const shotUp = f && f.kind === 'shot' && !f.done;
+    const loose = !h && (!f || f.kind === 'loose' || f.free || (f.kind === 'pass' && f.from.team !== p.team && Math.hypot(ball.x - p.x, ball.y - p.y) < 2.5));
+    if (shotUp) return reboundThink(m, p, f);
+    // a pass is coming to me: step to the ball
+    if (f && f.kind === 'pass' && !f.free && f.to === p) { p.ai.goal = { x: GK.clamp(f.x0 + f.vx * f.T, 0.4, C.L - 0.4), y: GK.clamp(f.y0 + f.vy * f.T, 0.4, C.W - 0.4), sprint: true, tol: 0.1 }; return; }
+    if (loose) return looseThink(m, p);
+    const offense = (h ? h.team : f && f.kind === 'pass' ? f.from.team : m.teams[m.poss] || null) === p.team;
+    if (offense) { if (h === p) handlerThink(m, p, ts); else offBallThink(m, p, ts); }
+    else defenseThink(m, p, ts);
+  }
+
+  function tipThink(m, p) {
+    const j = m.jumpers || [];
+    if (j.includes(p)) { p.ai.goal = null; return; }
+    p.ai.goal = { x: p.x, y: p.y };
+  }
+  function inboundThink(m, p) {
+    const ib = m.inbounder, ball = m.ball;
+    if (p === ib) {
+      p.ai.goal = null;
+      if (ball.holder !== p) return;
+      if (m.inboundT < 0.7 + Math.random() * 0.6) return;
+      // pass to the most open teammate (the user first if they asked for it)
+      const opts = mates(p).map((o) => ({ o, sc: A.openness(o) - A.laneRisk(p, o) * 3 + (o.user && p.team.ai && p.team.ai.until.callBall ? 2 : 0) + (o.d.pos === 'PG' ? 0.4 : 0) - Math.hypot(o.x - p.x, o.y - p.y) * 0.05 }));
+      opts.sort((a, b) => b.sc - a.sc);
+      if (opts[0] && (opts[0].sc > 1.2 || m.inboundT > 3.2)) p.passTo(opts[0].o, opts[0].sc < 1.6);
+      return;
+    }
+    if (ib && p.team === ib.team) {
+      // get open for the inbound: come toward the ball, away from your man
+      const near = Math.hypot(p.x - ib.x, p.y - ib.y);
+      const s = spotFor(p.team, p.spotIdx);
+      const toward = { x: GK.lerp(s.x, GK.clamp(ib.x, 1, C.L - 1), 0.45), y: GK.lerp(s.y, GK.clamp(ib.y, 1.2, C.W - 1.2), 0.45) };
+      const d0 = p.man ? Math.hypot(p.man.x - toward.x, p.man.y - toward.y) : 9;
+      p.ai.goal = d0 < 1.2 ? { x: toward.x + (Math.random() - 0.5) * 3, y: toward.y + (Math.random() - 0.5) * 2.5, sprint: true } : { x: toward.x, y: toward.y, sprint: near > 8 };
+    } else defenseThink(m, p, A.teamState(p.team));
+  }
+
+  // ---------------------------------------------------------------- offense: the ball handler
+  function handlerThink(m, p, ts) {
+    const side = p.attackSide, hx = C.hoopX[side], dir = side === 1 ? -1 : 1, b = p.brain;
+    const tac = GK.TACTICS.offense[ts.until.offense ? ts.offense2 : ts.offense] || GK.TACTICS.offense.motion;
+    const dHoop = C.distHoop(p.x, p.y, side);
+    const def = opps(p).sort((a, c) => GK.dist(a, p) - GK.dist(c, p))[0];
+    const dDef = def ? GK.dist(def, p) : 9;
+    // mid-shot / gathered: finish what you started
+    if (p.state === 'gather') {
+      const jumped = def && def.z > 0.2 && dDef < 1.8;
+      if (p.ai.plan === 'pass' && p.ai.passTo) { p.passTo(p.ai.passTo, p.ai.lob); p.ai.plan = null; return; }
+      if (jumped && p.brain.iq > 0.55 && p.meterT < 0.9) { p.ai.goal = null; return; } // let him fly by
+      if (p.meterT > 0.12 + Math.random() * 0.25 || dHoop < 2.5) { p.shoot(null); p.ai.plan = null; }
+      return;
+    }
+    if (p.state !== 'free') return;
+    // just past half court with momentum going back? keep it in the frontcourt
+    if (m.inFront && Math.abs(p.x - C.L / 2) < 1.6) { p.ai.goal = { x: C.L / 2 + (side === 1 ? 3 : -3), y: p.y, sprint: true }; return; }
+    // backcourt: bring it up
+    if (!C.frontcourt(p.x, side)) {
+      const s = spotFor(p.team, 0);
+      p.ai.goal = { x: s.x, y: GK.lerp(p.y, s.y, 0.5), sprint: tac.pace > 0.7 || m.backT > 4 || (def && dDef < 1.2) };
+      if (def && dDef < 0.9 && p.rating('handle') > 55 && Math.random() < 0.15) p.dribbleMove(Math.atan2(s.y - p.y, s.x - p.x) + (Math.random() < 0.5 ? 0.9 : -0.9));
+      p.ai.plan = null; return;
+    }
+    // a drive in progress
+    if (p.ai.plan === 'drive') {
+      const help = opps(p).find((o) => o !== def && GK.segDist(o.x, o.y, p.x, p.y, hx, C.hoopY).d < 1.0 && Math.hypot(o.x - p.x, o.y - p.y) < 2.4);
+      if (dHoop < 2.8) { p.gather(); p.ai.plan = 'shoot'; return; }
+      if (help && Math.random() < 0.4 + b.iq * 0.4) { // kick it out to the open man
+        const o = A.openTeammates(p)[0]; if (o && o.openness > 1.6) { p.passTo(o.p, false); p.ai.plan = null; return; }
+        p.gather(); p.ai.plan = 'shoot'; return;
+      }
+      p.ai.goal = { x: hx + dir * 0.6, y: C.hoopY + (p.y - C.hoopY) * 0.3, sprint: true };
+      if (def && dDef < 0.8 && p.invulnT <= 0 && Math.random() < 0.25 * (p.rating('handle') / 80)) p.dribbleMove(Math.atan2(C.hoopY - p.y, hx - p.x) + (Math.random() < 0.5 ? 0.7 : -0.7));
+      return;
+    }
+    // ---- options
+    const sc = m.shotClock, urgency = sc < 4 ? 1 : sc < 8 ? 0.35 : 0;
+    const noise = () => (Math.random() - 0.5) * (1.1 - b.iq) * 0.5;
+    let best = { kind: 'hold', v: 0.55 + (tac.pace < 0.3 && sc > 10 ? 0.25 : 0) + noise() };
+    const sv = A.shotValue(p) + b.greed * 0.28 + urgency * 0.7 + noise() - (m.possT < 1.5 ? 0.25 : 0) + (ts.until.shootIt ? 0.35 : 0) - (tac.passBias || 0) * 0.5;
+    if (sv > 0.95 && sv > best.v) best = { kind: 'shoot', v: sv };
+    // passes
+    for (const o of mates(p)) {
+      if (o.benched || o.state === 'down') continue;
+      const risk = A.laneRisk(p, o), d = GK.dist(p, o);
+      if (!C.frontcourt(o.x, side) || d > 16) continue;
+      if (risk > 0.5 && urgency < 1) continue;
+      let v = A.shotValue(o) * (1 - risk * 0.9) - risk * 0.5 + (tac.passBias || 0) - d * 0.015 - b.greed * 0.22 + noise();
+      if (o.user && ts.until.feedUser) v += 0.45;
+      if (o.user && ts.until.callBall && ts.callBallFrom === 'user') v += 0.5;
+      if (tac.inside && (o.d.pos === 'C' || o.d.pos === 'PF') && C.distHoop(o.x, o.y, side) < 3.5) v += 0.3;
+      if (A.openness(o) > 3) v += 0.12;
+      if (v > best.v) best = { kind: 'pass', v, o, lob: risk > 0.45 && d > 5 };
+    }
+    // drive: is there a lane?
+    const lane = !opps(p).some((o) => GK.segDist(o.x, o.y, p.x, p.y, hx, C.hoopY).d < 0.85 && Math.hypot(o.x - p.x, o.y - p.y) < 4.5);
+    const beaten = def && C.distHoop(def.x, def.y, side) > dHoop + 0.3;
+    if (dHoop < 9) {
+      const dv = (lane || beaten ? 1.25 : 0.55) * (0.6 + p.rating('finish') / 160) + b.aggression * 0.2 + (ts.until.drive ? 0.4 : 0) + noise() - (p.stamina < 20 ? 0.3 : 0);
+      if (dv > best.v) best = { kind: 'drive', v: dv };
+    }
+    // ---- act
+    if (best.kind === 'shoot') { p.gather(); p.ai.plan = 'shoot'; if (dDef < 1.3 && b.iq > 0.6 && Math.random() < 0.25) p.ai.pumpUntil = m.time + 0.5; return; }
+    if (best.kind === 'pass') { p.passTo(best.o, best.lob); p.ai.plan = null; return; }
+    if (best.kind === 'drive') {
+      p.ai.plan = 'drive';
+      if (def && dDef < 1.1 && p.rating('handle') > 55 && Math.random() < 0.55) p.dribbleMove(Math.atan2(C.hoopY - p.y, hx - p.x) + (Math.random() < 0.5 ? 0.8 : -0.8));
+      return;
+    }
+    // hold: probe with the dribble, use the screen, stay out of the corners and the 3-second lane
+    const s = spotFor(p.team, p.spotIdx);
+    const wob = { x: s.x + Math.cos(m.time * 0.9 + p.d.num) * 1.4, y: s.y + Math.sin(m.time * 0.7 + p.d.num) * 1.8 };
+    if (ts.screen && ts.screen.for === p && ts.screen.set) { const sc0 = ts.screen.by; wob.x = sc0.x + dir * 1.2; wob.y = sc0.y + (sc0.y > p.y ? 1.8 : -1.8); }
+    p.ai.goal = { x: GK.clamp(wob.x, 1, C.L - 1), y: GK.clamp(wob.y, 1.2, C.W - 1.2), sprint: false };
+    if (def && dDef < 0.9 && p.rating('handle') > 60 && Math.random() < 0.12 && p.stamina > 20) p.dribbleMove(Math.atan2(wob.y - p.y, wob.x - p.x) + (Math.random() < 0.5 ? 1 : -1));
+    if (def && def.state === 'steal' && dDef < 1.3 && p.stamina > 10) p.dribbleMove(Math.atan2(p.y - def.y, p.x - def.x));
+  }
+
+  // ---------------------------------------------------------------- offense: off the ball
+  function offBallThink(m, p, ts) {
+    const side = p.attackSide, dir = side === 1 ? -1 : 1, hx = C.hoopX[side], h = m.ball.holder;
+    const tac = GK.TACTICS.offense[ts.offense] || GK.TACTICS.offense.motion;
+    let s = spotFor(p.team, p.spotIdx);
+    // transition: run the floor
+    const pushing = h && !C.frontcourt(h.x, side);
+    // the 3-second clock: get out of the lane
+    if (p.keyT > 1.9) { p.ai.goal = { x: hx + dir * 6, y: p.y < C.hoopY ? C.hoopY - 3.5 : C.hoopY + 3.5, sprint: true }; return; }
+    // a screen being set by me
+    if (ts.screen && ts.screen.by === p) {
+      const tgt = ts.screen.for, def = tgt && tgt.team !== p.team ? null : opps(p).find((o) => o.man === tgt);
+      if (!tgt || !def || m.time > ts.screen.until || !tgt.hasBall) { ts.screen = null; p.ai.cut = { x: hx + dir * 1.4, y: C.hoopY + GK.rand(-1, 1), until: m.time + 2 }; return; } // roll to the rim
+      const off = Math.atan2(def.y - tgt.y, def.x - tgt.x);
+      const at = { x: def.x - Math.cos(off) * -0.55 + Math.sin(off) * 0.4, y: def.y - Math.sin(off) * -0.55 - Math.cos(off) * 0.4 };
+      const d = Math.hypot(at.x - p.x, at.y - p.y);
+      if (d < 0.5) { ts.screen.set = true; p.ai.goal = { x: p.x, y: p.y, stance: true }; if (!ts.screen.called) { ts.screen.called = true; if (Math.random() < 0.6) p.say(GK.pick(['Pick!', 'Screen!', '来い!']), 1); } }
+      else p.ai.goal = { x: at.x, y: at.y, sprint: d > 3 };
+      return;
+    }
+    // a cut in progress
+    if (p.ai.cut) { if (m.time > p.ai.cut.until || Math.hypot(p.ai.cut.x - p.x, p.ai.cut.y - p.y) < 0.6) p.ai.cut = null; else { p.ai.goal = { x: p.ai.cut.x, y: p.ai.cut.y, sprint: true }; return; } }
+    // start a team action now and then: a screen for the handler, a backdoor cut
+    if (ts.actT <= 0 && h && C.frontcourt(h.x, side) && !pushing) {
+      ts.actT = GK.rand(3, 6) * (1.2 - tac.pace * 0.4);
+      const bigs = mates(h).filter((o) => !o.user && (o.d.pos === 'C' || o.d.pos === 'PF' || o.d.pos === 'F'));
+      if (!ts.screen && Math.random() < tac.screens && bigs.length) { const by = bigs[Math.floor(Math.random() * bigs.length)]; ts.screen = { by, for: h, until: m.time + 4, set: false }; return; }
+      const cutter = mates(h).filter((o) => !o.user)[Math.floor(Math.random() * Math.max(1, mates(h).filter((o) => !o.user).length))];
+      if (cutter) cutter.ai.cut = { x: hx + dir * GK.rand(0.8, 1.6), y: C.hoopY + GK.rand(-1.2, 1.2), until: m.time + 2.2 };
+    }
+    // isolation: clear out to the corners/weak side
+    if (ts.until.iso && h && h.user) s = { x: hx + dir * GK.rand(0.6, 1), y: h.y < C.hoopY ? C.W - 0.6 : 0.6 };
+    // feed the post: bigs post up
+    if (tac.inside && (p.d.pos === 'C' || p.d.pos === 'PF')) s = { x: hx + dir * 2.2, y: C.hoopY + (p.y < C.hoopY ? -1.8 : 1.8) };
+    // drift a little around the spot, sprint if far (transition)
+    const far = Math.hypot(s.x - p.x, s.y - p.y);
+    p.ai.goal = { x: s.x + Math.sin(m.time * 0.6 + p.d.num) * 0.6, y: s.y + Math.cos(m.time * 0.5 + p.d.num) * 0.6, sprint: far > 5 && (tac.pace > 0.4 || p.brain.hustle > 0.5) };
+    // ask for the ball when open (greedy players ask more, quiet ones less)
+    if (h && h !== p && A.openness(p) > 2.6 && A.shotValue(p) > 0.85 && Math.random() < 0.06 + p.brain.greed * 0.12 && !p.bubble) p.say(GK.pick(GK.SHOUTS.ball), 1);
+  }
+
+  // ---------------------------------------------------------------- defense
+  function defenseThink(m, p, ts) {
+    const ball = m.ball, h = ball.holder, side = p.defendSide, hx = C.hoopX[side], hy = C.hoopY;
+    const tacName = ts.until.defense ? ts.defense2 : ts.defense;
+    const tac = GK.TACTICS.defense[tacName] || GK.TACTICS.defense.man;
+    const focus = ts.until.focusD ? 0.25 : 0;
+    let man = p.man && !p.man.benched ? p.man : null;
+    if (!man || man.team === p.team) { A.assign(m); man = p.man; }
+    if (!man) return;
+    // transition: sprint back first if the ball is coming and you're behind the play
+    const ballX = h ? h.x : ball.x;
+    if (Math.abs(p.x - hx) > Math.abs(ballX - hx) + 1.5) { // the ball is between you and your own basket: get back
+      p.ai.goal = { x: GK.lerp(ballX, hx, 0.45), y: GK.lerp(h ? h.y : ball.y, hy, 0.4), sprint: p.brain.hustle > 0.35 || focus > 0 };
+      return;
+    }
+    // help: the ball handler is driving and his man is beaten
+    if (h && h.team !== p.team && h !== man && C.distHoop(h.x, h.y, side) < 4.6) {
+      const hd = opps(p).length && m.players.find((o) => o.team === p.team && o.man === h);
+      const beaten = hd && C.distHoop(hd.x, hd.y, side) > C.distHoop(h.x, h.y, side) + 0.4;
+      const helper = beaten && m.players.filter((o) => o.team === p.team && o !== hd && !o.user).sort((a, b) => GK.dist(a, h) - GK.dist(b, h))[0];
+      if (helper === p && p.brain.iq + focus > 0.35) {
+        const a = Math.atan2(hy - h.y, hx - h.x);
+        p.ai.goal = { x: h.x + Math.cos(a) * 1.1, y: h.y + Math.sin(a) * 1.1, sprint: true, stance: true, face: h };
+        if (!p.bubble && Math.random() < 0.3) p.say(GK.pick(GK.SHOUTS.help), 0.9);
+        return;
+      }
+    }
+    if (man === h) {
+      // on the ball: stay between him and the basket, hands active
+      const dHoop = C.distHoop(h.x, h.y, side);
+      let gap = (dHoop > 9 && tac.pressure < 0.7 ? 1.9 : 1.15 - tac.pressure * 0.35 + tac.sag * 0.35) - focus * 0.3;
+      if (h.rating('three') > 70 && dHoop < 8.5) gap -= 0.2;
+      const a = Math.atan2(hy - h.y, hx - h.x);
+      const myHoop = C.distHoop(p.x, p.y, side), beat = myHoop > dHoop - 0.2; // he's level with me or past me
+      if (dHoop < 5) gap = Math.min(gap, 0.85); // inside the arc: wall up
+      const far = Math.hypot(p.x - h.x, p.y - h.y) > gap + 0.8;
+      const lead = 0.12 + p.brain.iq * 0.22 + (p.rating('perD') - 50) / 400; // read where he's going, not where he is
+      const px = h.x + h.vx * lead, py = h.y + h.vy * lead;
+      p.ai.goal = { x: px + Math.cos(a) * gap, y: py + Math.sin(a) * gap, sprint: far || (beat && dHoop < 8), stance: !beat || dHoop > 8, face: h, tol: 0.15 };
+      // contest shots: react to the release (pump fakes fool the impatient)
+      const dd = GK.dist(p, h);
+      if ((h.state === 'shoot' || h.state === 'layup') && dd < 1.9 && p.z === 0) { p.jump(Math.atan2(h.y - p.y, h.x - p.x)); return; }
+      if (h.state === 'gather' && dd < 1.6 && p.z === 0 && Math.random() < (1 - p.brain.iq) * 0.35 + 0.05) { p.jump(Math.atan2(h.y - p.y, h.x - p.x)); return; }
+      // poke at the ball
+      const stealP = (0.05 + p.brain.aggression * 0.1 + tac.pressure * 0.06 + focus * 0.1) * (p.rating('steal') / 70) * (h.dribHold ? 2 : 1);
+      if (h.dribbling && dd < 1.2 && p.stealCd <= 0 && p.stamina > 8 && Math.random() < stealP) p.steal(Math.atan2(ball.y - p.y, ball.x - p.x));
+      return;
+    }
+    // off the ball: between your man and the basket, sagging toward the ball (pack = sag more)
+    const toBall = h ? GK.dist(man, h) : 6;
+    const gap = 1.1 + toBall * (0.08 + tac.sag * 0.12) - tac.pressure * 0.35 - focus * 0.3;
+    const a = Math.atan2(hy - man.y, hx - man.x);
+    let gx = man.x + Math.cos(a) * gap, gy = man.y + Math.sin(a) * gap;
+    if (h) { const k = 0.18 + tac.sag * 0.15; gx = GK.lerp(gx, h.x, k); gy = GK.lerp(gy, h.y, k); }
+    // deny passes one pass away when pressuring
+    if (h && tac.pressure > 0.7 && toBall < 7) { gx = GK.lerp(gx, (man.x + h.x) / 2, 0.35); gy = GK.lerp(gy, (man.y + h.y) / 2, 0.35); }
+    // switch on screens
+    if (tac.switchAll && ts.screenSwitch) { /* handled at the screen: swap mans */ }
+    p.ai.goal = { x: gx, y: gy, sprint: Math.hypot(gx - p.x, gy - p.y) > 2.5 && (p.brain.hustle > 0.4 || focus > 0), stance: Math.hypot(gx - p.x, gy - p.y) < 1.2 && p.brain.hustle > 0.3, face: h || man };
+    // a lazy defender walks (it shows — and it gets noticed)
+    if (p.brain.hustle < 0.35 && p.stamina < 60) p.ai.goal.sprint = false;
+    // switching on a set screen
+    const oppTs = A.teamState(man.team);
+    if (oppTs.screen && oppTs.screen.set && oppTs.screen.by === man && tac.switchAll) {
+      const mateOnBall = m.players.find((o) => o.team === p.team && o.man === oppTs.screen.for);
+      if (mateOnBall && Math.random() < 0.5) { mateOnBall.man = man; p.man = oppTs.screen.for; if (!p.bubble) p.say(GK.pick(GK.SHOUTS.switch), 0.9); }
+    }
+  }
+
+  // ---------------------------------------------------------------- shots in the air & loose balls
+  function reboundThink(m, p, f) {
+    const side = f.side, hx = C.hoopX[side], hy = C.hoopY, defending = p.team !== f.shooter.team;
+    const crash = !defending && (p.d.pos === 'C' || p.d.pos === 'PF' || p.brain.hustle > 0.8 || A.teamState(p.team).until.boards);
+    if (defending && p.man) {
+      // box out: get between your man and the rim
+      const a = Math.atan2(p.man.y - hy, p.man.x - hx), r = Math.min(3.2, C.distHoop(p.man.x, p.man.y, side) - 0.5);
+      p.ai.goal = { x: hx + Math.cos(a) * r, y: hy + Math.sin(a) * r, stance: true, face: p.man, sprint: true };
+      if (!p.bubble && Math.random() < 0.05) p.say(GK.pick(GK.SHOUTS.box), 0.8);
+      return;
+    }
+    if (crash) { p.ai.goal = { x: hx + (side === 0 ? 1.8 : -1.8), y: hy + (p.y < hy ? -1.2 : 1.2), sprint: true }; return; }
+    // guards get back
+    const back = C.hoopX[1 - side];
+    p.ai.goal = { x: GK.lerp(p.x, back, 0.25), y: GK.lerp(p.y, hy, 0.2), sprint: false };
+  }
+  function looseThink(m, p) {
+    const ball = m.ball;
+    // estimate where the ball comes down
+    const t = ball.z > 0.5 ? (ball.vz + Math.sqrt(Math.max(0, ball.vz * ball.vz + 2 * 9.81 * (ball.z - 1.0)))) / 9.81 : 0.1;
+    const lx = ball.x + ball.vx * t * 0.9, ly = ball.y + ball.vy * t * 0.9;
+    const chasers = p.team.onCourt.filter((o) => !o.benched && o.state !== 'down').sort((a, b) => Math.hypot(a.x - lx, a.y - ly) - Math.hypot(b.x - lx, b.y - ly));
+    const rank = chasers.indexOf(p);
+    if (rank <= 2 || Math.hypot(p.x - lx, p.y - ly) < 3.5) {
+      p.ai.goal = { x: GK.clamp(lx, 0.3, C.L - 0.3), y: GK.clamp(ly, 0.3, C.W - 0.3), sprint: true, tol: 0.1 };
+      if (ball.z > 1.9 && ball.z < p.reach + 0.8 && Math.hypot(ball.x - p.x, ball.y - p.y) < 1.1 && p.z === 0 && ball.vz < 1) p.jump(Math.atan2(ball.y - p.y, ball.x - p.x));
+      return;
+    }
+    p.ai.goal = { x: p.x, y: p.y };
+  }
+
+  // ---------------------------------------------------------------- shouts (the court is loud)
+  function shouts(m, dt) {
+    m.shoutT = (m.shoutT || 0) - dt;
+    if (m.shoutT > 0 || m.phase !== 'live') return;
+    m.shoutT = GK.rand(1.2, 2.6);
+    const h = m.ball.holder;
+    if (!h) return;
+    const d = m.players.filter((o) => o.team !== h.team && !o.user && !o.bubble);
+    if (d.length && C.distHoop(h.x, h.y, h.attackSide) < 7 && Math.random() < 0.25) GK.pick(d).say(GK.pick(GK.SHOUTS.defense), 1);
+  }
+
+  // ---------------------------------------------------------------- the user's calls (📣)
+  // kind → which teammates react, and how
+  A.call = function (kind) {
+    const m = M(), u = m.user, t = u.team, ts = A.teamState(t);
+    const team = mates(u).filter((o) => !o.benched);
+    u.say(({ ball: 'Ball! Here!', screen: 'Screen me!', iso: 'Clear out — iso!', shoot: 'Shoot it!', drive: 'Attack!', defense: 'D UP!', switch: 'Switch!', help: 'Help!', slow: 'Slow down!', push: 'Push it!' })[kind] || kind, 1.4);
+    const reply = (p, yes) => { const L = GK.REPLIES[p.d.lines || 'bot'] || GK.REPLIES.bot; setTimeout(() => p.say(GK.pick(yes ? L.yes : L.no), 1.4), 350 + Math.random() * 500); };
+    const h = m.ball.holder;
+    if (kind === 'ball') {
+      if (h && h.team === t && h !== u) { const yes = listens(h, -h.brain.greed * 0.15); reply(h, yes); if (yes) { ts.until.callBall = m.time + 4; ts.callBallFrom = 'user'; } }
+      return;
+    }
+    if (kind === 'shoot' || kind === 'drive') { if (h && h.team === t && h !== u) { const yes = listens(h, 0.1); reply(h, yes); if (yes) ts.until[kind === 'shoot' ? 'shootIt' : 'drive'] = m.time + 3; } return; }
+    if (kind === 'screen') {
+      const big = team.filter((o) => o.state !== 'down').sort((a, b) => GK.dist(a, u) - GK.dist(b, u))[0];
+      if (big) { const yes = listens(big); reply(big, yes); if (yes) ts.screen = { by: big, for: u, until: m.time + 4.5, set: false }; }
+      return;
+    }
+    if (kind === 'iso') { let ok = 0; team.forEach((o) => { if (listens(o)) ok++; }); const spoke = GK.pick(team); if (spoke) reply(spoke, ok >= team.length / 2); if (ok >= team.length / 2) ts.until.iso = m.time + 8; return; }
+    if (kind === 'defense') { const yes = team.filter((o) => listens(o, 0.1)).length >= team.length / 2; const spoke = GK.pick(team); if (spoke) reply(spoke, yes); if (yes) ts.until.focusD = m.time + 20; return; }
+    if (kind === 'switch') {
+      const near = team.sort((a, b) => GK.dist(a, u) - GK.dist(b, u))[0];
+      if (near && near.man && u.man) { const yes = listens(near, 0.15); reply(near, yes); if (yes) { const tmp = near.man; near.man = u.man; u.man = tmp; } }
+      return;
+    }
+    if (kind === 'help') { const near = team.sort((a, b) => GK.dist(a, u) - GK.dist(b, u))[0]; if (near) { const yes = listens(near, 0.1); reply(near, yes); if (yes && u.man) { near.helpUntil = m.time + 3; near.man = u.man; } } return; }
+    if (kind === 'slow' || kind === 'push') { const cap = team.find((o) => o.d.captain) || team[0]; if (cap) { const yes = listens(cap, 0.05); reply(cap, yes); if (yes) { ts.offense2 = kind === 'slow' ? 'slow' : 'push'; ts.until.offense = m.time + 20; } } }
+  };
+
+  // ---------------------------------------------------------------- team talk (A button) — keyword placeholder for the AI layer
+  const TALK = [
+    [/defen|d up|stop them|guard|lock (in|down)|守/i, (ts, m) => { ts.until.focusD = m.time + 25; ts.defense2 = 'pressure'; ts.until.defense = m.time + 25; }, 'Defense, focus up'],
+    [/pass|share|move the ball|ball movement|open man/i, (ts, m) => { ts.offense2 = 'motion'; ts.until.offense = m.time + 25; }, 'Share the ball'],
+    [/give me|my ball|iso me|let me|feed me|trust me/i, (ts, m) => { ts.until.feedUser = m.time + 25; }, 'Get the ball to you'],
+    [/slow|calm|clock|patient|easy/i, (ts, m) => { ts.offense2 = 'slow'; ts.until.offense = m.time + 25; }, 'Slow it down'],
+    [/push|run|fast|break|speed/i, (ts, m) => { ts.offense2 = 'push'; ts.until.offense = m.time + 25; }, 'Push the pace'],
+    [/inside|post|paint|big man|tanaka/i, (ts, m) => { ts.offense2 = 'inside'; ts.until.offense = m.time + 25; }, 'Go inside'],
+    [/rebound|box|board|crash/i, (ts, m) => { ts.until.boards = m.time + 25; }, 'Crash the boards'],
+    [/pack|zone|sag|help/i, (ts, m) => { ts.defense2 = 'pack'; ts.until.defense = m.time + 25; }, 'Pack the paint'],
+    [/switch/i, (ts, m) => { ts.defense2 = 'switch'; ts.until.defense = m.time + 25; }, 'Switch everything'],
+  ];
+  A.teamTalk = function (text) {
+    const m = M(), u = m.user, ts = A.teamState(u.team);
+    const team = mates(u).filter((o) => !o.benched);
+    const out = [];
+    const insult = /suck|idiot|trash|useless|stupid|garbage|baka|ばか|clown/i.test(text);
+    const praise = /good job|nice|great|let'?s go|ganbar|頑張|we got this|believe|proud/i.test(text);
+    const rule = TALK.find(([re]) => re.test(text));
+    team.forEach((p) => {
+      const L = GK.REPLIES[p.d.lines || 'bot'] || GK.REPLIES.bot;
+      if (insult) { p.d.mood = GK.clamp((p.d.mood || 0) - 0.2, -1, 1); p.trustDelta = (p.trustDelta || 0) - 0.04; out.push({ p, line: p.brain.temper > 0.6 ? GK.pick(['Say that again.', 'Who do you think you are?', 'Shut up and play.']) : GK.pick(L.no) }); return; }
+      if (praise) { p.d.mood = GK.clamp((p.d.mood || 0) + 0.12, -1, 1); }
+      if (!rule && !praise) { if (Math.random() < 0.5) out.push({ p, line: GK.pick(['…?', 'What?', 'Huh?', 'Okay…?']) }); return; }
+      const yes = listens(p, praise ? 0.1 : 0);
+      if (Math.random() < 0.7) out.push({ p, line: GK.pick(yes ? L.yes : L.no) });
+      p._talkYes = yes;
+    });
+    const agree = team.filter((p) => p._talkYes).length;
+    if (rule && agree >= Math.ceil(team.length / 2)) rule[1](ts, m);
+    return { lines: out, applied: rule && agree >= Math.ceil(team.length / 2) ? rule[2] : null, ignored: rule && agree < Math.ceil(team.length / 2) };
+  };
+
+  // ---------------------------------------------------------------- substitutions (coach logic at dead balls)
+  A.autoSubs = function (m) {
+    if (m.teamSize === 1) return;
+    for (const t of m.teams) {
+      for (const p of t.onCourt.slice()) {
+        if (p.user) continue;
+        const need = p.fouledOut || p.cramp || (p.stamina < 15 && m.clock > 6);
+        if (!need) continue;
+        const sub = t.bench.filter((b) => !b.fouledOut && !b.cramp && b.stamina > 55).sort((a, b) => (a.d.pos === p.d.pos ? -1 : 0) - (b.d.pos === p.d.pos ? -1 : 0) || b.stamina - a.stamina)[0];
+        if (sub) m.substitute(p, sub, p.cramp ? 'cramp' : p.fouledOut ? 'fouled out' : 'tired');
+      }
+    }
+    // the coach notices a player who walks around or runs himself into the ground
+    const u = m.user;
+    if (u && !u.benched && m.teamSize > 1 && u.team.bench.length) {
+      const lazy = (m.userIdleT || 0) > 25, gassed = (u.stamina < 4 && u.lowT > 6) || u.cramp;
+      if (lazy || gassed) m.benchUser(lazy ? 'lazy' : 'gassed');
+    } else if (u && u.benched && m.userBenchT <= 0) m.unbenchUser();
+  };
+})(window.GK);

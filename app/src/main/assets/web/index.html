@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Gakusei</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="game">
+    <canvas id="world"></canvas>
+    <div id="bubbles"></div>
+    <div id="floats"></div>
+    <div id="hud">
+      <div id="scoreboard">
+        <div class="tm home"><span class="nm">KOY</span><b id="sbHome">0</b><span class="fo" id="sbFoulsH"></span></div>
+        <div class="mid"><div id="sbClock">2:00</div><div class="shot"><span id="sbPoss" class="poss"></span><b id="sbShot">24</b></div></div>
+        <div class="tm away"><b id="sbAway">0</b><span class="nm">RYU</span><span class="fo" id="sbFoulsA"></span></div>
+      </div>
+      <button id="btnTO" class="mini">TIMEOUT</button>
+      <button id="btnPause" class="mini">⏸</button>
+      <canvas id="mini" width="140" height="75"></canvas>
+      <div id="bars">
+        <div class="bar"><span id="stamLabel">STAMINA</span><div class="track"><i id="stamFill"></i></div></div>
+        <div class="bar" id="adrBar"><span id="adrLabel">ADRENALINE</span><div class="track"><i id="adrFill"></i></div></div>
+      </div>
+      <div id="stickZone"><div id="stickBase"><div id="stickKnob"></div></div></div>
+      <div id="passRow"></div>
+      <div id="btns">
+        <button id="btnMain" class="act big"><b>SHOOT</b></button>
+        <button id="btnSec" class="act"><b>DRIBBLE</b></button>
+        <button id="btnRush" class="act sm"><b>RUSH</b></button>
+        <button id="btnGuard" class="act sm"><b>DEFEND</b></button>
+        <button id="btnCall" class="act tiny" title="Calls">📣</button>
+        <button id="btnTalk" class="act tiny" title="Team talk">Ⓐ</button>
+      </div>
+      <div id="callMenu"></div>
+      <div id="benchNote"></div>
+      <div id="warn3">3 SECONDS — get out of the lane!</div>
+    </div>
+    <div id="banner"></div>
+    <div id="toasts"></div>
+    <div id="ftMeter"></div>
+    <div id="modal"></div>
+  </div>
+  <script src="js/core.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/sprites.js"></script>
+  <script src="js/court.js"></script>
+  <script src="js/entities.js"></script>
+  <script src="js/rules.js"></script>
+  <script src="js/ai.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/input.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/hud.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
