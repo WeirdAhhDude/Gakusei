@@ -17,7 +17,7 @@
   const BOY = ['Haruto', 'Sota', 'Yuto', 'Riku', 'Kaito', 'Minato', 'Yuma', 'Itsuki', 'Takumi', 'Daiki', 'Kenta', 'Shota', 'Ryota', 'Kazuki', 'Sho', 'Kota', 'Naoki', 'Yamato', 'Hayato', 'Tsubasa', 'Ren', 'Sora', 'Akira', 'Hiro'];
   const GIRL = ['Yui', 'Hina', 'Mei', 'Rin', 'Sakura', 'Aoi', 'Yuna', 'Koharu', 'Mio', 'Akari', 'Nanami', 'Saki', 'Miyu', 'Ayaka', 'Haruka', 'Natsuki', 'Kaede', 'Chihiro', 'Emi', 'Hana', 'Momo', 'Nao', 'Shiori', 'Yuki'];
   const TONES = ['cheerful', 'shy', 'sarcastic', 'serious', 'gossip', 'delinquent', 'airhead', 'nerd', 'sporty', 'cold', 'polite', 'dramatic'];
-  const CLUBS = [['volleyball', 'Sports field'], ['swimming', 'Pool'], ['track', 'Sports field'], ['kendo', 'Kendo dojo'], ['art', 'Art club'], ['literature', 'Literature club'], ['music', 'Music room'], ['science', 'Science lab'], ['going-home club', null], ['going-home club', null], ['library committee', 'Library'], ['student council', 'Staff room']];
+  const CLUBS = [['volleyball', 'Sports field'], ['swimming', 'Pool'], ['track', 'Sports field'], ['tennis', 'Tennis courts'], ['tennis', 'Tennis courts'], ['soccer', 'Sports field'], ['baseball', 'Sports field'], ['kendo', 'Kendo dojo'], ['art', 'Art club'], ['literature', 'Literature club'], ['music', 'Music room'], ['science', 'Science lab'], ['going-home club', null], ['going-home club', null], ['library committee', 'Library'], ['student council', 'Staff room']];
   const CLASSES = ['1-A', '1-B', '1-C', '2-A', '2-B', '2-C', '3-A', '3-B'];
   const OTHER_CLASSES = ['1-D', '2-D', '3-C', '3-D'];
   const SKINS = ['#f8dcc0', '#f4d2b2', '#f0c8a0', '#e8b48a', '#e0a878', '#d0966a', '#b87a52', '#8a5a3a'];
@@ -149,7 +149,7 @@
     let d = GK.clamp(delta, -12, 10);
     if (d > 0) d *= has(p, 'wary') ? 0.5 : 0.8; else d *= (has(p, 'wary') ? 2 : 1.3) * (has(p, 'kind') ? 0.5 : 1);
     const before = st.bond; st.bond = GK.clamp(Math.round((st.bond + d) * 10) / 10, -100, 100);
-    if (PP.tier(before) !== PP.tier(st.bond)) GK.emit('toast', `${st.bond > before ? '💗' : '💔'} ${p.name}: ${PP.tier(st.bond)}`, 2.6);
+    if (PP.tier(before) !== PP.tier(st.bond)) { GK.emit('toast', `${st.bond > before ? '💗' : '💔'} ${p.name}: ${PP.tier(st.bond)}`, 2.6); if (GK.trophies && Object.values(S.ppl).filter((x) => x.bond >= 30).length >= 10) GK.trophies.unlock('friends'); if (GK.trophies && /dating|girlfriend|boyfriend/i.test(st.label || '')) GK.trophies.unlock('dating'); }
   };
   PP.memory = function (id, text, imp = 1) {
     const p = BY[id], st = p && ensure(p); if (!st || !text) return;
@@ -218,7 +218,7 @@
       return hid;
     }
     if (p.skipDay === S.day && t < 15 * 60 + 20) return p.tone === 'delinquent' ? pt(rot(p, ['Behind the gym', 'Rooftop', 'Game Center'], 2), p) : hid; // skipping today
-    if (t < 7 * 60 + 30 + late) return hid;
+    if (t < 7 * 60 + 5 + (hsh(p.id) % 72) + late) return hid; // everyone has their own train
     if (t < 8 * 60 + 12 + late) return pt(morningSpot(p), p);
     if (t < 8 * 60 + 25 + late) return p.seat ? Object.assign({}, p.seat, { spot: 'Class ' + p.cls }) : pt('Corridor', p);
     if (t >= 10 * 60 + 20 && t < 10 * 60 + 32 && (p.id.charCodeAt(p.id.length - 1) + S.day) % 3 !== 0) return pt(breakSpot(p), p); // the short break
@@ -232,7 +232,7 @@
       return eveningTown(p, t);
     }
     if (t < 17 * 60 + 30 && p.clubSpot) return pt(p.clubSpot, p);
-    if (t < 18 * 60 && p.baller) return pt('Outdoor court', p);
+    if (t < 18 * 60 && p.baller && onCourtCrew(p, 'pm', 5)) return pt('Outdoor court', p);
     if (t < 17 * 60 + 30 && p.club === 'going-home club' && p.townie) return eveningTown(p, t);
     return p.townie && t < 21 * 60 ? eveningTown(p, t) : hid;
   }
@@ -245,7 +245,8 @@
   const MORNING_OF = { kagami: 'Outdoor court', kuroko: 'Outdoor court', nigo: 'Outdoor court', hyuga: 'Entrance (genkan)', izuki: 'Entrance (genkan)', riko: 'Entrance (genkan)', koganei: 'Courtyard', mitobe: 'Courtyard', tsuchida: 'Front path', furihata: 'Courtyard', fukuda: 'Courtyard', kawahara: 'Courtyard' };
   function morningSpot(p) {
     if (MORNING_OF[p.id]) return MORNING_OF[p.id];
-    if (p.baller && p.id.length % 2) return 'Outdoor court';
+    if (p.baller && onCourtCrew(p, 'am', 2)) return 'Outdoor court';
+    if (p.clubSpot && /tennis|soccer|baseball|track|swimming|kendo|volleyball/.test(p.club) && (p.id.charCodeAt(p.id.length - 1) + S.day) % 3 === 0) return p.clubSpot; // morning practice (asa-ren)
     if (p.tone === 'delinquent') return GK.pick ? ['Behind the gym', 'Bike lot', 'Front path'][(S.day + p.id.length) % 3] : 'Bike lot';
     const L = ['Courtyard', 'Courtyard', 'Entrance (genkan)', 'Front path', 'Corridor', 'Bike lot', classSpot(p), classSpot(p), 'Cafeteria', 'Park'];
     return L[(p.id.charCodeAt(p.id.length - 1) * 7 + S.day * 3) % L.length];
@@ -258,16 +259,23 @@
     return k === "Boys' toilets" && p.gender === 'f' ? "Girls' toilets" : k === "Girls' toilets" && p.gender === 'm' ? "Boys' toilets" : k;
   }
   const classSpot = (p) => (p.seat ? 'Class ' + p.cls : 'Corridor');
+  // who plays at the outdoor court today (a few at a time — in the anime it's barely five people shooting around)
+  const CREW = {};
+  function onCourtCrew(p, slot, n) {
+    const k = S.day + ':' + slot; let set = CREW[k];
+    if (!set) { const r = GK.seeded((S.seed || 1) + S.day * 31 + slot.length * 7), ball = LIST.filter((q) => q.baller); for (let i = ball.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [ball[i], ball[j]] = [ball[j], ball[i]]; } set = CREW[k] = new Set(ball.slice(0, n).map((q) => q.id)); }
+    return set.has(p.id);
+  }
   function lunchSpot(p) {
     if (p.lunch && p.lunchDay === S.day) return p.lunch;
     p.lunchDay = S.day;
     for (const k of Object.keys(LUNCH)) if (has(p, k) && Math.random() < 0.7) return (p.lunch = LUNCH[k]);
     if (p.tone === 'delinquent' && Math.random() < 0.6) return (p.lunch = 'Behind the gym');
-    if (p.id === 'kagami' || p.id === 'kuroko') return (p.lunch = GK.pick(['Rooftop', 'Cafeteria', 'Class 1-B', 'Outdoor court', 'School store']));
+    if (p.id === 'kagami' || p.id === 'kuroko') return (p.lunch = GK.pick(['Rooftop', 'Cafeteria', 'Class 1-B', 'School store', 'Rooftop']));
     if (p.id === 'riko' || p.id === 'hyuga') return (p.lunch = GK.pick(['Class 2-B', 'Rooftop', 'Cafeteria']));
-    if (p.kind === 'seirin') return (p.lunch = GK.pick(['Cafeteria', 'Outdoor court', 'Courtyard', 'Rooftop', 'School store', classSpot(p)]));
-    if (p.baller && Math.random() < 0.6) return (p.lunch = 'Outdoor court');
-    return (p.lunch = GK.pick(['Cafeteria', 'Cafeteria', 'Cafeteria', 'School store', 'Courtyard', 'Courtyard', 'Rooftop', 'Park', 'Pool', 'Sports field', 'Library', 'Front path', 'Bike lot', 'Outdoor court', classSpot(p)]));
+    if (p.kind === 'seirin') return (p.lunch = GK.pick(['Cafeteria', 'Cafeteria', 'Courtyard', 'Rooftop', 'School store', classSpot(p), p.id === 'koganei' || p.id === 'kawahara' ? 'Outdoor court' : 'Cafeteria']));
+    if (p.baller && onCourtCrew(p, 'lunch', 4)) return (p.lunch = 'Outdoor court');
+    return (p.lunch = GK.pick(['Cafeteria', 'Cafeteria', 'Cafeteria', 'School store', 'Courtyard', 'Courtyard', 'Rooftop', 'Park', 'Tennis courts', 'Sports field', 'Library', 'Front path', 'Bike lot', classSpot(p)]));
   }
   const TOWN_SPOTS = ['Station plaza', 'Shopping street', 'Central park', 'Riverside', 'Park court', 'Arena plaza', 'Shrine', 'Maji Burger', 'Konbini', 'Game Center', 'Café Lemon', 'Ramen Hanabi', 'Karaoke UTA', 'Sports Kanda'];
   const FAV = { kagami: ['Maji Burger', 'Riverside court', 'Park court'], kuroko: ['Maji Burger', 'Maji Burger', 'Riverside court', 'Central park'], hyuga: ['Sports Kanda', 'Ramen Hanabi'], izuki: ['Café Lemon', 'Shopping street'], koganei: ['Game Center', 'Karaoke UTA'], mitobe: ['Game Center', 'Konbini'], tsuchida: ['Café Lemon', 'Station plaza'], furihata: ['Maji Burger', 'Game Center'], fukuda: ['Ramen Hanabi', 'Park court'], kawahara: ['Karaoke UTA', 'Maji Burger'], kiyoshi: ['Shrine', 'Central park'], riko: ['Sports Kanda', 'Café Lemon'] };
@@ -352,9 +360,16 @@
     return P.find((q) => q.back || q.menu === 'home');
   };
   // where someone coming from map `from` shows up on map `to`
-  const arrival = (to, from) => {
+  const hsh = (s) => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
+  PP.hsh = hsh;
+  const arrival = (to, from, p) => {
     if (to === 'town') { if (ST.atSchool(from)) return [67, 184]; const [x, y] = WD.townDoor(from || 'burger'); return [x, y]; }
-    if (to === '1F') { if (from === '2F' || from === 'roof') return [28.5, 39.6]; if (from === 'gym') return [76.6, 36.5]; if (from === 'canteen') return [44, 22.4]; return [48, 87]; }
+    if (to === '1F') {
+      if (from === '2F' || from === 'roof') return [28.5, 39.6]; if (from === 'gym') return [76.6, 36.5]; if (from === 'canteen') return [44, 22.4];
+      // coming to school: most through the front gate (spread across it), the cyclists from the bike lot
+      if (p) { const k = hsh(p.id + S.day); if (k % 5 === 0) { const q = WD.nearestFree('1F', 5 + (k % 15), 58 + (k % 3)); return [q.x, q.y]; } return [41.5 + (k % 13), 86.5 + (k % 3) * 0.8]; }
+      return [48, 87];
+    }
     if (to === '2F') return [28.5, 39.6];
     if (to === 'gym') return [2.2, 15];
     if (to === 'roof') return [70.5, 41.5];
@@ -380,9 +395,9 @@
         if (k === p.planKey && !p.follow && !g.dogOf && !g.fan) continue;
         p.planKey = k;
         const here = p.map === me.map, there = !g.hidden && g.map === me.map;
-        if (g.follow || g.dogOf || g.fan) { p.goal = g; if (p.map !== g.map) { const a = arrival(g.map, p.map); p.map = g.map; p.x = a[0]; p.y = a[1]; } p.path = null; p.state = 'walk'; continue; }
+        if (g.follow || g.dogOf || g.fan) { p.goal = g; if (p.map !== g.map) { const a = arrival(g.map, p.map, p); p.map = g.map; p.x = a[0]; p.y = a[1]; } p.path = null; p.state = 'walk'; continue; }
         if (!here && !there) { place(p, g); continue; }
-        if (!here && there) { const a = arrival(g.map, p.map); p.map = g.map; p.x = a[0]; p.y = a[1]; }
+        if (!here && there) { const a = arrival(g.map, p.map, p); p.map = g.map; p.x = a[0]; p.y = a[1]; }
         p.goal = g; p.path = null; p.state = 'walk'; p.sit = false;
       }
     }
@@ -505,6 +520,10 @@
       // the extrovert walks up and says hi
       if (has(p, 'extrovert') && p.state === 'idle' && !p.inTalk && Math.random() < 0.01 && Math.hypot(p.x - me.x, p.y - me.y) < 8 && ((PP.st(p.id) || {}).bond || 0) > -10 && !GK.chat.active) { p.path = WD.path(p.map, p.x, p.y, me.x + 1, me.y); if (p.path) { p.state = 'walk'; setTimeout(() => bubble(p, GK.pick(['Heyyy!', 'Oh! It\'s you!', 'Yo! What\'s up?']), 2.6), 1800); } }
     }
+    // canon habits: Kagami's tower of burgers, Kuroko's vanilla shake
+    for (const p of here) { if (p.state !== 'idle' || p.inTalk) continue; if (p.id === 'kagami' && p.map === 'burger' && Math.random() < 0.05) bubble(p, GK.pick(['*a tower of 20 cheeseburgers on his tray*', '*inhales burger #14*', 'Whaddya mean "too many"?']), 3); if (p.id === 'kuroko' && p.map === 'burger' && Math.random() < 0.05) bubble(p, '*sips a vanilla shake*', 2.6); }
+    // no running in the halls — a teacher nearby will say so
+    if (me.run && (me.map === '1F' || me.map === '2F') && /Corridor/.test(ST.spot || '') && (PP.hallT || 0) < S.t) { const tch = here.find((p) => p.kind === 'teacher' && Math.hypot(p.x - me.x, p.y - me.y) < 9); if (tch) { PP.hallT = S.t + 20; bubble(tch, GK.pick(['NO RUNNING IN THE HALLS!', 'Walk! WALK!', 'Oi, transfer student! Slow down!']), 2.6); GK.rep.add(-0.2, 'ran in the halls', 'rowdy'); } }
     // Riko's bento of doom (rarely, at lunch, if she likes you a bit)
     const riko = BY.riko; if (riko && riko.map === me.map && per === 'lunch' && !GK.chat.active && !S.done[S.day].bento && Math.random() < 0.06 && Math.hypot(riko.x - me.x, riko.y - me.y) < 6 && ((PP.st('riko') || {}).bond || 0) > 0) { S.done[S.day].bento = true; PP.converse([riko], { title: 'LUNCH', opener: [{ who: 'riko', say: 'Hey! I made lunch for the team. You first — try it! *holds out a suspicious bento*' }], quick: [{ label: '😬 Eat it', fn: (c) => { GK.fight.setHp(GK.fight.hp() - 30); c.say('riko', 'Well? WELL?! …why are you that colour?'); GK.chat.narrate('Your stomach declares war. (−30 HP)'); PP.bond('riko', 3); } }, { label: '🙅 Politely refuse', fn: (c) => { c.say('riko', '…you\'re saying my cooking is bad? Triple menu at practice.'); PP.bond('riko', -2); } }] }); }
   }
@@ -514,6 +533,8 @@
     for (const p of LIST) {
       if (p.map !== me.map || p.dog || p.inTalk || Math.hypot(p.x - me.x, p.y - me.y) > 0.55 || p.bumpT > S.t) continue;
       p.bumpT = S.t + 4; p.recT = 1.2; GK.emit('sfx', 'bump'); GK.emit('shake', 2);
+      p.flashT = 0.35; me.flashT = 0.25;
+      { const a = Math.atan2(p.y - me.y, p.x - me.x), m0 = WD.get(p.map); for (let k = 0.6; k > 0.1; k -= 0.15) { const nx = p.x + Math.cos(a) * k, ny = p.y + Math.sin(a) * k; if (!WD.solidAt(m0, nx, ny)) { p.x = nx; p.y = ny; break; } } me.vx *= -0.3; me.vy *= -0.3; }
       const st = PP.st(p.id);
       if (has(p, 'hotheaded') && Math.random() < 0.55) { bubble(p, GK.pick(['OI. You blind?!', 'You wanna die?!', 'HAH?!']), 2.4); setTimeout(() => PP.talkTo(p, [{ who: p.id, say: GK.pick(['You bumped into me. Say sorry. NOW.', 'Hah? You think you can just slam into me?', '*grabs your collar* Got a problem?']) }]), 700); }
       else bubble(p, GK.pick(p.tone === 'shy' || has(p, 'coward') ? ['Eek—!', 's-sorry…!'] : ['Hey! Watch it!', 'Ow!', 'Don\'t run in the halls!']), 2.2);
@@ -528,7 +549,8 @@
   const nameShown = (p) => { const st = PP.st(p.id); return st && st.met ? p.name : '???'; };
   // in the gym the club wears its practice kit
   PP.lookNow = (p) => { if (p.map !== 'gym' || p.kind !== 'seirin') return p.look; if (!p.gymLook) { p.gymLook = Object.assign({}, p.look, { outfit: null, jersey: '#f4f2ec', trim: '#1a1a1e', shorts: '#f0eee8', num: '#c8202c', n: p.d.num }); delete p.gymLook.key; SP.lookKey(p.gymLook); } return p.gymLook; };
-  PP.member = (p) => { const pi = GK.pinfo(p.id), st = PP.st(p.id), L = PP.lookNow(p); return { id: p.id, name: nameShown(p), look: L, outfit: L.outfit, portrait: pi.portrait, pScale: pi.pScale, pX: pi.pX, pY: pi.pY, sub: subOf(p), col: st && st.met ? PP.bondColor(st.bond) : '#7a8aa8' }; };
+  PP.member = (p) => { let pi = GK.pinfo(p.id); const st = PP.st(p.id), L = PP.lookNow(p);
+    if (!pi.portrait && p.kind === 'student' && !p.gang) { const g = GK.pinfo(p.gender === 'f' ? '_students_f' : '_students_m'); if (g.portrait) pi = g; } return { id: p.id, name: nameShown(p), look: L, outfit: L.outfit, portrait: pi.portrait, pScale: pi.pScale, pX: pi.pX, pY: pi.pY, sub: subOf(p), col: st && st.met ? PP.bondColor(st.bond) : '#7a8aa8' }; };
   const subOf = (p) => p.kind === 'rival' ? `${(GK.TEAMS[p.school] || {}).name || ''} · #${p.d.num} ${p.d.pos}` : p.kind === 'seirin' ? `Seirin · #${p.d.num} ${p.d.pos} · ${p.d.year === 1 ? '1st' : '2nd'} year` : p.kind === 'staff' ? 'Seirin · coach' : p.kind === 'star' ? `${(GK.TEAMS[p.school] || {}).name || ''}` : p.kind === 'student' ? `${p.cls} · ${p.club}` : p.kind === 'teacher' ? 'teacher' : p.role || '';
   const greet = (p, first, rep) => {
     if (p.dog) return '*wags its tail and stares at you with Kuroko\'s eyes*';

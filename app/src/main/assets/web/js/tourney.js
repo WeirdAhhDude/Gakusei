@@ -36,6 +36,7 @@
   T.show = function () {
     const st = T.state(); if (!st) return T.setup(() => H().title());
     const E = st.entries, mineI = E.findIndex((e) => e.mine);
+    if (st.champion != null && E[st.champion].mine && GK.trophies) GK.trophies.unlock('champ');
     const col = (r) => (st.rounds[r] || []).map((g) => { const w = g.score ? (g.score[0] > g.score[1] ? g.a : g.b) : null; const row = (i, s) => `<div class="tb ${E[i].mine ? 'me' : ''} ${w === i ? 'w' : w != null ? 'l' : ''}"><i style="background:${defOf(E[i]).jersey};border-color:${defOf(E[i]).trim}"></i>${esc(E[i].name)}<b>${s == null ? '' : s}</b></div>`; return `<div class="tg">${row(g.a, g.score && g.score[0])}${row(g.b, g.score && g.score[1])}</div>`; }).join('');
     const next = T.nextGame(st);
     const card = H().modal(`<h2>🏆 Tournament</h2><p class="muted small">${st.mode}v${st.mode} · ${st.minutes} min${st.champion != null ? '' : ' · ' + ROUND[st.round]}</p>

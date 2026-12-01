@@ -217,6 +217,27 @@ Each call sends a small, compact prompt (who they are, where you are, a few rece
 
 **Why not give every student a brain?** Forty students thinking all the time would burn credits for nothing. Instead, the crowd is **simulated for free**: schedules, gossip groups, rumours that spread person to person, and reactions to what they witness. The AI only wakes up for the one person you're talking to. **Remember** turns a nobody into a real character with a written sheet, and only those get saved.
 
+## New in 0.8
+
+- **📚 Characters** (title): every official character, by school, all editable (look, traits, AI description, portrait, Zone song).
+  - New canon teams in quick play: Kirisaki Daiichi, Seihō, Shinkyō, Teikō, Vorpal Swords, Jabberwock.
+- **Physique** depends on physical stats and height: short and strong looks huge, tall and weak looks skinny.
+- **Kits:** light and dark versions of every team, swapped automatically on a colour clash.
+- **Live dead balls:** no teleporting after baskets and out-of-bounds. The inbounder walks the ball to the line, everyone else runs to their spots.
+- **Ⓐ (red):** tap to talk to the closest player (and whoever's near); hold to talk to everyone.
+- **Effort** per character, changing during the game. Lazy stars may show up late. Losing makes the hungry ones chase the Zone.
+- **NPCs walk up and talk to you** after big plays (posterized, ankles broken, a steal, high-fives, "pass the ball!").
+- **SP moves:**
+  - The cut-in freezes the game, and SPs leave eye-coloured afterimages.
+  - Full-Court Press locks you onto the ball handler.
+  - A smarter Direct Pass.
+- **Story:**
+  - Tennis courts and more clubs, a capped outdoor court, staggered arrivals.
+  - The pool gag, new minigames (sprints, count the passes, rhythm), varied classes and drills.
+  - Part-time jobs, student portraits for every boy and girl.
+- **🏅 Trophies** (title).
+- **Music:** shuffled playlists, a random Zone song, a compact song list.
+
 ## New in 0.7
 
 **Matches:**
@@ -416,6 +437,9 @@ The web game lives in `app/src/main/assets/web/` (plain JavaScript with no build
 | `js/story_people.js` | Everyone in the story: schedules, life on the map, relationships, traits in action, conversations with action codes, pickup games, the journal, phone contacts, the delinquent crews, crowds that follow you |
 | `js/story_events.js` | The event director (about 20 random and scheduled events), weather, the festival and fireworks, the streetball tournament |
 | `js/sp.js` | SP moves: the catalogue, cooldowns, effects, cut-ins, AI use |
+| `js/canon.js` | Every official character beyond Seirin and the Miracles, the canon teams, the character list, student portraits |
+| `js/match_life.js` | Effort, late arrivals, NPCs walking up to talk to you during games |
+| `js/trophies.js` | Achievements |
 | `js/tourney.js` | Quick-play tournaments: bracket, simulated games, saving |
 | `js/minigames.js` | The one-minute cognitive games (classes and practice drills) |
 | `js/cast.js` | Personality traits, the Seirin club, the other schools' stars, team kits, avatar/trait edits, rosters for the team picker |

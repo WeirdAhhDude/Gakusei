@@ -166,6 +166,7 @@
   }
   function helped(c, victim, n) {
     if (!victim) return;
+    GK.trophies && GK.trophies.unlock('brave');
     PP.bond(victim.id, 4 + n); PP.memory(victim.id, `${S().name} saved me from ${c.def.title.toLowerCase()}.`, 3);
     GK.rep.add(n, `stood up for ${victim.given}`, 'brave');
     PP.witness(`${S().name} stood up to the delinquents for ${victim.name}`, me().map, me().x, me().y, [victim], 10);
@@ -230,7 +231,7 @@
   }
   function declare(cc, text) {
     cc.send(text.toUpperCase());
-    const s = S(); s.flags.declaration = text;
+    const s = S(); s.flags.declaration = text; GK.trophies && GK.trophies.unlock('declare');
     PP.all().filter((p) => p.kind === 'student' || p.kind === 'seirin' || p.kind === 'teacher').forEach((p) => { if (p.met) PP.memory(p.id, `Heard ${s.name} shout from the roof: "${text}"`, 2); });
     s.rumors.push({ text: `the transfer student shouted from the roof: "${text}"`, day: s.day, heat: 3, known: PP.all().filter((p) => p.kind === 'student').map((p) => p.id) });
     GK.rep.add(2, 'declared a goal from the roof', 'bold');
@@ -368,7 +369,7 @@
     talk(c, p) {
       if (p !== c.data.who) return false;
       talk([p], [{ who: p.id, say: GK.pick(['Y-you came… I… I\'ve been watching you play since you transferred. I like you! Please go out with me!', 'Th-thank you for coming. I wrote that letter. I… really like you.']) }], [
-        { label: '💗 "…Yes."', fn: (cc) => { cc.send('…Yes. I\'d like that.'); const st = PP.ensure(p); st.label = 'dating'; PP.bond(p.id, 10); PP.memory(p.id, `${S().name} said YES behind the gym.`, 5); PP.witness(`${S().name} is going out with ${p.name}!`, me().map, me().x, me().y, [p], 12); setTimeout(() => EV.end('yes'), 2000); } },
+        { label: '💗 "…Yes."', fn: (cc) => { cc.send('…Yes. I\'d like that.'); const st = PP.ensure(p); st.label = 'dating'; GK.trophies && GK.trophies.unlock('dating'); PP.bond(p.id, 10); PP.memory(p.id, `${S().name} said YES behind the gym.`, 5); PP.witness(`${S().name} is going out with ${p.name}!`, me().map, me().x, me().y, [p], 12); setTimeout(() => EV.end('yes'), 2000); } },
         { label: '🙇 "I\'m sorry…"', fn: (cc) => { cc.send('I\'m really sorry… I can\'t.'); PP.bond(p.id, -2); PP.memory(p.id, `Confessed to ${S().name}. They turned me down gently.`, 4); setTimeout(() => EV.end('no'), 2000); } },
       ], 'BEHIND THE GYM');
     },
@@ -596,6 +597,34 @@
       say(ins, 'Uniform check! Collars closed, no dyed hair!', 3);
     },
     talk(c, p) { if (p.role !== 'disciplinary committee') return false; talk([p], [{ who: p.id, say: GK.pick(['Hmm… your hair — is that natural? Foreigners… right. Fine. Fix your collar.', 'You may pass. Don\'t run in the halls.']) }]); },
+  };
+  // ---- the swimming class… and the boys "peeking" through the pool fence
+  DEFS.poolPeek = {
+    title: 'Swimming class', mins: 18, daily: true,
+    desc: (c) => `A girls' swimming class is on at the pool, and ${c.data.boys.map((b) => b.given).join(', ')} are crouched at the pool fence "just looking". If anyone notices, it's over for them.`,
+    when: (C) => C.weekday && C.map === '1F' && (C.per === 'class' || C.per === 'class2') && !C.rain ? 1.2 : 0,
+    start(c) {
+      const st = PP.all().filter((p) => p.kind === 'student' && !p.inTalk && !p.follow && !p.gang);
+      const girls = pickN(st.filter((p) => p.gender === 'f'), 8), boys = pickN(st.filter((p) => p.gender === 'm' && (p.tone === 'airhead' || p.tone === 'delinquent' || GK.hasTrait(p.d, 'prankster') || GK.hasTrait(p.d, 'flirt') || Math.random() < 0.15)), 3);
+      if (girls.length < 4 || boys.length < 2) return false;
+      girls.forEach((g, i) => { g.map = '1F'; g.look = Object.assign({}, g.look, { outfit: null, jersey: '#1d2b5a', trim: '#1d2b5a', shorts: '#1d2b5a', num: '#1d2b5a', n: '' }); g._cv = null; g._swim = true; const x = 70 + (i % 4) * 5, y = i < 4 ? 12 : 17; stage(c, g, x, y, Math.PI / 2); });
+      boys.forEach((b, i) => { b.map = '1F'; stage(c, b, 61.6, 9 + i * 3.2, 0); });
+      c.data = { girls, boys }; c.marker = boys[0];
+      setTimeout(() => say(boys[0], 'Shh! Don\'t push!', 2.4), 1000); setTimeout(() => say(boys[1], 'I can\'t see anything from here…', 2.4), 2600);
+      toast('❗ Something suspicious is going on by the pool fence…', 3);
+    },
+    tick(c) {
+      if (c.data.caught || abs() - c.t0 < 9) return;
+      c.data.caught = true;
+      const g = GK.pick(c.data.girls); say(g, 'KYAAAA!! PERVERTS AT THE FENCE!!', 3); GK.emit('shake', 3);
+      c.data.boys.forEach((b, i) => setTimeout(() => { say(b, GK.pick(['RUN!!', 'It wasn\'t me!', 'I was looking at the WATER!']), 2); PP.runAway(b); }, 500 + i * 250));
+      const meNear = dist(me(), { x: 61.6, y: 12 }) < 6;
+      PP.witness(`${c.data.boys.map((b) => b.name).join(' and ')} got caught peeking at the girls' swimming class${meNear ? ` — and ${S().name} was right there with them` : ''}`, '1F', 70, 14, [], 40);
+      if (meNear) { GK.rep.add(-2, 'was caught by the pool fence during swimming class', 'pervert'); toast('😳 You were right there. Everyone saw you.', 3); }
+      setTimeout(() => { if (EV.cur === c) EV.end('caught'); }, 4000);
+    },
+    talk(c, p) { if (!c.data.boys.includes(p)) return false; talk(c.data.boys, [{ who: c.data.boys[0].id, say: 'Shhh! Get down, you\'re too tall! They\'ll see you!' }], [{ label: '🙈 Walk away', fn: (cc) => { cc.close(); EV.cur && (EV.cur.data.left = true); } }, { label: '📢 "Sensei! Over here!"', fn: (cc) => { cc.send('SENSEI! THERE ARE PEEPERS AT THE POOL!'); setTimeout(() => { GK.chat.close(); c.data.boys.forEach((b) => { PP.runAway(b); PP.bond(b.id, -4); }); GK.rep.add(1, 'reported the peepers', 'decent'); EV.end('reported'); }, 1200); } }]); },
+    end(c) { (c.data.girls || []).forEach((g) => { if (g._swim) { g.look = GK.lookWithEdits(g.id, g.baseLook); g._cv = null; g._swim = false; } }); },
   };
   // ---- a gaggle of fans spots you after a big game (rep-based)
   DEFS.fans = {

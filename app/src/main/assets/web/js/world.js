@@ -206,8 +206,12 @@
     b.area('Pool', 63, 1, 95, 25);
     // ---- the park, the pond and the shrine path
     b.fill(8, 10, 16, 16, T.water);
-    b.fill(4, 4, 22, 5, T.path); b.fill(12, 5, 13, 30, T.path); b.fill(4, 20, 22, 21, T.path); b.fill(12, 30, 13, 34, T.path);
-    b.area('Park', 2, 2, 24, 32);
+    b.fill(4, 4, 15, 5, T.path); b.fill(12, 5, 13, 30, T.path); b.fill(4, 20, 15, 21, T.path); b.fill(12, 30, 13, 34, T.path);
+    // ---- the TENNIS COURTS (the tennis club practises here after school)
+    b.fill(15, 3, 29, 31, T.concrete); b.put('tennis', 16.5, 5, 11, 24, { solid: false, keep: true }); b.put('fence2', 15, 3, 14, 0.4, { keep: true });
+    b.put('bench', 15.4, 29.6, 2, 0.6); b.put('bench', 25.6, 29.6, 2, 0.6);
+    b.area('Tennis courts', 15, 3, 29, 31);
+    b.area('Park', 2, 2, 15, 32);
     // ---- the clubhouse: kendo, art, literature, the student council
     b.room('Kendo dojo', 'dojo', 3, 34, 12, 46, 'S');
     b.room('Art club', 'art', 11, 34, 17, 46, 'S');
@@ -221,8 +225,8 @@
     for (let x = 41; x < 48; x++) b.set(x, SB.y1 - 1, T.tile); // the main doors (out of the genkan onto the courtyard)
     b.fill(45, 44, 48, 46, T.tile);
     // trees, benches, a fountain, vending machines, the gate, bike racks, a flagpole
-    [[4, 8], [6, 25], [18, 8], [20, 14], [18, 26], [3, 15], [22, 3], [28, 48], [34, 48], [66, 48], [72, 48], [28, 60], [72, 60], [41, 66], [55, 66], [41, 74], [55, 74], [41, 84], [60, 84], [8, 30], [1, 90], [86, 60], [60, 22], [28, 3], [60, 4], [27, 21]].forEach(([x, y], i) => b.put('tree', x, y, 1, 1, { tall: true, pink: i % 3 !== 2 }));
-    [[7, 22], [17, 22], [10, 9], [17, 17], [30, 52], [68, 52], [30, 57], [68, 57], [36, 60], [62, 60], [26, 66], [34, 66]].forEach(([x, y]) => b.put('bench', x, y, 2, 0.6));
+    [[4, 8], [6, 25], [3, 15], [28, 48], [34, 48], [66, 48], [72, 48], [28, 60], [72, 60], [41, 66], [55, 66], [41, 74], [55, 74], [41, 84], [60, 84], [8, 30], [1, 90], [86, 60], [60, 22], [60, 4]].forEach(([x, y], i) => b.put('tree', x, y, 1, 1, { tall: true, pink: i % 3 !== 2 }));
+    [[7, 22], [10, 9], [30, 52], [68, 52], [30, 57], [68, 57], [36, 60], [62, 60], [26, 66], [34, 66]].forEach(([x, y]) => b.put('bench', x, y, 2, 0.6));
     b.put('fountain', 48, 52, 4, 4); b.put('vending', 26, 45, 1, 0.9, { col: '#c8202c', vend: true }); b.put('vending', 27.1, 45, 1, 0.9, { col: '#2a6ae8', vend: true }); b.put('vending', 72.9, 45, 1, 0.9, { col: '#f4f4f4', vend: true });
     b.put('gatepost', 38.6, 89, 1.2, 2); b.put('gatepost', 56.2, 89, 1.2, 2); b.put('gatesign', 40, 89.4, 3.4, 0.8, { solid: false, keep: true });
     b.put('flagpole', 52.5, 64.5, 0.4, 0.4);
@@ -632,6 +636,7 @@
       case 'saisen': rr(x, X, Y, w, h, '#6a4020'); x.fillStyle = '#e8c040'; x.fillRect(X + 4, Y + 3, w - 8, 2); break;
       case 'lamp': x.fillStyle = '#4a4a52'; x.fillRect(X + 2, Y - 22, 2, 26); x.fillStyle = '#f4f0d0'; x.fillRect(X, Y - 24, 6, 3); break;
       case 'yatai': { rr(x, X, Y + 6, w, h - 6, '#a87848'); for (let k = 0; k < w; k += 6) { x.fillStyle = (k / 6) % 2 ? '#f4f4f4' : '#c8202c'; x.fillRect(X + k, Y, 6, 8); } x.font = 'bold 7px "Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fff8e0'; x.fillRect(X + 4, Y + 10, w - 8, 9); x.fillStyle = '#1a1a1a'; x.fillText(o.text || '', X + w / 2, Y + 15); x.fillStyle = '#d82a2a'; x.fillRect(X - 3, Y + 2, 4, 6); x.fillRect(X + w - 1, Y + 2, 4, 6); break; }
+      case 'tennis': { x.fillStyle = '#3a8a5a'; x.fillRect(X - 8, Y - 8, w + 16, h + 16); x.fillStyle = '#2f7a9a'; x.fillRect(X, Y, w, h); x.strokeStyle = 'rgba(255,255,255,0.95)'; x.lineWidth = 1; x.strokeRect(X + 0.5, Y + 0.5, w, h); const sx = w * 0.125; x.beginPath(); x.moveTo(X + sx, Y); x.lineTo(X + sx, Y + h); x.moveTo(X + w - sx, Y); x.lineTo(X + w - sx, Y + h); x.moveTo(X + sx, Y + h * 0.23); x.lineTo(X + w - sx, Y + h * 0.23); x.moveTo(X + sx, Y + h * 0.77); x.lineTo(X + w - sx, Y + h * 0.77); x.moveTo(X + w / 2, Y + h * 0.23); x.lineTo(X + w / 2, Y + h * 0.77); x.stroke(); x.fillStyle = '#e8e8e8'; x.fillRect(X - 6, Y + h / 2 - 1, w + 12, 2); x.fillStyle = '#4a4a4a'; x.fillRect(X - 7, Y + h / 2 - 4, 2, 6); x.fillRect(X + w + 5, Y + h / 2 - 4, 2, 6); break; }
       case 'pole': x.fillStyle = '#8a8478'; x.fillRect(X + 2, Y - 40, 3, 44); x.fillStyle = '#6a6458'; x.fillRect(X - 4, Y - 36, 15, 2); x.fillRect(X - 2, Y - 30, 11, 2); x.fillStyle = '#5a5e62'; x.fillRect(X + 5, Y - 26, 5, 6); x.fillStyle = '#e8d040'; x.fillRect(X + 2, Y - 6, 3, 1); x.fillStyle = '#1a1a1a'; x.fillRect(X + 2, Y - 5, 3, 1); break;
       case 'scramble': { // diagonal zebras across the intersection + the usual ones around it
         x.save(); x.beginPath(); x.rect(X, Y, w, h); x.clip(); x.strokeStyle = 'rgba(240,240,240,0.85)'; x.lineWidth = 5; x.setLineDash([4, 5]);

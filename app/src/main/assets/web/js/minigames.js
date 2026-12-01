@@ -8,7 +8,7 @@
   const MG = (GK.mini = {});
   const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
   const esc = GK.esc;
-  MG.KINDS = { math: 'Mental math', memory: 'Flash memory', eagle: 'Eagle Eye', react: 'The whistle', plays: 'Play sequence', stroop: 'Colour words' };
+  MG.KINDS = { math: 'Mental math', memory: 'Flash memory', eagle: 'Eagle Eye', react: 'The whistle', plays: 'Play sequence', stroop: 'Colour words', mash: 'Suicide sprints', count: 'Count the passes', rhythm: 'Footwork rhythm' };
   MG.active = false;
   MG.run = function (kind, opts, done) {
     const secs = MG.testSecs || opts.secs || 60;
@@ -42,6 +42,9 @@
     react: 'Wait for GREEN, then tap as fast as you can. Tapping early costs you.',
     plays: 'Watch the play (arrows), then repeat it in order. One more step every round.',
     stroop: 'Tap the colour of the INK — not the word you read.',
+    mash: 'Riko\'s suicides: hammer the button to run each lap before her whistle. Keep the pace!',
+    count: 'Watch the WHITE team pass the ball. How many passes? (Ignore the black team.)',
+    rhythm: 'Tap when the ring closes on the circle. Footwork is rhythm.',
   };
   const GAMES = {};
   // ---------------------------------------------------------------- mental math
@@ -160,5 +163,46 @@
     const next = () => { const word = GK.randi(0, 4); ink = GK.randi(0, 4); if (Math.random() < 0.75 && ink === word) ink = (ink + 1) % 5; w.textContent = COLS[word][0]; w.style.color = COLS[ink][1]; };
     C.body.querySelectorAll('.mgCols button').forEach((b) => (b.onpointerdown = (e) => { e.preventDefault(); if (C.ended()) return; const ok = +b.dataset.k === ink; C.add(ok ? 1 : 0, 1); C.flash(ok); next(); }));
     next();
+  };
+
+  // ---------------------------------------------------------------- suicide sprints (mash)
+  GAMES.mash = (C) => {
+    C.body.innerHTML = `<div class="mgMash"><div class="mgLap">Lap 1</div><div class="mgRun"><i></i></div><button class="mgTap">RUN!</button></div>`;
+    const lapEl = C.body.querySelector('.mgLap'), bar = C.body.querySelector('.mgRun i'), btn = C.body.querySelector('.mgTap');
+    let lap = 1, prog = 0, lapT = performance.now();
+    const need = () => 10 + lap * 2;
+    btn.onpointerdown = (e) => { e.preventDefault(); if (C.ended()) return; prog++; bar.style.width = Math.min(100, prog / need() * 100) + '%';
+      if (prog >= need()) { const secs = (performance.now() - lapT) / 1000, ok = secs < 2.6 + lap * 0.35; C.add(ok ? 1 : 0.4, 1); C.flash(ok); lap++; prog = 0; lapT = performance.now(); lapEl.textContent = 'Lap ' + lap; bar.style.width = '0%'; } };
+  };
+  // ---------------------------------------------------------------- count the passes (the famous attention test)
+  GAMES.count = (C) => {
+    C.body.innerHTML = `<canvas class="mgCv" width="300" height="200"></canvas><div class="mgAns"></div>`;
+    const cv = C.body.querySelector('canvas'), x = cv.getContext('2d'), ans = C.body.querySelector('.mgAns');
+    const round = () => {
+      if (C.ended()) return;
+      const dots = Array.from({ length: 6 }, (_, i) => ({ x: 40 + Math.random() * 220, y: 30 + Math.random() * 140, vx: (Math.random() - 0.5) * 80, vy: (Math.random() - 0.5) * 80, w: i < 3 }));
+      const balls = [{ team: true, from: 0, to: 1, t: 0 }, { team: false, from: 3, to: 4, t: 0.5 }];
+      let passes = 0, t0 = performance.now(), last = t0; const dur = 7000 + Math.random() * 2000; ans.innerHTML = '';
+      const frame = (now) => {
+        if (C.ended()) return; const dt = (now - last) / 1000; last = now;
+        dots.forEach((d) => { d.x += d.vx * dt; d.y += d.vy * dt; if (d.x < 14 || d.x > 286) d.vx *= -1; if (d.y < 14 || d.y > 186) d.vy *= -1; });
+        x.fillStyle = '#2a2a30'; x.fillRect(0, 0, 300, 200);
+        dots.forEach((d) => { x.fillStyle = d.w ? '#f4f4f4' : '#111'; x.strokeStyle = '#888'; x.beginPath(); x.arc(d.x, d.y, 9, 0, 7); x.fill(); x.stroke(); });
+        balls.forEach((b) => { b.t += dt * 1.3; if (b.t >= 1) { b.t = 0; if (b.team) passes++; b.from = b.to; const pool = b.team ? [0, 1, 2] : [3, 4, 5]; b.to = pool.filter((k) => k !== b.from)[Math.floor(Math.random() * 2)]; } const a = dots[b.from], c = dots[b.to], k = Math.max(0, b.t); x.fillStyle = b.team ? '#e8702a' : '#7a7a90'; x.beginPath(); x.arc(a.x + (c.x - a.x) * k, a.y + (c.y - a.y) * k - Math.sin(k * Math.PI) * 14, 4, 0, 7); x.fill(); });
+        if (now - t0 < dur) requestAnimationFrame(frame);
+        else { x.fillStyle = 'rgba(0,0,0,0.6)'; x.fillRect(0, 0, 300, 200); const opts = GK.shuffle([passes, passes + 1, Math.max(0, passes - 1), passes + 2]); ans.innerHTML = opts.map((n) => `<button data-n="${n}">${n}</button>`).join(''); ans.querySelectorAll('button').forEach((bt) => (bt.onpointerdown = (e) => { e.preventDefault(); const ok = +bt.dataset.n === passes; C.add(ok ? 1 : 0, 1); C.flash(ok); setTimeout(round, 300); })); }
+      };
+      requestAnimationFrame(frame);
+    };
+    round();
+  };
+  // ---------------------------------------------------------------- footwork rhythm
+  GAMES.rhythm = (C) => {
+    C.body.innerHTML = `<div class="mgRh"><div class="mgRing"></div><div class="mgCore"></div></div><button class="mgTap">STEP</button>`;
+    const ring = C.body.querySelector('.mgRing'), btn = C.body.querySelector('.mgTap');
+    let t0 = performance.now(), per = 1100, hit = false;
+    const loop = (now) => { if (C.ended()) return; let k = ((now - t0) % per) / per; if (now - t0 >= per && !hit && ((now - t0) % per) < 40) { C.add(0, 1); C.flash(false); } if (((now - t0) % per) < 30) hit = false; ring.style.transform = `translate(-50%,-50%) scale(${2.4 - k * 1.6})`; requestAnimationFrame(loop); };
+    requestAnimationFrame(loop);
+    btn.onpointerdown = (e) => { e.preventDefault(); if (C.ended() || hit) return; const k = ((performance.now() - t0) % per) / per, err = Math.abs(2.4 - k * 1.6 - 1); hit = true; const ok = err < 0.16; C.add(ok ? 1 : err < 0.3 ? 0.5 : 0, 1); C.flash(ok); if (ok) per = Math.max(620, per - 25); };
   };
 })(window.GK);

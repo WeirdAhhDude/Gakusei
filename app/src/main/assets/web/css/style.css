@@ -760,3 +760,20 @@ textarea { width: 100%; font-family: inherit; font-size: 14px; padding: 8px; bor
 
 /* 0.8 — the red Ⓐ (talk to whoever's closest) */
 #btnTalk { background: #c8202c !important; color: #fff !important; border-color: #7a0f16 !important; border-radius: 50%; box-shadow: 0 2px 0 #5a0a10, 0 0 0 2px rgba(255,255,255,0.25); }
+
+/* 0.8 — new minigames */
+.mgMash { display: flex; flex-direction: column; align-items: center; gap: 10px; } .mgLap { font-weight: 900; font-size: 18px; }
+.mgRun { width: 80%; height: 14px; border: 2px solid #1a1a1a; background: #fff; } .mgRun i { display: block; height: 100%; width: 0; background: #b8232f; }
+.mgTap { width: 70%; padding: 18px 0; font-size: 22px; font-weight: 900; background: #b8232f; color: #fff; border: 3px solid #1a1a1a; touch-action: manipulation; }
+.mgCv { display: block; margin: 0 auto; width: 300px; height: 200px; border: 2px solid #1a1a1a; }
+.mgAns { display: flex; justify-content: center; gap: 8px; margin-top: 8px; min-height: 40px; } .mgAns button { width: 52px; height: 40px; font-size: 18px; font-weight: 900; }
+.mgRh { position: relative; width: 220px; height: 220px; margin: 0 auto 10px; } .mgCore { position: absolute; left: 50%; top: 50%; width: 80px; height: 80px; margin: -40px 0 0 -40px; border-radius: 50%; background: #b8232f; }
+.mgRing { position: absolute; left: 50%; top: 50%; width: 80px; height: 80px; border-radius: 50%; border: 4px solid #1a1a1a; }
+
+.sprow { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid rgba(0,0,0,0.12); } .sprow img { width: 44px; height: 44px; object-fit: cover; object-position: top; background: #d8d2c4; } .sprow b { flex: 1; }
+.row2 .clq { margin: 2px 0 6px; flex: 1; }
+
+.row2 #tTro { flex: 0 0 48px; }
+.trl { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; max-height: 56vh; overflow-y: auto; }
+.tr { display: grid; grid-template-columns: 24px 1fr; grid-template-rows: auto auto; column-gap: 4px; padding: 4px; border: 1px solid rgba(0,0,0,0.12); opacity: 0.55; font-size: 11px; }
+.tr.on { opacity: 1; background: rgba(232,184,48,0.18); } .tr span { grid-row: span 2; font-size: 16px; } .tr small { font-size: 9.5px; color: #555; }

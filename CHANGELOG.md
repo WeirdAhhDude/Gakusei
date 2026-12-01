@@ -1,5 +1,71 @@
 # Changelog
 
+## 0.8.0: Every official character, live dead balls, effort, NPCs who talk to you
+
+### Characters
+
+- **📚 Character list** (title screen): every official Kuroko no Basuke character, by school, searchable. Tap anyone to change their look, traits, the description the AI reads, their portrait or their Zone song. Changes apply in every mode.
+  - New this version:
+    - The rest of Kaijō, Shūtoku, Tōō, Yōsen and Rakuzan (the Uncrowned Kings included).
+    - Kirisaki Daiichi (Hanamiya), Seihō, Shinkyō (Papa), Ogiwara, Haizaki, Nijimura.
+    - Jabberwock (Nash, Silver).
+    - Alex, Kagetora and the coaches.
+  - **New teams in quick play:** Kirisaki Daiichi, Seihō, Shinkyō, Teikō (the Miracles in middle school), Vorpal Swords, Jabberwock.
+- **Physique follows physical stats and height:** a strong, short player looks huge; the same strength on a 2 m frame looks athletic; a weak, tall player looks skinny. Kagami, Aomine and Kiyoshi got their canon strength.
+- **🖼 Student portraits:** import one picture for every boy and one for every girl at school (in the story menu or the character list). A portrait you give someone personally still wins.
+- **Kits:** every team has a light and a dark kit; when the colours clash (white vs white, black vs black) the visitors change.
+
+### Matches
+
+- **Live dead balls:** after a basket or an out-of-bounds, nobody teleports.
+  - The inbounder picks up the ball and walks it to the line; his teammates head up the court and the other team runs back.
+  - The 5 seconds start once he's at the line.
+  - In 3-on-3, after a basket the defence takes the ball under the rim and has to clear it past the arc.
+- **The red Ⓐ:** tap it to talk to whoever is closest (anyone standing near is in the conversation too); hold it to talk to everyone on the floor.
+- **Effort:**
+  - Every player has an effort level from their character: workhorses give everything, lazy geniuses coast.
+  - It changes during the game: behind on the scoreboard, competitive players dig in; at crunch time everyone tightens up; with a big lead, the proud ones relax.
+  - High effort means faster feet, harder defence and more adrenaline. Players who can reach the Zone start hunting for it ("…fine. I'll get serious.").
+  - **Lazy stars can show up late** (Aomine…) and walk in a few minutes into the game.
+- **NPCs come and talk to you:**
+  - Posterize the other team's top scorer and he walks up after the play ("Don't get the idea you're better than me"), then steps up his game.
+  - Same if you break someone's ankles or steal from them.
+  - Teammates come for a high-five, thank you for an assist, or tell you to pass the ball after three misses.
+  - Shy players apologise instead. With the AI on, it writes the lines. Tap Ⓐ right after to answer.
+- **SP moves:**
+  - The game freezes during the cut-in.
+  - Every SP leaves afterimages in the user's eye colour.
+  - Full-Court Press now steers you onto the ball handler (push the stick to take over).
+  - Direct Pass only fires when it creates a real chance: it never just bounces the ball back to whoever passed it.
+- **Quick play and tournaments:** you start with a decent standing, so teammates do pass to you.
+- **Music:**
+  - Songs play shuffled (every song before any repeats).
+  - Your Zone song can be 🎲 random.
+  - The music list is compact (one line per song).
+
+### Story
+
+- **The school:**
+  - Tennis courts with the tennis club.
+  - Soccer and baseball clubs on the field.
+  - Morning practice before class.
+  - Only about five people at the outdoor court at a time.
+  - Students arrive between 7:05 and 8:15, most through the front gate (spread out), cyclists through the bike lot.
+- **Classes and practice:**
+  - A different subject every period (P.E., music and ethics added), never the same game twice in a row.
+  - Three new minigames: suicide sprints, count the passes, footwork rhythm.
+  - Practice drills change every day.
+- **More life:**
+  - The swimming class and the boys "peeking" through the pool fence (don't stand next to them).
+  - Teachers yell at you for running in the halls.
+  - Kagami's tower of burgers, Kuroko's vanilla shake.
+  - Bumping into someone makes them flash white and stagger back.
+- **Part-time jobs:** a shift at Maji Burger (11:00–21:00) or a night shift at the konbini (from 20:00). Paid by how well it went.
+
+### New: 🏅 Trophies
+
+- 20 achievements across quick play, tournaments and the story (first dunk, poster, ankle breaker, the Zone, champions, beating Jabberwock, the rooftop declaration, the pickpocket, the festival goldfish…).
+
 ## 0.7.0: SP moves, tournaments, a living Tokyo, events and delinquents
 
 ### Matches

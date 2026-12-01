@@ -294,7 +294,7 @@
     const card = H.modal(`<div class="ttl"><div class="logo">学生<span>GAKUSEI</span></div><div class="muted">光陽学園 · ${esc(GK.myLook().name)} · v${GK.VERSION}</div></div>
       <button class="btn big school" id="tSchool">📖 Story</button>
       <button class="btn big" id="tGo">🏀 Quick match ▶</button>
-      <div class="row2"><button class="btn ghost" id="tTour">🏆 Tournament${GK.tourney.state() && GK.tourney.state().champion == null ? ' (continue)' : ''}</button><button class="btn ghost" id="tChars">📚 Characters</button></div>
+      <div class="row2"><button class="btn ghost" id="tTour">🏆 Tournament${GK.tourney.state() && GK.tourney.state().champion == null ? ' (continue)' : ''}</button><button class="btn ghost" id="tChars">📚 Characters</button><button class="btn ghost" id="tTro">🏅</button></div>
       <div class="qm"><div class="row wrap" id="tMode">${[1, 2, 3, 4, 5].map((n) => `<button class="chip2 ${ST.mode === n ? 'sel' : ''}" data-v="${n}">${n}v${n}</button>`).join('')}</div>
       <div class="row wrap" id="tMin">${[1, 2, 3, 5].map((n) => `<button class="chip2 ${ST.minutes === n ? 'sel' : ''}" data-v="${n}">${n} min</button>`).join('')}</div>
       <div class="row wrap" id="tDiff">${['easy', 'normal', 'hard'].map((n) => `<button class="chip2 ${ST.difficulty === n ? 'sel' : ''}" data-v="${n}">${n}</button>`).join('')}</div>
@@ -310,6 +310,7 @@
     ['tHome', 'tAway', 'tCourt'].forEach((id, i) => (card.querySelector('#' + id).onchange = (e) => { ST[['homeTeam', 'awayTeam', 'court'][i]] = e.target.value; GK.saveSettings(); }));
     card.querySelector('#tGo').onclick = () => { H.close(); GK.audio && GK.audio.unlock(); GK.mode = 'match'; GK.start({ mode: ST.mode, minutes: ST.minutes, difficulty: ST.difficulty, homeTeam: ST.homeTeam || 'home', awayTeam: ST.awayTeam || 'away', court: ST.court && ST.court !== 'arena' ? ST.court : null }); };
     card.querySelector('#tChars').onclick = () => GK.charList(() => H.title());
+    card.querySelector('#tTro').onclick = () => GK.trophies.show(() => H.title());
     card.querySelector('#tTour').onclick = () => { GK.audio && GK.audio.unlock(); if (GK.tourney.state()) GK.tourney.show(); else GK.tourney.setup(() => H.title()); };
     card.querySelector('#tSchool').onclick = () => { H.close(); GK.audio && GK.audio.unlock(); (GK.story ? GK.story.slots() : GK.school.start()); };
     card.querySelector('#tChar').onclick = () => H.customize(H.title);

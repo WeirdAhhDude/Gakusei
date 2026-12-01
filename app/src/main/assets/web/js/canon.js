@@ -101,6 +101,19 @@
   };
   GK.TEAM_CHOICES = GK.TEAM_CHOICES.concat([['Kirisaki Daiichi (Hanamiya)', 'kirisaki'], ['Seihō (Iwamura)', 'seiho'], ['Shinkyō (Papa)', 'shinkyo'], ['Teikō (the Miracles, middle school)', 'teiko'], ['Vorpal Swords (dream team)', 'vorpal'], ['Jabberwock (Nash, Silver)', 'jabberwock']]);
 
+  // ================================================================ one portrait for every boy / every girl at school
+  // (students without a portrait of their own use it; giving someone their own portrait still wins)
+  GK.studentPortraits = function (back) {
+    const H = GK.hud;
+    const row = (id, label) => `<div class="sprow" data-id="${id}"><img src="${GK.portraits[id] || ''}" ${GK.portraits[id] ? '' : 'style="visibility:hidden"'}><b>${label}</b><label class="btn small ghost">Import<input type="file" accept="image/*" hidden></label><button class="btn small ghost" data-clr>Clear</button></div>`;
+    const card = H.modal(`<h2>🖼 Student portraits</h2><p class="muted small">One picture for every male student and one for every female student in the story — used in conversations for anyone who doesn't have a portrait of their own (a portrait you give someone personally always wins, and you can remove it from their info to go back).</p>${row('_students_m', 'Boys')}${row('_students_f', 'Girls')}<div class="row end"><button class="btn" data-back id="spOk">Done</button></div>`);
+    card.querySelectorAll('.sprow').forEach((r) => {
+      const id = r.dataset.id, img = r.querySelector('img');
+      r.querySelector('input').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { const url = await GK.readPicture(f); GK.portraits[id] = url; await GK.idb.set('portrait_' + id, url); img.src = url; img.style.visibility = ''; H.toast('Saved'); } catch (err) { H.toast('Could not read that picture'); } };
+      r.querySelector('[data-clr]').onclick = async () => { delete GK.portraits[id]; await GK.idb.del('portrait_' + id); img.style.visibility = 'hidden'; };
+    });
+    card.querySelector('#spOk').onclick = back;
+  };
   // ================================================================ THE CHARACTER LIST (title → 📚)
   const SCHOOLS = [['seirin', 'Seirin'], ['kaijo', 'Kaijō'], ['shutoku', 'Shūtoku'], ['too', 'Tōō'], ['yosen', 'Yōsen'], ['rakuzan', 'Rakuzan'], ['kirisaki', 'Kirisaki Daiichi'], ['seiho', 'Seihō'], ['shinkyo', 'Shinkyō'], ['other', 'Teikō & others'], ['jabberwock', 'Jabberwock'], ['shohoku', 'Shōhoku (guests)']];
   const groupOf = (d) => (['meiko', 'fukuda', 'teiko', 'street'].includes(d.school) ? 'other' : d.school || 'other');
@@ -119,7 +132,7 @@
     const H = GK.hud, esc = GK.esc, all = GK.everyone();
     let tab = 'seirin', q = '';
     const card = H.modal(`<h2>📚 Characters</h2><p class="muted small">Every official character. Tap one to see them and change anything — looks, traits, the description the AI reads, a portrait, their Zone song. Changes apply in every mode.</p>
-      <input id="clQ" class="clq" placeholder="Search a name…"><div class="cltabs">${SCHOOLS.map(([k, l]) => `<button data-k="${k}" class="${k === tab ? 'on' : ''}">${esc(l)}</button>`).join('')}</div><div class="cllist"></div>
+      <div class="row2"><input id="clQ" class="clq" placeholder="Search a name…"><button class="btn small ghost" id="clSP">🖼 Students</button></div><div class="cltabs">${SCHOOLS.map(([k, l]) => `<button data-k="${k}" class="${k === tab ? 'on' : ''}">${esc(l)}</button>`).join('')}</div><div class="cllist"></div>
       <div class="row end"><button class="btn" data-back id="clOk">Done</button></div>`, 'wide');
     const list = card.querySelector('.cllist');
     const draw = () => {
@@ -135,6 +148,7 @@
     card.querySelectorAll('.cltabs button').forEach((b) => (b.onclick = () => { tab = b.dataset.k; q = ''; card.querySelector('#clQ').value = ''; card.querySelectorAll('.cltabs button').forEach((x) => x.classList.toggle('on', x === b)); draw(); }));
     card.querySelector('#clQ').oninput = (e) => { q = e.target.value.trim().toLowerCase(); draw(); };
     card.querySelector('#clOk').onclick = back;
+    card.querySelector('#clSP').onclick = () => GK.studentPortraits(() => GK.charList(back));
     draw();
   };
 })(window.GK);

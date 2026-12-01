@@ -157,10 +157,17 @@
   ST.fade = fade;
 
   // ---------------------------------------------------------------- class (a cognitive game, then the bell)
-  const SUBJECTS = [['Mathematics', 'math', 'Takeda-sensei'], ['English', 'stroop', 'Ms. Ogura'], ['Japanese', 'memory', 'Kobayashi-sensei'], ['History', 'plays', 'Mr. Hirano'], ['Physics', 'eagle', 'Dr. Sakai'], ['Biology', 'react', 'Ms. Fujii']];
+  const SUBJECTS = [['Mathematics', 'math', 'Takeda-sensei'], ['English', 'stroop', 'Ms. Ogura'], ['Japanese', 'memory', 'Kobayashi-sensei'], ['History', 'plays', 'Mr. Hirano'], ['Physics', 'eagle', 'Dr. Sakai'], ['Biology', 'react', 'Ms. Fujii'], ['P.E.', 'mash', 'Coach Ōno'], ['Music', 'rhythm', 'Ms. Kanda'], ['Ethics', 'count', 'Kamiya-sensei']];
+  // a different subject every period (never the same game twice in a row)
+  function subjectFor(S, part) {
+    const r = GK.seeded((S.seed || 1) + S.day * 97 + (part === 'pm' ? 13 : 0));
+    let k = Math.floor(r() * SUBJECTS.length);
+    if (SUBJECTS[k][1] === S.lastClassKind) k = (k + 1 + Math.floor(r() * (SUBJECTS.length - 1))) % SUBJECTS.length;
+    return SUBJECTS[k];
+  }
   ST.classSession = function (part) {
     const S = ST.S, d = S.done[S.day]; d[part] = true;
-    const subj = SUBJECTS[(S.day * 3 + (part === 'pm' ? 1 : 0)) % SUBJECTS.length];
+    const subj = subjectFor(S, part); S.lastClassKind = subj[1];
     const late = part === 'am' ? S.t > 8 * 60 + 45 : S.t > 13 * 60 + 25;
     GK.paused = true;
     const card = GK.hud.modal(`<h2>📚 ${subj[0]}</h2><p class="muted">${esc(subj[2])} · Class ${ST.YOUR_CLASS}${late ? ' · <b>you\'re late</b>' : ''}</p><p>${late ? `"${GK.pick(['You\'re late. Sit down.', 'Nice of you to join us.', 'Again? Sit.'])}"` : `"${GK.pick(['Alright, settle down.', 'Eyes on the board.', 'Pop quiz! Don\'t groan.'])}"`}</p><p class="small">Class is a one-minute game (${esc(GK.mini.KINDS[subj[1]])}). Do well and people notice; after the bell it's ${part === 'am' ? 'lunch' : 'free time'}.</p><div class="row end"><button class="btn" id="clGo">Start ▶</button></div>`, 'wide');
@@ -230,7 +237,7 @@
     return `🏀 Talk to Riko to start · she starts in ${Math.max(0, Math.ceil(30 - (S.t - d.readyAt)))} min`;
   };
   // ---------------------------------------------------------------- practice: Riko's drills (two cognitive games), then a scrimmage
-  const DRILLS = [['eagle', 'Eagle Eye drill', '"Track the ball. Izuki-kun does this in his sleep."'], ['react', 'Whistle starts', '"First step wins the game. Go on the whistle!"'], ['plays', 'Set plays', '"Memorise the play — if you mess it up, laps!"'], ['memory', 'Floor reading', '"Where were the defenders? Show me."'], ['math', 'Clock math', '"Score, time, fouls — do the math in your head. Fast!"']];
+  const DRILLS = [['eagle', 'Eagle Eye drill', '"Track the ball. Izuki-kun does this in his sleep."'], ['react', 'Whistle starts', '"First step wins the game. Go on the whistle!"'], ['plays', 'Set plays', '"Memorise the play — if you mess it up, laps!"'], ['memory', 'Floor reading', '"Where were the defenders? Show me."'], ['math', 'Clock math', '"Score, time, fouls — do the math in your head. Fast!"'], ['mash', 'Suicides', '"Baseline to baseline. Under the time or we do it again!"'], ['count', 'Court vision', '"Count the passes. Eyes EVERYWHERE!"'], ['rhythm', 'Ladder footwork', '"Stay on the beat — footwork is rhythm!"']];
   ST.training = function (o = {}) {
     const S = ST.S, d = S.done[S.day] = S.done[S.day] || {}; if (d.train) return; d.train = true;
     if (GK.chat.active) GK.chat.close();
@@ -246,7 +253,7 @@
     GK.people.converse([riko].concat(team.slice(0, 3)), { title: 'PRACTICE', meet: true, opener, freeze: true, quick: [{ label: 'Let\'s go ▶', cls: 'go', fn: (c) => c.close() }], onClose: () => runDrills(first) });
   };
   function runDrills(first) {
-    const S = ST.S, pick = GK.shuffle(DRILLS.slice()).slice(0, 2);
+    const S = ST.S, last = S.lastDrills || [], pick = GK.shuffle(DRILLS.filter((d) => !last.includes(d[0]))).slice(0, 2); S.lastDrills = pick.map((d) => d[0]);
     let total = 0;
     const one = (i) => {
       if (i >= pick.length) return scrimmage(first, total / pick.length);
@@ -395,8 +402,8 @@
     return best;
   }
   const SHOP = {
-    burger: [['🍔 Teriyaki burger', 400, 20], ['🥤 Vanilla shake', 250, 8], ['🍟 Fries', 200, 6], ['🍔×10 The Kagami special', 4000, 60]],
-    konbini: [['🍙 Onigiri', 150, 6], ['🥛 Milk', 120, 4], ['🍫 Snacks', 200, 5], ['🧃 Sports drink', 160, 7]],
+    burger: [['💼 Work a shift (2 h)', 0, 0], ['🍔 Teriyaki burger', 400, 20], ['🥤 Vanilla shake', 250, 8], ['🍟 Fries', 200, 6], ['🍔×10 The Kagami special', 4000, 60]],
+    konbini: [['💼 Night shift (2 h)', 0, 0], ['🍙 Onigiri', 150, 6], ['🥛 Milk', 120, 4], ['🍫 Snacks', 200, 5], ['🧃 Sports drink', 160, 7]],
     ramen: [['🍜 Shoyu ramen', 800, 30], ['🥟 Gyoza', 400, 10]],
     cafe: [['☕ Coffee', 380, 5], ['🍰 Cake', 520, 12]],
     sports: [['🏀 New ball', 3500, 0], ['👟 Shoes (look cool)', 12000, 0], ['🩹 Tape & ice', 600, 25]],
@@ -418,7 +425,18 @@
       const list = SHOP[o.shop] || []; GK.paused = true;
       const card = GK.hud.modal(`<h2>${esc(WD.get(ST.me.map).name)}</h2><p class="muted small">You have ¥${S.money}</p><div class="col">${list.map(([n, c, hp], i) => `<button class="btn ghost" data-i="${i}">${esc(n)} <small>¥${c}</small></button>`).join('')}<button class="btn" data-back id="shOk">Done</button></div>`);
       card.querySelectorAll('[data-i]').forEach((b) => (b.onclick = () => {
-        const [n, c, hp] = list[+b.dataset.i]; if (S.money < c) return GK.emit('toast', 'Not enough money');
+        const [n, c, hp] = list[+b.dataset.i];
+        if (n.startsWith('💼')) { // a part-time job: a quick shift (the rhythm game), paid by how well it went
+          const night = o.shop === 'konbini'; if ((night && S.t < 20 * 60 && S.t > 6 * 60) || (!night && (S.t < 11 * 60 || S.t > 21 * 60))) return GK.emit('toast', night ? 'Night shifts start at 20:00' : 'Shifts run 11:00–21:00', 2.4);
+          GK.hud.close();
+          GK.mini.run(night ? 'react' : 'rhythm', { title: night ? 'Konbini night shift' : 'Maji Burger shift', sub: night ? 'Scan on green — the drunk salarymen are watching' : 'Flip, wrap, serve — stay on the beat', secs: 40 }, (f) => {
+            const pay = Math.round((night ? 2000 : 1800) + f * 1400); S.money += pay; S.t += 120; GK.trophies && GK.trophies.unlock('worker');
+            GK.emit('toast', `💴 Shift done: +¥${pay}${f > 0.8 ? ' — the manager loves you' : ''}`, 3); if (f < 0.3) GK.people.witnessHere(`${S.name} messed up an entire shift at ${night ? 'the konbini' : 'Maji Burger'}`);
+            GK.paused = false; ST.save();
+          });
+          return;
+        }
+        if (S.money < c) return GK.emit('toast', 'Not enough money');
         S.money -= c; if (hp) GK.fight.heal(hp); S.t += o.shop === 'ramen' ? 25 : 8; S.inv.push(n); if (S.inv.length > 30) S.inv.shift();
         GK.emit('sfx', 'catch'); GK.emit('toast', `${n} — ¥${c}`, 2); card.querySelector('.muted').textContent = `You have ¥${S.money}`;
         if (o.shop === 'karaoke') { GK.hud.close(); GK.paused = false; GK.people.karaoke(); }
@@ -491,10 +509,11 @@
     const S = ST.S, R = S.radar;
     const card = GK.hud.modal(`<h2>Story · slot ${S.slot}</h2><p class="muted small">${esc(ST.when())} · ¥${S.money} · rep ${Math.round(GK.rep.score())}</p>
       <div class="sradar"><canvas width="300" height="300" style="width:150px;height:150px"></canvas><small>Your stats are yours to set (Your character → radar).<br>${GK.RADAR.map(([k, l]) => `${l} ${Math.round(R[k])}`).join(' · ')}</small></div>
-      <div class="col"><button class="btn" id="smRes">Resume</button><button class="btn ghost" id="smChar">Your character</button><button class="btn ghost" id="smMus">Music</button><button class="btn ghost" id="smAI">AI settings</button><button class="btn ghost" id="smSave">💾 Save & backup</button><button class="btn ghost" id="smQuit">Save & quit to title</button></div>`);
+      <div class="col"><button class="btn" id="smRes">Resume</button><button class="btn ghost" id="smChar">Your character</button><button class="btn ghost" id="smSP">🖼 Student portraits</button><button class="btn ghost" id="smMus">Music</button><button class="btn ghost" id="smAI">AI settings</button><button class="btn ghost" id="smSave">💾 Save & backup</button><button class="btn ghost" id="smQuit">Save & quit to title</button></div>`);
     const cv = card.querySelector('canvas'), x = cv.getContext('2d'); x.setTransform(2, 0, 0, 2, 0, 0); GK.hud.drawRadar({ getContext: () => x, width: 150, height: 150 }, R, '#c8202c');
     card.querySelector('#smRes').onclick = () => { GK.hud.close(); GK.paused = false; };
     card.querySelector('#smChar').onclick = () => GK.hud.customize(ST.menu);
+    card.querySelector('#smSP').onclick = () => GK.studentPortraits(ST.menu);
     card.querySelector('#smMus').onclick = () => GK.hud.music ? GK.hud.music(ST.menu) : null;
     card.querySelector('#smAI').onclick = () => GK.hud.aiSettings ? GK.hud.aiSettings(ST.menu) : null;
     card.querySelector('#smSave').onclick = () => { ST.syncMe(); ST.save(); GK.hud.saves ? GK.hud.saves(ST.menu) : GK.emit('toast', 'Saved'); };
@@ -537,7 +556,9 @@
       const rig = SP.compose(q._cv, look, { view: vw.view, pose, t: performance.now() / 1000 + (q.x || 0), phase: q.anim * Math.PI / 2.4, stride: GK.clamp(q.speed / 3, 0, 1) });
       const hs = 1 + ((look.h || 175) - 175) / 420;
       x.fillStyle = 'rgba(0,0,0,0.25)'; x.beginPath(); x.ellipse(X, Y, 6, 2.4, 0, 0, Math.PI * 2); x.fill();
-      x.save(); x.translate(X, Y); if (q.ghostA != null) x.globalAlpha = q.ghostA; x.scale((vw.flip ? -1 : 1) * hs, hs); x.drawImage(q._cv, -SP.FX, -SP.FY); x.restore();
+      x.save(); x.translate(X, Y); if (q.ghostA != null) x.globalAlpha = q.ghostA; x.scale((vw.flip ? -1 : 1) * hs, hs); x.drawImage(q._cv, -SP.FX, -SP.FY);
+      if (q.flashT > 0) { q.flashT -= 1 / 60; x.globalCompositeOperation = 'lighter'; x.globalAlpha = Math.min(1, q.flashT * 3); x.drawImage(q._cv, -SP.FX, -SP.FY); x.drawImage(q._cv, -SP.FX, -SP.FY); }
+      x.restore();
       const top = Y + Math.round(rig.top * hs);
       if (it.me) { x.fillStyle = '#ffd84a'; x.fillRect(X - 2, top - 4, 5, 1); x.fillRect(X - 1, top - 3, 3, 1); x.fillRect(X, top - 2, 1, 1); }
       else {
@@ -552,6 +573,11 @@
       if (!it.me && q.state === 'idle' && !q.sit && !q.inTalk && !q.laps && /court|Court/.test(q.spotName || '') && (q.baller || q.kind === 'seirin' || q.kind === 'rival' || q.kind === 'star' || q.role === 'street baller')) {
         const tt = performance.now() / 1000 * 3.2 + (q.anim || 0), bz = Math.abs(Math.sin(tt)) * 9, bx = X + (vw.flip ? -6 : 6);
         x.fillStyle = 'rgba(0,0,0,0.25)'; x.fillRect(bx - 2, Y - 1, 4, 1); x.fillStyle = '#e8702a'; x.beginPath(); x.arc(bx, Y - 3 - bz, 2.6, 0, 7); x.fill(); x.fillStyle = '#7a3010'; x.fillRect(bx - 2, Y - 3 - bz, 4, 0.8);
+      } else if (!it.me && q.state === 'idle' && !q.sit && !q.inTalk && q.club && q.spotName && ((q.club === 'tennis' && /Tennis/.test(q.spotName)) || ((q.club === 'soccer' || q.club === 'baseball') && /Sports field/.test(q.spotName)))) {
+        const tt = performance.now() / 1000 * 2.4 + (q.anim || 0), f = vw.flip ? -1 : 1;
+        if (q.club === 'tennis') { x.strokeStyle = '#2a2a30'; x.lineWidth = 1; x.beginPath(); x.moveTo(X + f * 3, Y - 10); x.lineTo(X + f * 6, Y - 14); x.stroke(); x.strokeStyle = '#c8202c'; x.beginPath(); x.ellipse(X + f * 7.5, Y - 16, 2.2, 3, 0.4 * f, 0, 7); x.stroke(); const k = (Math.sin(tt) + 1) / 2; x.fillStyle = '#d8f040'; x.beginPath(); x.arc(X + f * (8 + k * 10), Y - 14 - Math.sin(k * Math.PI) * 8, 1.6, 0, 7); x.fill(); }
+        else if (q.club === 'soccer') { const k = Math.sin(tt * 1.6); x.fillStyle = '#f4f4f4'; x.beginPath(); x.arc(X + f * (4 + k * 2), Y - 2 - Math.abs(Math.sin(tt * 3.2)) * 6, 2.4, 0, 7); x.fill(); x.fillStyle = '#1a1a1a'; x.fillRect(X + f * (4 + k * 2) - 1, Y - 3 - Math.abs(Math.sin(tt * 3.2)) * 6, 2, 2); }
+        else { const k = Math.abs(Math.sin(tt)); x.fillStyle = '#f4f4f4'; x.beginPath(); x.arc(X + f * 4, Y - 16 - k * 12, 1.6, 0, 7); x.fill(); x.fillStyle = '#8a5a30'; x.fillRect(X + f * 3, Y - 13, 3, 3); }
       }
     }
     WD.overlay(x, m, cx, cy, BW, BH);
