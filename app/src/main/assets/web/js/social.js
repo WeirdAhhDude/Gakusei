@@ -33,7 +33,7 @@
   };
   // the games feed it
   GK.on('final', (m) => {
-    if (!m || m.autoplay || !m.user) return;
+    if (!m || m.autoplay || !m.user || GK.mode !== 'story-match') return; // quick matches don't touch your reputation
     const win = m.teams[0].score > m.teams[1].score, u = m.user.st;
     R.add(win ? 3 : -1, win ? 'the basketball club won' : 'the basketball club lost', 'basketball');
     if (u.pts >= 12) R.add(3, `scored ${u.pts} in a game`, 'a scorer');

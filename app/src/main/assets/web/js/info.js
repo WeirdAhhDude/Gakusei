@@ -24,7 +24,7 @@
   const SKINS = ['#fbe6d2', '#f8dcc0', '#f4d2b2', '#f0c8a0', '#ecc29c', '#e8b48a', '#e0a878', '#d0966a', '#b87a52', '#a8724a', '#8a5a3a', '#6a4028'];
   const HAIRS = ['#151215', '#2a1e18', '#3a2a22', '#5a3a22', '#6a4228', '#8a5a30', '#c89a50', '#f0d040', '#e8c860', '#d8d4cc', '#f4f4f4', '#a8222a', '#c8202c', '#f08ab8', '#7a4ab8', '#2a6ae8', '#8cc8ee', '#1f2a5a', '#2a8a4a', '#e88a2a'];
   const EYES = ['#2a1c14', '#3a2a1a', '#5a3a22', '#2a2a3a', '#5a8ad8', '#7ab8e8', '#2a8a4a', '#6a9a5a', '#c8202c', '#e8b830', '#9a5ad8', '#e86a9a'];
-  const sw = (list, cur, key) => `<div class="swatches" data-k="${key}">${list.map((c) => `<button class="sw ${c === cur ? 'on' : ''}" data-v="${c}" style="background:${c}"></button>`).join('')}<label class="sw pick" title="Any colour">🎨<input type="color" value="${/^#[0-9a-f]{6}$/i.test(cur || '') ? cur : '#888888'}" hidden></label></div>`;
+  const sw = (list, cur, key) => `<div class="swatches" data-k="${key}">${list.map((c) => `<button class="avs ${c === cur ? 'on' : ''}" data-v="${c}" style="background:${c}"></button>`).join('')}<label class="avs pick" title="Any colour">🎨<input type="color" value="${/^#[0-9a-f]{6}$/i.test(cur || '') ? cur : '#888888'}" hidden></label></div>`;
 
   const I = (GK.info = {});
   // o = { id, name, sub, look, outfit, triggers, traits, playstyle, radar, bio, extra (html), editable (you), back, onChange }
@@ -41,6 +41,7 @@
       ${o.noBall ? '' : `<h3>Triggers <small class="muted">what can put them in the Zone</small></h3><div id="iTrig" class="itraits"></div>`}
       <h3>Traits <small class="muted">personality — the game acts on these${o.editable ? '' : ' (tap to change)'}</small></h3><div id="iTraits" class="itchips"></div>
       ${o.noBall ? '' : '<h3>Playstyle <small class="muted">how they play</small></h3><div id="iPS"></div>'}
+      ${o.noBall ? '' : `<h3>SP move <small class="muted">a special move on a button</small></h3><div id="iSP">${o.editable ? `<select id="iSPs"><option value="">— none —</option>${Object.entries(GK.SP).map(([k, v]) => `<option value="${k}" ${o.sp === k ? 'selected' : ''}>${esc(v.name)} (${v.cd} s)</option>`).join('')}</select>` : ''}<p class="small" id="iSPd">${o.sp && GK.SP[o.sp] ? `<b>${esc(GK.SP[o.sp].name)}</b> ${esc(GK.SP[o.sp].jp)} · cooldown ${GK.SP[o.sp].cd} s (half in the Zone)<br>${esc(GK.SP[o.sp].desc)}` : '<span class="muted">None.</span>'}</p></div>`}
       ${o.radar ? '<h3>Radar</h3><div class="irad"></div>' : ''}
       ${hasZone ? `<h3>Zone song</h3><select id="iZone"><option value="">${o.id === 'you' ? 'My Zone song (Music settings)' : '— none (default) —'}</option>${songs.map((s) => `<option value="${esc(s.id)}" ${pi.zoneSong === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>` : ''}
       ${o.bio ? `<h3>Info</h3><div class="ibio">${o.bio}</div>` : ''}
@@ -96,6 +97,7 @@
       psBox.querySelector('#iPSs').onchange = (e) => { o.playstyle = e.target.value; o.onChange && o.onChange(o); drawPS(); };
     };
     drawPS();
+    const spS = card.querySelector('#iSPs'); if (spS) spS.onchange = (e) => { o.sp = e.target.value || null; o.onChange && o.onChange(o); const S0 = o.sp && GK.SP[o.sp]; card.querySelector('#iSPd').innerHTML = S0 ? `<b>${esc(S0.name)}</b> ${esc(S0.jp)} · cooldown ${S0.cd} s (half in the Zone)<br>${esc(S0.desc)}` : '<span class="muted">None.</span>'; };
     if (o.radar) { const c = document.createElement('canvas'); c.width = 300; c.height = 300; c.style.width = '150px'; c.style.height = '150px'; card.querySelector('.irad').appendChild(c); const x = c.getContext('2d'); x.setTransform(2, 0, 0, 2, 0, 0); H.drawRadar({ getContext: () => x, width: 150, height: 150 }, o.radar, o.col || '#b8232f'); }
     const z = card.querySelector('#iZone'); if (z) z.onchange = (e) => GK.setEdit(o.id, { zoneSong: e.target.value || null });
     const ds = card.querySelector('#iDesc'); if (ds) ds.onchange = (e) => GK.setEdit(o.id, { desc: e.target.value.trim().slice(0, 600) });
@@ -139,8 +141,8 @@
     card.querySelector('#avStyle').onchange = (e) => { cur.hairStyle = e.target.value; draw(); };
     card.querySelectorAll('.swatches').forEach((box) => {
       const k = box.dataset.k;
-      box.querySelectorAll('.sw[data-v]').forEach((b) => (b.onclick = () => { cur[k] = b.dataset.v; box.querySelectorAll('.sw').forEach((q) => q.classList.toggle('on', q === b)); draw(); }));
-      const ci = box.querySelector('input[type=color]'); ci.oninput = () => { cur[k] = ci.value; box.querySelectorAll('.sw').forEach((q) => q.classList.remove('on')); draw(); };
+      box.querySelectorAll('.avs[data-v]').forEach((b) => (b.onclick = () => { cur[k] = b.dataset.v; box.querySelectorAll('.avs').forEach((q) => q.classList.toggle('on', q === b)); draw(); }));
+      const ci = box.querySelector('input[type=color]'); ci.oninput = () => { cur[k] = ci.value; box.querySelectorAll('.avs').forEach((q) => q.classList.remove('on')); draw(); };
     });
     card.querySelector('#avFem').onchange = (e) => { cur.fem = e.target.checked; draw(); };
     card.querySelector('#avGl').onchange = (e) => { cur.glasses = e.target.checked; draw(); };
@@ -159,7 +161,7 @@
 
   // a player on the court → the info screen
   I.ofPlayer = function (p, back) {
-    I.open({ id: p.id, name: p.user ? GK.myLook().name : p.name, sub: `#${p.d.num} · ${p.d.pos} · ${p.team.def.name} · ${(p.r.height / 100).toFixed(2)} m`, look: Object.assign({}, p.look, { h: p.r.height }), triggers: p.d.triggers, traits: p.d.traits, playstyle: p.d.playstyle, radar: p.radar, col: p.team.i === 0 ? '#b8232f' : '#1d2b5a',
+    I.open({ id: p.id, name: p.user ? GK.myLook().name : p.name, sub: `#${p.d.num} · ${p.d.pos} · ${p.team.def.name} · ${(p.r.height / 100).toFixed(2)} m`, look: Object.assign({}, p.look, { h: p.r.height }), triggers: p.d.triggers, traits: p.d.traits, playstyle: p.d.playstyle, sp: p.d.sp, radar: p.radar, col: p.team.i === 0 ? '#b8232f' : '#1d2b5a',
       bio: `${p.d.bio ? `<p>${esc(p.d.bio)}</p>` : ''}${p.d.preset ? `<p class="small"><b>Temperament</b> ${esc(p.d.preset)} · ego ${p.brain.ego.toFixed(1)} · temper ${p.brain.temper.toFixed(1)} · composure ${p.brain.composure.toFixed(1)}</p>` : ''}`, back });
   };
   GK.loadPortraits();

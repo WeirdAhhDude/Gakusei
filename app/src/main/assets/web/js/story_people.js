@@ -256,8 +256,10 @@
     PP.planT = (PP.planT || 0) - dt;
     if (PP.planT <= 0) {
       PP.planT = 0.8;
+      const per = ST.period(S.t, ST.wd(S.day));
       for (const p of LIST) {
         if (p.inTalk) continue;
+        if (p.followAfter && per !== 'class' && per !== 'class2') { if (p.map === me.map || p.map) { p.followAfter = false; startFollow(p); GK.emit('toast', `${p.name} catches up with you`, 2.4); const a = arrival(me.map, p.map); if (p.map !== me.map) { p.map = me.map; p.x = a[0]; p.y = a[1]; } } }
         const g = PP.plan(p), k = keyOf(g);
         if (k === p.planKey && !p.follow && !g.dogOf && !g.fan) continue;
         p.planKey = k;
@@ -363,7 +365,7 @@
       if (has(p, 'extrovert') && p.state === 'idle' && !p.inTalk && Math.random() < 0.01 && Math.hypot(p.x - me.x, p.y - me.y) < 8 && ((PP.st(p.id) || {}).bond || 0) > -10 && !GK.chat.active) { p.path = WD.path(p.map, p.x, p.y, me.x + 1, me.y); if (p.path) { p.state = 'walk'; setTimeout(() => bubble(p, GK.pick(['Heyyy!', 'Oh! It\'s you!', 'Yo! What\'s up?']), 2.6), 1800); } }
     }
     // Riko's bento of doom (rarely, at lunch, if she likes you a bit)
-    const riko = BY.riko; if (riko && riko.map === me.map && per === 'lunch' && !S.done[S.day].bento && Math.random() < 0.06 && Math.hypot(riko.x - me.x, riko.y - me.y) < 6 && ((PP.st('riko') || {}).bond || 0) > 0) { S.done[S.day].bento = true; PP.converse([riko], { title: 'LUNCH', opener: [{ who: 'riko', say: 'Hey! I made lunch for the team. You first — try it! *holds out a suspicious bento*' }], quick: [{ label: '😬 Eat it', fn: (c) => { GK.fight.setHp(GK.fight.hp() - 30); c.say('riko', 'Well? WELL?! …why are you that colour?'); GK.chat.narrate('Your stomach declares war. (−30 HP)'); PP.bond('riko', 3); } }, { label: '🙅 Politely refuse', fn: (c) => { c.say('riko', '…you\'re saying my cooking is bad? Triple menu at practice.'); PP.bond('riko', -2); } }] }); }
+    const riko = BY.riko; if (riko && riko.map === me.map && per === 'lunch' && !GK.chat.active && !S.done[S.day].bento && Math.random() < 0.06 && Math.hypot(riko.x - me.x, riko.y - me.y) < 6 && ((PP.st('riko') || {}).bond || 0) > 0) { S.done[S.day].bento = true; PP.converse([riko], { title: 'LUNCH', opener: [{ who: 'riko', say: 'Hey! I made lunch for the team. You first — try it! *holds out a suspicious bento*' }], quick: [{ label: '😬 Eat it', fn: (c) => { GK.fight.setHp(GK.fight.hp() - 30); c.say('riko', 'Well? WELL?! …why are you that colour?'); GK.chat.narrate('Your stomach declares war. (−30 HP)'); PP.bond('riko', 3); } }, { label: '🙅 Politely refuse', fn: (c) => { c.say('riko', '…you\'re saying my cooking is bad? Triple menu at practice.'); PP.bond('riko', -2); } }] }); }
   }
   // you sprint into someone: they react (the hot-tempered ones might want to settle it)
   PP.bumps = function (me) {
@@ -463,9 +465,10 @@
   const RULES = () => [
     'HOW TO WRITE: write ONLY the characters (and rare narration), never the player\'s words or actions. Lines are short and chat-like (1–2 sentences); *actions* go in asterisks. In a group, NOT everyone speaks — usually the one addressed plus at most one other with a real reason. Characters with the Silent trait write ONLY *actions*. A dog only barks/acts.',
     'Each character stays in character (their own card only). Feelings follow the bond numbers; trust is earned slowly; rudeness, cruelty and violence cost far more than kindness gains. Violence is real: victims react with pain/fear/fury; tough ones fight back.',
+    'Nobody walks off in the very first exchange unless they are offended, scared or truly busy; students in class can whisper and talk (they may get shushed). Asked to come along during class, they say "after class" (follow:"after") or skip class if that is who they are (follow:"start").',
     'People have their own lives: they leave when they need to be somewhere ("leave"), nearby people can walk over ("join", only ids listed as NEARBY). They can agree to come along ("follow"), drag the player somewhere ("drag"), challenge or accept a basketball game ("play"), give their number ("number"), start a fight ("fight").',
   ].join('\n');
-  const KEYS = ', "bond": {"id": -10..10}, "mood": {"id": "1-2 words"}, "memory": {"id": "first-person note worth remembering"}, "label": {"id": "friends|rivals|crush|partners|…"}, "relations": [{"a": "id", "b": "id", "delta": -8..8}], "leave": ["id"], "join": ["id"], "follow": {"id": "start|stop"}, "drag": {"by": "id", "to": "place"}, "fight": {"with": "id"}, "play": {"with": ["id"], "kind": "1v1|2v2|3v3"}, "number": ["id"], "rep": -3..3, "witness": "one sentence an onlooker would gossip about, or empty", "give_player": [{"from": "id", "item": ""}], "money": 0, "hurt_player": 0';
+  const KEYS = ', "bond": {"id": -10..10}, "mood": {"id": "1-2 words"}, "memory": {"id": "first-person note worth remembering"}, "label": {"id": "friends|rivals|crush|partners|…"}, "relations": [{"a": "id", "b": "id", "delta": -8..8}], "leave": ["id"], "join": ["id"], "follow": {"id": "start|stop|after"}, "drag": {"by": "id", "to": "place"}, "fight": {"with": "id"}, "play": {"with": ["id"], "kind": "1v1|2v2|3v3"}, "number": ["id"], "rep": -3..3, "witness": "one sentence an onlooker would gossip about, or empty", "give_player": [{"from": "id", "item": ""}], "money": 0, "hurt_player": 0';
   PP.turn = async function (group, text, to, ctl) {
     const c = ctl.c, F = GK.fight, pn = GK.llm.playerName(), me = ST.me;
     CUR = group;
@@ -503,7 +506,7 @@
     (Array.isArray(d.give_player) ? d.give_player : []).slice(0, 2).forEach((g) => { if (g && g.item) { S.inv.push(String(g.item).slice(0, 40)); GK.chat.narrate(`🎁 You got: ${g.item}`); } });
     if (d.money) { const n = GK.clamp(Math.round(+d.money || 0), -5000, 5000); S.money = Math.max(0, S.money + n); if (n) GK.chat.narrate(`💴 ${n > 0 ? '+' : ''}¥${n}`); }
     if (d.hurt_player) { GK.fight.setHp(GK.fight.hp() - GK.clamp(+d.hurt_player || 0, 0, 30)); GK.emit('shake', 4); }
-    for (const id in d.follow || {}) if (inG(id)) { const p = BY[id]; if (d.follow[id] === 'start' && !p.follow) { p.follow = true; S.companions = Array.from(new Set((S.companions || []).concat(id))); GK.emit('toast', `🚶 ${p.name} is coming with you`, 2.5); PP.memory(id, `Went along with ${S.name} for a while.`, 1); } else if (d.follow[id] === 'stop' && p.follow) stopFollow(p); }
+    for (const id in d.follow || {}) if (inG(id)) { const p = BY[id], v = d.follow[id]; if (v === 'start' && !p.follow) startFollow(p, p.sit && /class/.test(ST.period(S.t, ST.wd(S.day)))); else if (v === 'after') { p.followAfter = true; GK.chat.narrate(`${p.given} will come with you after this period.`); } else if (v === 'stop' && p.follow) stopFollow(p); }
     (Array.isArray(d.join) ? d.join : []).slice(0, 2).forEach((id) => { const p = BY[id]; if (p && !inG(id) && p.map === me.map && !p.dog) { group.push(p); ensure(p); p.inTalk = true; ctl.addMember(PP.member(p), 'walks over'); } });
     (Array.isArray(d.leave) ? d.leave : []).forEach((id) => { if (inG(id) && c.members.length > 1) setTimeout(() => { const p = BY[id]; if (p) { p.inTalk = false; if (p.follow) stopFollow(p); } ctl.removeMember(id, 'walks off'); const i = group.indexOf(BY[id]); if (i >= 0) group.splice(i, 1); }, 1200); else if (inG(id)) setTimeout(() => ctl.close(), 1600); });
     const fightWith = d.fight && BY[d.fight.with];
@@ -522,10 +525,13 @@
       const st = ensure(target), yes = target.kind !== 'clerk' && (has(target, 'competitive') || has(target, 'rival') || st.bond > 5 || target.kind === 'seirin') && st.bond > -20;
       say = yes ? (has(target, 'mute') ? '*grins and picks up a ball*' : GK.pick(['Heh. You\'re on.', 'Alright, let\'s see what you got.', 'Sure, one game.'])) : (has(target, 'mute') ? '*shakes his head*' : GK.pick(['Not now.', 'Maybe another time.', 'I\'m busy.']));
       if (yes) setTimeout(() => { GK.chat.close(); PP.pickup([target], '1v1'); }, 1500);
-    } else if (/come with|follow me|let'?s go|hang out|walk with/.test(low) && !target.dog) {
-      const st = ensure(target), yes = st.bond >= 8 || has(target, 'extrovert');
-      say = yes ? GK.pick(['Sure, where to?', 'Okay, I\'ve got time.', '*nods and follows*']) : GK.pick(['Hmm, not right now.', 'I have stuff to do.', '…no.']);
-      if (yes) { target.follow = true; S.companions = Array.from(new Set((S.companions || []).concat(target.id))); }
+    } else if (/come with|follow me|let'?s go|hang out|walk with|come along|tag along|with me/.test(low) && !target.dog) {
+      const st = ensure(target), per = ST.period(S.t, ST.wd(S.day)), inClass = (per === 'class' || per === 'class2') && target.sit;
+      const willing = st.bond >= 3 || has(target, 'extrovert') || ['cheerful', 'airhead', 'sporty', 'delinquent', 'dramatic'].includes(target.tone) || target.kind === 'seirin' || target.kind === 'staff';
+      const skipper = target.tone === 'delinquent' || has(target, 'lazy') || has(target, 'late') || has(target, 'prankster');
+      if (!willing) say = has(target, 'mute') ? '*shakes his head*' : GK.pick(['Hmm, not right now.', 'I have stuff to do.', '…I don\'t really know you.']);
+      else if (inClass && !skipper) { say = has(target, 'mute') ? '*points at the clock, then at you* (after class)' : GK.pick(['Shh— after class, okay? Wait for me.', 'We\'re in class! At the break, I\'ll come.', 'After the bell. Promise.']); target.followAfter = true; }
+      else { say = inClass ? GK.pick(['Heh, skipping? …I\'m in.', 'Finally, an excuse to get out of here.']) : has(target, 'mute') ? '*nods and follows*' : GK.pick(['Sure, where to?', 'Okay, I\'ve got time.', 'Lead the way.']); startFollow(target, inClass); }
     } else if (/thank|cool|nice|cute|awesome|great|sorry|please|good game|gg/.test(low)) { PP.bond(target.id, 1.5); say = has(target, 'mute') ? '*smiles*' : has(target, 'tsundere') ? 'I-it\'s not like I care what you think.' : GK.pick(['Heh, thanks.', 'Really? …thanks.', 'Hahaha, you\'re alright.']); }
     else if (/name/.test(low)) say = target.dog ? 'Wan!' : has(target, 'mute') ? '*writes his name on your hand*' : `It's ${target.name}.`;
     else if (/stop following|go home|leave me/.test(low) && target.follow) { stopFollow(target); say = 'Okay, see you.'; }
@@ -533,6 +539,14 @@
     if (text && !/shut up|stupid|idiot/.test(low)) PP.bond(target.id, 0.3);
     return { lines: say ? [{ who: target.id, say }] : [], after: () => { if (F.inFight(c)) F.afterTurn(c); } };
   }
+  function startFollow(p, skipping) {
+    if (p.follow) return; p.follow = true; p.followAfter = false; p.sit = false; p.state = 'walk';
+    S.companions = Array.from(new Set((S.companions || []).concat(p.id)));
+    GK.emit('toast', `🚶 ${p.name} is coming with you`, 2.5);
+    PP.memory(p.id, skipping ? `Skipped class to go somewhere with ${S.name}.` : `Went along with ${S.name} for a while.`, 1);
+    if (skipping) PP.witness(`${p.name} skipped class with ${S.name}`, p.map, p.x, p.y, [p], 7);
+  }
+  PP.startFollow = startFollow;
   function stopFollow(p) { p.follow = false; S.companions = (S.companions || []).filter((x) => x !== p.id); p.planKey = null; GK.emit('toast', `${p.name} heads off on their own`, 2.2); }
   // dragged somewhere: you both end up there
   function dragTo(p, place) {
@@ -586,7 +600,7 @@
   };
   PP.courtMenu = function (sp) {
     const me = ST.me, cand = LIST.filter((p) => p.map === me.map && !p.dog && p.kind !== 'clerk' && Math.hypot(p.x - me.x, p.y - me.y) < 12 && (p.kind === 'seirin' || p.kind === 'star' || p.role === 'street baller' || p.club === 'basketball' || has(p, 'competitive')));
-    if (!cand.length) { GK.emit('toast', 'You shoot around alone for a while. (+30 min)', 2.4); S.t += 30; S.radar.shoot = Math.min(100, S.radar.shoot + 0.1); return; }
+    if (!cand.length) { GK.emit('toast', 'You shoot around alone for a while. (+30 min)', 2.4); S.t += 30; return; }
     PP.talkTo(cand.sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0]);
   };
   // a roster entry for the match engine from anyone in the story
@@ -651,7 +665,7 @@
   PP.profile = function (p) {
     const st = PP.st(p.id), d = p.d || {};
     const rels = Object.entries(st.rel || {}).filter(([k]) => BY[k] && S.ppl[k] && S.ppl[k].met).map(([k, v]) => `${esc(BY[k].given)} <i style="color:${PP.bondColor(v)}">${v > 0 ? '+' : ''}${Math.round(v)}</i>`).join(' · ');
-    GK.info.open({ id: p.id, name: p.name, sub: subOf(p), look: p.dog ? { dog: true } : p.look, outfit: p.look.outfit, triggers: d.triggers, traits: GK.traitsOf(d), playstyle: d.playstyle, noBall: !d.r, radar: d.r ? GK.radarOf(d.r) : null,
+    GK.info.open({ id: p.id, name: p.name, sub: subOf(p), look: p.dog ? { dog: true } : p.look, outfit: p.look.outfit, triggers: d.triggers, traits: GK.traitsOf(d), playstyle: d.playstyle, sp: d.sp, noBall: !d.r, radar: d.r ? GK.radarOf(d.r) : null,
       bio: `${d.bio ? `<p>${esc(d.bio)}</p>` : ''}<p class="small"><b>You</b> <i style="color:${PP.bondColor(st.bond)}">●</i> ${PP.tier(st.bond)} (${Math.round(st.bond)})${st.label ? ' · ' + esc(st.label) : ''} · mood ${esc(st.mood)}${st.num ? ' · 📱' : ''}</p>${rels ? `<p class="small"><b>Feelings</b> ${rels}</p>` : ''}`,
       extra: `<h3>Memories</h3><div class="log">${st.mem.slice(-12).reverse().map((m) => `<div><i>Day ${m.day} ${ST.clock(m.t)}</i> ${esc(m.text)}</div>`).join('') || '<p class="muted">Nothing yet.</p>'}</div>`,
       back: () => { PP.journal(); } });

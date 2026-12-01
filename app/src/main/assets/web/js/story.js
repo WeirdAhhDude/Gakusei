@@ -228,8 +228,9 @@
     const mine = P.team().filter((p) => !p.d.injured || S.flags.kiyoshiBack).map((p) => p.id);
     const roster = GK.rosterFor(k, S.day * 101);
     GK.paused = true;
-    const card = GK.hud.modal(`<h2>🏀 Practice game</h2><p>Seirin vs <b>${esc(opp.name)}</b></p><p class="small">Riko: "They came all the way here. Show them who we are!"</p><div class="row end"><button class="btn" id="pgGo">Tip off ▶</button></div>`, 'wide');
-    card.querySelector('#pgGo').onclick = () => { GK.hud.close(); ST.playMatch({ n: 5, mine, theirsRoster: roster, court: 'seirin', minutes: 4, homeDef: GK.TEAMS.seirin, awayDef: opp, kind: 'game', oppName: opp.name }); };
+    const away = Math.floor(S.day / 7) % 2 === 1; // every other Sunday it's at their school (their gym, their colours)
+    const card = GK.hud.modal(`<h2>🏀 Practice game${away ? ' (away)' : ''}</h2><p>Seirin vs <b>${esc(opp.name)}</b>${away ? ` — at ${esc(opp.name)}'s gym` : ''}</p><p class="small">Riko: "${away ? 'Their gym, their crowd. Doesn\'t matter — we win.' : 'They came all the way here. Show them who we are!'}"</p><div class="row end"><button class="btn" id="pgGo">Tip off ▶</button></div>`, 'wide');
+    card.querySelector('#pgGo').onclick = () => { GK.hud.close(); ST.playMatch({ n: 5, mine, theirsRoster: roster, court: away ? 'away' : 'seirin', minutes: 4, homeDef: GK.TEAMS.seirin, awayDef: opp, kind: 'game', oppName: opp.name }); };
   };
   // ---------------------------------------------------------------- any game from the story (practice, pickup, a challenge)
   // o = { n, mine: [ids], theirs: [ids] | theirsRoster: [d], court, minutes, homeDef, awayDef, kind }
@@ -250,11 +251,6 @@
       S.stats.games++; if (win) S.stats.wins++;
       if (pm.kind === 'training') {
         S.stats.trainings++; S.flags.firstTraining = true;
-        // practice makes you better: a bit on each stat, more where your drills were good and where you played well
-        const g = 0.35 + (pm.drillF || 0) * 0.8, R = S.radar;
-        R.speed = Math.min(100, R.speed + g * 0.5); R.defence = Math.min(100, R.defence + g * 0.4 + (u ? (u.stl + u.blk) * 0.15 : 0)); R.shoot = Math.min(100, R.shoot + g * 0.4 + (u ? u.fgm * 0.08 : 0)); R.handle = Math.min(100, R.handle + g * 0.4 + (u ? u.ast * 0.1 : 0)); R.physical = Math.min(100, R.physical + g * 0.3 + (u ? (u.oreb + u.dreb) * 0.06 : 0));
-        Object.keys(R).forEach((k) => (R[k] = Math.round(R[k] * 10) / 10));
-        GK.emit('toast', `💪 Practice made you better (radar +${(g * 2).toFixed(1)} total)`, 3.5);
       }
       P.afterGame(m, pm, win);
     }
@@ -435,7 +431,7 @@
     GK.paused = true;
     const S = ST.S, R = S.radar;
     const card = GK.hud.modal(`<h2>Story · slot ${S.slot}</h2><p class="muted small">${esc(ST.when())} · ¥${S.money} · rep ${Math.round(GK.rep.score())}</p>
-      <div class="sradar"><canvas width="300" height="300" style="width:150px;height:150px"></canvas><small>Your stats grow with practice.<br>${GK.RADAR.map(([k, l]) => `${l} ${Math.round(R[k])}`).join(' · ')}</small></div>
+      <div class="sradar"><canvas width="300" height="300" style="width:150px;height:150px"></canvas><small>Your stats are yours to set (Your character → radar).<br>${GK.RADAR.map(([k, l]) => `${l} ${Math.round(R[k])}`).join(' · ')}</small></div>
       <div class="col"><button class="btn" id="smRes">Resume</button><button class="btn ghost" id="smChar">Your character</button><button class="btn ghost" id="smMus">Music</button><button class="btn ghost" id="smAI">AI settings</button><button class="btn ghost" id="smSave">💾 Save & backup</button><button class="btn ghost" id="smQuit">Save & quit to title</button></div>`);
     const cv = card.querySelector('canvas'), x = cv.getContext('2d'); x.setTransform(2, 0, 0, 2, 0, 0); GK.hud.drawRadar({ getContext: () => x, width: 150, height: 150 }, R, '#c8202c');
     card.querySelector('#smRes').onclick = () => { GK.hud.close(); GK.paused = false; };

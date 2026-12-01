@@ -71,9 +71,9 @@
     const lp = h('<div id="logPanel"><header><span>Chat log</span><button id="logClose" class="cb">✕</button></header><div id="logList"></div></div>');
     $('#game').appendChild(root); $('#game').appendChild(lp);
     el = { root, cast: root.querySelector('#cast'), tags: root.querySelector('#castTags'), says: root.querySelector('#says'), me: root.querySelector('#meBubble'), title: root.querySelector('#chatTitle'), narr: root.querySelector('#narr'), quick: root.querySelector('#quick'), toChip: root.querySelector('#toChip'), input: root.querySelector('#chIn'), send: root.querySelector('#chSend'), phone: root.querySelector('#phoneView'), logPanel: lp, logList: lp.querySelector('#logList') };
-    root.querySelector('#chForm').onsubmit = (e) => { e.preventDefault(); submit(); };
+    root.querySelector('#chForm').onsubmit = (e) => { e.preventDefault(); if (ghostTap() && !el.input.value.trim()) return; submit(); };
     el.input.addEventListener('keydown', (e) => e.stopPropagation());
-    root.querySelector('#chLeave').onclick = () => leave();
+    root.querySelector('#chLeave').onclick = () => { if (!ghostTap()) leave(); };
     root.querySelector('#chatLogTop').onclick = () => CH.openLog(true);
     lp.querySelector('#logClose').onclick = () => CH.openLog(false);
     el.toChip.onclick = () => setTarget(null);
@@ -102,7 +102,7 @@
     init();
     if (CH.active) CH.close(true);
     const c = (CH.c = { o, members: (o.members || []).slice(), lines: [], id: GK.uid() });
-    CH.active = true; CH.to = null; CH.busy = false; CH.skip = false;
+    CH.active = true; CH.to = null; CH.busy = false; CH.skip = false; CH.openedAt = performance.now();
     if (o.freeze !== false) GK.freeze = true;
     el.root.classList.remove('hidden', 'phone', 'combat'); el.root.classList.toggle('phone', !!o.phone);
     document.body.classList.add('chatting');
@@ -126,6 +126,8 @@
     if (!silent && c.o.onClose) c.o.onClose(c);
     else if (silent && c.o.onClose) c.o.onClose(c, true);
   };
+  // the tap that OPENED the chat (Ⓐ, TALK) must not land on a button that appears under the finger (Leave…)
+  const ghostTap = () => performance.now() - (CH.openedAt || 0) < 450;
   function leave() {
     const c = CH.c; if (!c) return;
     if (GK.fight && GK.fight.inFight(c)) { GK.fight.tryFlee(c); return; }
@@ -176,7 +178,7 @@
   function setQuick(list) {
     el.quick.innerHTML = '';
     const c = CH.c;
-    (list || []).forEach((q) => { const b = h(`<button class="qb ${q.cls || ''}">${esc(q.label)}</button>`); b.onclick = () => q.fn(ctl, b); el.quick.appendChild(b); });
+    (list || []).forEach((q) => { const b = h(`<button class="qb ${q.cls || ''}">${esc(q.label)}</button>`); b.onclick = () => { if (!ghostTap()) q.fn(ctl, b); }; el.quick.appendChild(b); });
     if (c && c.o.listen) { const b = h('<button class="qb">… Listen</button>'); b.onclick = () => { if (!CH.busy) turn('', true); }; el.quick.appendChild(b); }
     const lb = h('<button class="qb">📜 Log</button>'); lb.onclick = () => CH.openLog(true); el.quick.appendChild(lb);
   }

@@ -14,6 +14,7 @@
     $('#btnTalk').onclick = () => H.talk();
     $('#btnBench').onclick = () => H.coach();
     $('#btnZone').onclick = () => { GK.zoneForce(); };
+    $('#btnSP').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); const u = GK.match && GK.match.user; if (u) GK.sp.use(u); });
     $('#btnPause').onclick = () => H.pause();
     $('#btnTO').onclick = () => { const m = GK.match; if (m && m.ref.requestTimeout(0)) H.toast(m.phase === 'timeout' ? 'Timeout!' : 'Timeout called'); };
     GK.on('banner', H.banner);
@@ -62,6 +63,10 @@
     // cooldowns: the button goes dark and a white number counts down
     if (u) {
       cdSet('#btnRush', u.rushCd);
+      // the SP button: only if you have one; it glows while active; in the Zone it turns gold
+      const spk = GK.sp.of(u), spb = $('#btnSP');
+      spb.style.display = spk ? '' : 'none';
+      if (spk) { const s = GK.SP[spk]; spb.style.setProperty('--c', s.col); const sm = spb.querySelector('small'); if (sm.dataset.k !== spk) { sm.dataset.k = spk; sm.textContent = s.name.split(' ')[0]; } spb.classList.toggle('on', GK.sp.has(u, spk) || u.spArm === spk); spb.classList.toggle('zone', u.zoneT > 0); spb.classList.toggle('alt', !!(u.spAlt && u.spOn === 'mirror')); cdSet('#btnSP', u.spAlt && u.spOn === 'mirror' && !u.spAltUsed ? 0 : u.spCd || 0); }
       const dribCd = role.sec === 'DRIBBLE' ? Math.max(0, u.invCdFor() - (m.time - u.invAt)) : 0;
       cdSet('#btnSec', role.sec === 'STEAL' ? u.stealCd : dribCd, role.sec === 'DRIBBLE');
       GK.input.markers();
@@ -281,7 +286,7 @@
     card.querySelector('#pMu').onclick = () => H.matchups(m, () => { H.close(); GK.paused = false; });
     card.querySelector('#pCo').onclick = () => { H.close(); GK.paused = false; H.coach(); };
     card.querySelector('#pSnd').onchange = (e) => { S.sound = e.target.checked; GK.saveSettings(); };
-    card.querySelector('#pQuit').onclick = () => { GK.paused = false; H.close(); const mm = GK.match; GK.match = null; GK.music && GK.music.stop(); if (GK.mode === 'story-match') { GK.story.afterMatch(mm, true); } else if (GK.mode === 'school-match') { GK.school.resume(); } else H.title(); };
+    card.querySelector('#pQuit').onclick = () => { GK.paused = false; H.close(); const mm = GK.match; GK.match = null; GK.music && GK.music.stop(); if (GK.mode === 'story-match') { GK.story.afterMatch(mm, true); } else if (GK.mode === 'tourney-match') { GK.mode = 'title'; GK.tourney.show(); } else if (GK.mode === 'school-match') { GK.school.resume(); } else H.title(); };
     if (GK.mode === 'story-match') card.querySelector('#pQuit').textContent = 'Leave the game (back to the story)';
   };
   H.logView = function (m, back) {
@@ -315,6 +320,7 @@
     card.querySelector('#fLog').onclick = () => H.logView(m, () => H.final(m));
     card.querySelector('#fMenu').onclick = () => { H.close(); GK.match = null; H.title(); };
     if (GK.mode === 'school-match') { const mb = card.querySelector('#fMenu'); mb.textContent = 'Back to school'; mb.onclick = () => { H.close(); GK.match = null; GK.music && GK.music.stop(); GK.school.resume(); }; }
+    if (GK.mode === 'tourney-match') { const mb = card.querySelector('#fMenu'); mb.textContent = 'Continue tournament ▶'; mb.onclick = () => { H.close(); GK.match = null; GK.music && GK.music.stop(); GK.tourney.afterMatch(m); }; card.querySelector('#fAgain').style.display = 'none'; }
     if (GK.mode === 'story-match') { const mb = card.querySelector('#fMenu'); mb.textContent = 'Continue ▶'; mb.onclick = () => { H.close(); GK.match = null; GK.music && GK.music.stop(); GK.story.afterMatch(m); }; card.querySelector('#fAgain').style.display = 'none'; }
     card.querySelector('#fAgain').onclick = () => { H.close(); GK.start(m.settings); };
   };

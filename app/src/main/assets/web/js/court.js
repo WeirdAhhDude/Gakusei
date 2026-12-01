@@ -12,8 +12,13 @@
 
   // skin: 'arena' (the default), 'seirin' (the high school's own gym: cream walls, lighter boards, a few students
   // watching from the folded bleachers), 'street' (an outdoor court: asphalt, painted lines, a chain fence)
-  gym.build = function (home, away, skin) {
-    const SK = skin === 'seirin' ? { wall: '#d8d0bf', wallLine: '#e4dccd', rail: '#b4a890', floor: '#ddb072', crowd: 0.86, lines: true }
+  // 'host': any school's own gym — the walls, banners, floor tone and paint in that school's colours
+  gym.build = function (home, away, skin, host0) {
+    const host = host0 || home;
+    const light = (c) => { const v = parseInt(String(c).slice(1, 7), 16); return ((v >> 16) & 255) * 0.3 + ((v >> 8) & 255) * 0.59 + (v & 255) * 0.11 > 150; };
+    const hc = light(host.jersey) ? host.trim : host.jersey, hh = [...String(host.name)].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 1000, 7) / 1000;
+    const SK = skin === 'host' ? { wall: GK.shade(hc, 0.42), wallLine: GK.shade(hc, 0.55), rail: GK.shade(hc, 0.7), floor: GK.shade('#d29a5e', 0.9 + hh * 0.18), crowd: 0.35, lines: true }
+      : skin === 'seirin' ? { wall: '#d8d0bf', wallLine: '#e4dccd', rail: '#b4a890', floor: '#ddb072', crowd: 0.86, lines: true }
       : skin === 'street' ? { wall: '#3c5a3a', wallLine: '#7a8a7a', rail: '#8a8e92', floor: '#4a4c52', crowd: 0.93, asphalt: true, lines: false }
       : { wall: '#2b3138', wallLine: '#343b44', rail: '#3a4048', floor: '#d29a5e', crowd: 0.16, lines: true };
     gym.skin = skin || 'arena';
@@ -39,7 +44,7 @@
     const wb = Y(-3.4); // the bottom of the wall
     // high windows letting the afternoon in
     for (let i = 0; i < (SK.asphalt ? 0 : 8); i++) { const wx = 8 + i * 40; x.fillStyle = '#1a2230'; x.fillRect(wx, 6, 26, 16); x.fillStyle = '#9ac0e0'; x.fillRect(wx + 1, 7, 24, 14); x.fillStyle = '#c8e0f4'; x.fillRect(wx + 1, 7, 24, 4); x.fillStyle = '#1a2230'; x.fillRect(wx + 12, 7, 1, 14); }
-    banner(X(7.5), wb - 34, SK.asphalt ? 'ストバス · STREET' : home.jp + ' バスケ部', SK.asphalt ? '#e8b830' : home.trim, SK.asphalt ? '#1a1a1a' : '#ffffff', 150);
+    banner(X(7.5), wb - 34, SK.asphalt ? 'ストバス · STREET' : host.jp + ' バスケ部', SK.asphalt ? '#e8b830' : host.trim, SK.asphalt ? '#1a1a1a' : '#ffffff', 150);
     banner(X(1.2), wb - 30, '必勝', '#f4efe4', '#b8232f', 40, 18, 12);
     banner(X(13.8), wb - 30, '一致団結', '#f4efe4', '#1d2b5a', 62, 18, 12);
     banner(X(-2.6), wb - 26, '闘魂', '#1d2b5a', '#e8b830', 34, 16, 11);
@@ -78,7 +83,7 @@
     }
 
     // ---------------------------------------------------------- the basketball court
-    const paint = home.paint, line = 'rgba(255,255,255,0.95)';
+    const paint = host.paint, line = 'rgba(255,255,255,0.95)';
     x.strokeStyle = line; x.lineWidth = 1;
     const arc = (cu, cv, r, a0, a1, dashed) => { x.beginPath(); if (dashed) x.setLineDash([3, 3]); x.arc(X(cu) + 0.5, Y(cv) + 0.5, r * P, a0, a1); x.stroke(); x.setLineDash([]); };
     const hu = C.hoopY; // the hoops sit at the middle of the width
@@ -108,7 +113,7 @@
     x.fillStyle = paint; x.beginPath(); x.arc(X(hu) + 0.5, Y(L / 2) + 0.5, C.centerR * P, 0, Math.PI * 2); x.fill();
     arc(hu, L / 2, C.centerR, 0, Math.PI * 2, false);
     x.fillStyle = 'rgba(255,255,255,0.85)'; x.font = 'bold 22px "Hiragino Mincho ProN","Noto Serif JP","Yu Mincho",serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.fillText(home.jp[0], X(hu) + 1, Y(L / 2) + 1);
+    x.fillText(host.jp[0], X(hu) + 1, Y(L / 2) + 1);
 
     // ---------------------------------------------------------- left side: benches & the scorer's table
     x.fillStyle = 'rgba(30,20,12,0.35)'; x.fillRect(0, fy0, X(-1.2), H - fy0);

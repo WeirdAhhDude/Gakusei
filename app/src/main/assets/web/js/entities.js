@@ -105,7 +105,7 @@
       // the second breath hits zero: you faint
       if (this.b2 <= 0.05 && !this.fainted && this.zoneT <= 0) this.faint();
       if (this.zoneT > 0) {
-        this.b2 = Math.max(0, this.b2 - 1.5 * dt);   // the Zone burns the second breath even standing still
+        this.b2 = Math.max(0, this.b2 - 1.2 * dt);   // the Zone burns the second breath even standing still (0.7: a bit less)
         if (this.b2 < 10) { this.zoneT = 0; GK.emit('zoneEnd', this); }
       }
       if (this.b2 < 8) this.lowT += dt; else this.lowT = Math.max(0, this.lowT - dt * 2);
@@ -118,7 +118,7 @@
     addAdren(n) {
       if (this.adrenLock) return;
       this.adren = GK.clamp(this.adren + n, 0, 100);
-      if (this.adren >= 100) { this.adrenLock = true; this.adren = 100; GK.emit('adrenMax', this); }
+      if (this.adren >= 100) { this.adrenLock = true; this.adren = 100; const m = M(), T = this.trig; if (T && m) { T.defender = 0; T.playmaker = 0; T.emperor = null; T.emperorDone = false; T.ptsAt = this.st.pts; T.teamAt = this.team.score; T.maxAt = m.time; } GK.emit('adrenMax', this); } // the trigger only counts from here on
       GK.zoneCheck && GK.zoneCheck(this);
     }
 
@@ -147,7 +147,7 @@
       const m = M(), h = m.ball.holder;
       if (!h || h.team === this.team || this.hasBall || h.benched || this.onOffense || m.phase !== 'live' || this.rushT > 0) return null;
       const d = GK.dist(this, h); if (d > 3.8) return null;
-      const k = Math.pow(GK.clamp(GK.sk01(this.rating('perD')), 0, 1), 1.15) * (d > 2.6 ? (3.8 - d) / 1.2 : 1);
+      const k = GK.sp && GK.sp.has(this, 'press') ? 1 : Math.pow(GK.clamp(GK.sk01(this.rating('perD')), 0, 1), 1.15) * (d > 2.6 ? (3.8 - d) / 1.2 : 1);
       if (k < 0.03) return null;
       const hp = C.hoop(this.defendSide), a = Math.atan2(hp.y - h.y, hp.x - h.x), gap = 0.9 + Math.min(0.4, h.speed * 0.05);
       const fx = h.x + Math.cos(a) * gap + h.vx * 0.22, fy = h.y + Math.sin(a) * gap + h.vy * 0.22;
@@ -357,6 +357,7 @@
       const wasRush = this.rushT > 0;
       for (const k of ['invulnT', 'offT', 'rushT', 'rushCd', 'stealCd', 'jumpCd', 'staggerT', 'bumpT', 'blockT', 'autoStanceT', 'feintT', 'boostT', 'noPickT', 'dashT', 'dashCd', 'catchT', 'frzT', 'moveCd']) if (this[k] > 0) this[k] = Math.max(0, this[k] - dt);
       if (this.injT > 0) this.injT = Math.max(0, this.injT - dt);
+      GK.sp && GK.sp.tick(this, dt); // SP moves (cooldowns, active modes, the NPCs' decisions)
       if (wasRush && this.rushT <= 0 && this.rushFollow) { this.rushFollow = null; this.autoStanceT = 0.5; } // back in your stance
       if (this.bubble && (this.bubble.t -= dt) <= 0) this.bubble = null;
       if (!this.adrenLock) this.adren = Math.max(0, this.adren - dt * 0.9 * Math.pow(1 - this.adren / 100, 1.6)); // the higher, the stickier
@@ -520,6 +521,7 @@
       p.dribbling = false; p.pickedUp = false; p.steps = 0; p.dribT = 0; this.dribT = 0; p.held = false; p.feintT = 0;
       if (p.ai) { p.ai.t = 0; p.ai.plan = null; } // decide right away what to do with it
       if (p.ai && how === 'rebound' && (GK.isPS(p, 'hustler') || GK.isPS(p, 'wall'))) p.ai.outlet = m.time; // tap it out / the quick outlet
+      if (how === 'rebound' && m.lastShot && m.lastShot.shooter && m.lastShot.shooter.team === p.team && GK.sp && GK.sp.has(p, 'tipout')) p._tipOut = true;
       if (p.state === 'jump' || p.state === 'steal') { /* caught in the air / mid-reach */ } else if (p.state !== 'down') { p.state = 'free'; p.stateT = 0; }
       m.ref.onPossession(p, how);
     }
@@ -592,7 +594,8 @@
       lob = !!lob || (power < ideal - 0.16 && Math.hypot(to.x - h0.x, to.y - h0.y) > 5);
       // lead the receiver: aim where they will be
       let tx = to.x, ty = to.y, T = 0.4;
-      for (let k = 0; k < 3; k++) { const d = Math.hypot(tx - h0.x, ty - h0.y); T = d / (lob ? passV * 0.62 : passV) + 0.05; tx = to.x + to.vx * T * 0.85; ty = to.y + to.vy * T * 0.85; }
+      const fast = !!from._spPass; from._spPass = false; // Direct Pass / Tip-Out: a bullet nobody can read
+      for (let k = 0; k < 3; k++) { const d = Math.hypot(tx - h0.x, ty - h0.y); T = d / (lob ? passV * 0.62 : passV) / (fast ? 1.7 : 1) + 0.05; tx = to.x + to.vx * T * 0.85; ty = to.y + to.vy * T * 0.85; }
       // too soft for the distance: it dies short of him
       const reach = GK.clamp((power + 0.2) / (ideal + 0.2), 0.35, 1), short = reach < 0.97;
       if (short) { tx = h0.x + (tx - h0.x) * reach; ty = h0.y + (ty - h0.y) * reach; T *= reach; }
@@ -603,7 +606,7 @@
       const z1 = short ? 0.35 : lob ? 1.9 : 1.25;
       const vz = (z1 - h0.z + 0.5 * G * T * T) / T;
       this.holder = null; this.state = 'air';
-      this.flight = { kind: 'pass', from, to, lob: !!lob, t: 0, T, x0: h0.x, y0: h0.y, z0: h0.z, vx: (tx - h0.x) / T, vy: (ty - h0.y) / T, vz, rolled: new Set(), speed: passV, power, short, dist: d };
+      this.flight = { kind: 'pass', from, to, lob: !!lob, t: 0, T, x0: h0.x, y0: h0.y, z0: h0.z, vx: (tx - h0.x) / T, vy: (ty - h0.y) / T, vz, rolled: new Set(), speed: fast ? 9 : passV, power, short, dist: d, untouchable: fast };
       this.x = h0.x; this.y = h0.y; this.z = h0.z; this.lastTouch = from;
       from.dribbling = false; from.pickedUp = false; from.state = 'free';
       m.ref.onPass(from, to);

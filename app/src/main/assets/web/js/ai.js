@@ -11,7 +11,8 @@
   // ---------------------------------------------------------------- evaluation helpers
   const opps = (p) => M().players.filter((o) => o.team !== p.team && !o.benched);
   const mates = (p) => p.team.onCourt.filter((o) => o !== p && !o.benched);
-  A.openness = (p, x = p.x, y = p.y) => { let d = 9; for (const o of opps(p)) d = Math.min(d, Math.hypot(o.x - x, o.y - y) * (o.state === 'down' ? 3 : 1)); return d; };
+  // (misdirection: nobody really keeps track of the Invisible Passer — he always looks a step more open than he is)
+  A.openness = (p, x = p.x, y = p.y) => { let d = 9; for (const o of opps(p)) d = Math.min(d, Math.hypot(o.x - x, o.y - y) * (o.state === 'down' ? 3 : 1)); return d + (ps(p, 'phantom') ? 1.3 : 0) + (GK.hasTrait && GK.hasTrait(p.d, 'ghost') ? 0.4 : 0); };
   A.shotValue = (p, x = p.x, y = p.y, open = A.openness(p, x, y)) => {
     const side = p.attackSide, d = C.distHoop(x, y, side), m = M();
     if (!C.frontcourt(x, side) && d > 9) return 0;
@@ -47,8 +48,17 @@
   // toward the player it's trust; between NPCs a fixed liking per pair (and mood). Humble players pass anyway; the
   // invisible passer / floor general / tempo guard / high-post hub care much less; the unpredictable scorer cares a lot.
   const pairHash = (a, b) => { let x = 0; const s0 = a < b ? a + b : b + a; for (let i = 0; i < s0.length; i++) x = (x * 31 + s0.charCodeAt(i)) | 0; return ((x >>> 0) % 1000) / 1000; };
-  A.opinion = (p, o) => (o.user ? GK.clamp((p.d.trust + (p.trustDelta || 0) - 0.5) * 2.2, -1, 1) : GK.clamp((pairHash(p.id, o.id) - 0.5) * 0.9 + (p.d.mood || 0) * 0.2, -1, 1));
-  const opinionW = (p) => (ps(p, 'phantom') || ps(p, 'general') || ps(p, 'tempo') || ps(p, 'hiPost') ? 0.1 : ps(p, 'wild') ? 0.7 : 0.4) * (0.35 + p.brain.ego);
+  // what someone thinks of you: in the story it's your bond with them (and your reputation); in quick play, trust
+  const storyBond = (p) => { const P = GK.people, S = GK.story && GK.story.S; if (!P || !S || GK.mode !== 'story-match') return null; const st = P.st(p.id.replace(/_2$/, '')); return st ? st.bond : null; };
+  A.opinion = (p, o) => {
+    if (o.user) { const b = storyBond(p); if (b != null) return GK.clamp(b / 45 + Math.min(0, GK.rep.score()) / 140, -1, 1); return GK.clamp((p.d.trust + (p.trustDelta || 0) - 0.5) * 2.2, -1, 1); }
+    return GK.clamp((pairHash(p.id, o.id) - 0.5) * 0.9 + (p.d.mood || 0) * 0.2, -1, 1);
+  };
+  // how much feelings get in the way of passing: the win-first, kind, team-first players barely care; the proud, selfish,
+  // hot-tempered ones care a lot (it comes from their temperament and traits, not from which school they're at)
+  const TEAMFIRST = { floorGeneral: 0.7, workhorse: 0.8, gentleGiant: 0.8, coldPro: 0.5, nervousRookie: 0.7, scorer: 0.3, hothead: 0.25, lazyTalent: 0.35, bot: 0.5 };
+  A.teamFirst = (p) => { let t = TEAMFIRST[p.d.preset] != null ? TEAMFIRST[p.d.preset] : 0.5; const tr = (k) => GK.hasTrait && GK.hasTrait(p.d, k); if (tr('teamfirst')) t += 0.45; if (tr('kind')) t += 0.2; if (tr('leader')) t += 0.15; if (tr('polite')) t += 0.08; if (tr('proud')) t -= 0.25; if (tr('selfish')) t -= 0.35; if (tr('hotheaded')) t -= 0.12; if (tr('wary')) t -= 0.08; if (tr('lazy')) t -= 0.08; return GK.clamp(t, 0, 1); };
+  const opinionW = (p) => (ps(p, 'phantom') || ps(p, 'general') || ps(p, 'tempo') || ps(p, 'hiPost') ? 0.1 : ps(p, 'wild') ? 0.7 : 0.4) * (0.35 + p.brain.ego) * (1 - 0.92 * A.teamFirst(p));
   A.openTeammates = (p) => mates(p).map((o) => ({ p: o, openness: A.openness(o), value: A.shotValue(o) })).sort((a, b) => b.value - a.value);
   const listens = (p, extra = 0) => {
     const b = p.brain, m = M(), myScore = p.team.score - M().teams[1 - p.team.i].score;
@@ -229,6 +239,19 @@
     if (p.state !== 'free') return;
     // the hustler taps the board back out; the screen setter fires the outlet before anyone gets set
     if (p.ai.outlet && m.time - p.ai.outlet < 1.2) { p.ai.outlet = null; const o = A.openTeammates(p).filter((q) => q.p.d.pos !== 'C' && A.laneRisk(p, q.p) < 0.5).sort((a, b) => b.openness - a.openness)[0]; if (o) { p.passTo(o.p, false); return; } }
+    // the INVISIBLE PASSER never dribbles, never brings it up, almost never shoots: the ball touches his hands and it's
+    // gone — to the open man, to the cutter, back to the point guard — before the defense even sees him
+    if (ps(p, 'phantom')) {
+      p.ai.heldT = (p.ai.heldT || 0) + 0.2; p.dribHold = false; p.ai.goal = null;
+      if (dHoop < 1.6 && dDef > 2.2 && Math.random() < 0.5) { p.gather(); p.ai.plan = 'shoot'; return; } // a gift layup, once in a while
+      const opts = A.openTeammates(p).map((q) => Object.assign(q, { risk: A.laneRisk(p, q.p) })).filter((q) => q.risk < 0.75);
+      const pg = mates(p).filter((o) => !o.benched && (o.d.pos === 'PG' || o.d.pos === 'G') && o !== p)[0];
+      const pick = opts.sort((a, c) => (c.value - c.risk * 0.6 + c.openness * 0.08 + (c.p.ai && c.p.ai.cut ? 0.3 : 0)) - (a.value - a.risk * 0.6 + a.openness * 0.08 + (a.p.ai && a.p.ai.cut ? 0.3 : 0)))[0];
+      if (pick && (p.ai.heldT > 0.15 || !C.frontcourt(p.x, side))) { p.passTo(pick.p, pick.risk > 0.45 && GK.dist(p, pick.p) > 5); p.ai.plan = null; p.ai.heldT = 0; return; }
+      if (p.ai.heldT > 0.7 && pg) { p.passTo(pg, false); p.ai.heldT = 0; return; }
+      if (p.ai.heldT > 1.1) { const any = mates(p).filter((o) => !o.benched).sort((a, c) => A.laneRisk(p, a) - A.laneRisk(p, c))[0]; if (any) { p.passTo(any, true); p.ai.heldT = 0; return; } }
+      p.in.stance = !!(def && dDef < 1.4); return; // hold it and protect it (no dribbling)
+    }
     // just past half court with momentum going back? keep it in the frontcourt
     if (m.inFront && Math.abs(p.x - C.L / 2) < 1.6) { p.ai.goal = { x: C.L / 2 + (side === 1 ? 3 : -3), y: p.y, sprint: true }; return; }
     // half court: after a stop the ball has to go back behind the arc before you can score
@@ -280,11 +303,6 @@
       if (p.invulnT <= 0 && !p.dribbleMove(away)) p.dash(away);
       return;
     }
-    // the Invisible Passer: the ball barely touches his hands — it's gone to the open man before anyone reacts
-    if (ps(p, 'phantom') && (p.ai.heldT = (p.ai.heldT || 0) + 0.2) > 0.25) {
-      const o = A.openTeammates(p).filter((q) => A.laneRisk(p, q.p) < 0.6)[0];
-      if (o && !(dHoop < 2 && dDef > 1.5)) { p.passTo(o.p, false); p.ai.plan = null; p.ai.heldT = 0; return; }
-    }
     // the Slasher: a defender flying at him on a closeout = two hard dribbles to the rim
     if (ps(p, 'slasher') && def && def.speed > 3 && dDef < 2.6 && Math.cos(GK.angDiff(Math.atan2(def.vy, def.vx), Math.atan2(p.y - def.y, p.x - def.x))) > 0.6 && p.ai.plan !== 'drive') { p.ai.plan = 'drive'; p.dribbleMove(Math.atan2(C.hoopY - p.y, hx - p.x) + (Math.random() < 0.5 ? 0.6 : -0.6)); return; }
     // the Unpredictable Scorer: rhythm-breaking moves out of nowhere
@@ -324,9 +342,10 @@
       let v = A.shotValue(o) * (1 - risk * 0.9) - risk * 0.5 + (tac.passBias || 0) - d * 0.015 - b.greed * 0.22 + noise();
       if (o.user && ts.until.feedUser) v += 0.45;
       v += GK.codes.passBias(p, o);                  // what they agreed to in a talk
-      if (o.zoneT > 0) v += 0.55;                    // he's in the Zone: get him the ball
+      if (o.zoneT > 0) v += 0.2 + 0.4 * A.teamFirst(p) + 0.2 * A.opinion(p, o); // he's in the Zone: most will look for him — but it's still their call
       if (chasing(p, 'playmaker') && A.shotValue(o) > 0.9) v += 0.3;
-      if (ps(p, 'phantom') || ps(p, 'general') || ps(p, 'hiPost')) v += 0.18; else if (ps(p, 'tempo')) v += 0.1;
+      if (ps(p, 'phantom') || ps(p, 'general') || ps(p, 'hiPost')) v += 0.28; else if (ps(p, 'tempo')) v += 0.15; else if (ps(p, 'wild') || ps(p, 'runner')) v -= 0.12; // passers pass, scorers score
+      if (ps(o, 'phantom') && A.openness(o) > 1.4) v += 0.22 + (1 - A.shotValue(o)) * 0.3; // the ball goes through him: he redirects it to the open man
       if (ps(p, 'hiPost') && o.ai && o.ai.cut) v += 0.25; // finds the cutter
       v += A.opinion(p, o) * opinionW(p) * 0.5;        // who he likes (or doesn't) passing to
       if (o.user && ts.until.callBall && ts.callBallFrom === 'user') v += 0.5;
@@ -370,6 +389,8 @@
     const side = p.attackSide, dir = side === 1 ? -1 : 1, hx = C.hoopX[side], h = m.ball.holder;
     const tac = GK.TACTICS.offense[ts.offense] || GK.TACTICS.offense.motion;
     let s = spotFor(p.team, p.spotIdx);
+    // Brick Wall & ROLL: the screen's over — sprint to the rim, hands up
+    if (p.ai.rollT && p.ai.rollT > m.time) { p.ai.goal = { x: hx + dir * 1.2, y: C.hoopY + GK.rand(-0.6, 0.6), sprint: true }; if (h && h.team === p.team && !h.user && GK.dist(h, p) < 9 && Math.random() < 0.1) h.passTo(p, false); return; }
     // transition: run the floor
     const pushing = h && !C.frontcourt(h.x, side);
     // the 3-second clock: get out of the lane
@@ -416,6 +437,8 @@
     if (ts.until.iso && h && h.user) s = { x: hx + dir * GK.rand(0.6, 1), y: h.y < C.hoopY ? C.W - 0.6 : 0.6 };
     // feed the post: bigs post up
     if (tac.inside && (p.d.pos === 'C' || p.d.pos === 'PF')) s = { x: hx + dir * 2.2, y: C.hoopY + (p.y < C.hoopY ? -1.8 : 1.8) };
+    // a code from a talk: he posts up on the block
+    if (GK.codes.posting(p)) s = { x: hx + dir * 1.9, y: C.hoopY + (p.y < C.hoopY ? -1.4 : 1.4) };
     // drift a little around the spot, sprint if far (transition)
     const far = Math.hypot(s.x - p.x, s.y - p.y);
     let gx = s.x + Math.sin(m.time * 0.6 + p.d.num) * 0.9, gy = s.y + Math.cos(m.time * 0.5 + p.d.num) * 0.9;
@@ -434,6 +457,10 @@
     let man = p.man && !p.man.benched ? p.man : null;
     if (!man || man.team === p.team) { A.assign(m); man = p.man; }
     if (!man) return;
+    // a code from a talk: face-guard someone / foul someone on purpose / help on someone
+    const deny = GK.codes.denying(p); if (deny && !deny.benched && deny.team !== p.team) man = p.man = deny;
+    const hackT = GK.codes.active('hack').find((c) => c.who.includes(p.id));
+    if (hackT && h && h.id === hackT.target && h.team !== p.team) { p.ai.goal = { x: h.x, y: h.y, sprint: true, face: h }; return; }
     // transition: sprint back first if the ball is coming and you're behind the play
     const ballX = h ? h.x : ball.x;
     if (Math.abs(p.x - hx) > Math.abs(ballX - hx) + 1.5) { // the ball is between you and your own basket: get back
@@ -489,6 +516,18 @@
       // poke at the ball
       const stealP = (0.05 + p.brain.aggression * 0.1 + tac.pressure * 0.06 + focus * 0.1) * GK.sk(p.rating('steal')) * (h.dribHold ? 2 : 1) * (h.dashT > 0 ? 1.8 : 1) * (chasing(p, 'defender') ? 1.6 : 1) * (ps(p, 'lock') ? 1.4 : ps(p, 'general') ? 1.2 : ps(p, 'stay') ? 0.3 : 1);
       if (h.dribbling && dd < 1.2 && p.stealCd <= 0 && p.stamina > 8 && Math.random() < stealP) p.steal(Math.atan2(ball.y - p.y, ball.x - p.x));
+      return;
+    }
+    // face-guard: glued to him, in the passing lane, whatever it costs
+    if (deny && man === deny && h && h !== man) {
+      const mx = GK.lerp(man.x, h.x, 0.18), my = GK.lerp(man.y, h.y, 0.18);
+      p.ai.goal = { x: mx, y: my, sprint: GK.dist(p, man) > 1.2, stance: true, face: h, tol: 0.12 };
+      return;
+    }
+    // told to help on someone: sag toward him when he has it or is close to the rim
+    const helpOn = GK.codes.helping(p);
+    if (helpOn && helpOn !== man && !helpOn.benched && (helpOn === h || C.distHoop(helpOn.x, helpOn.y, side) < 3.5)) {
+      p.ai.goal = { x: GK.lerp(man.x, helpOn.x, 0.6), y: GK.lerp(man.y, helpOn.y, 0.6), sprint: true, stance: true, face: helpOn };
       return;
     }
     // off the ball: between your man and the basket, sagging toward the ball (pack = sag more)

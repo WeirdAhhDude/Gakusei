@@ -17,9 +17,10 @@
     const homeAll = (opts.homeRoster || GK.rosterFor(homeKey, opts.seed)).map((d) => GK.withEdits(JSON.parse(JSON.stringify(d))));
     const you = homeAll.find((d) => d.user) || (() => { const y = JSON.parse(JSON.stringify(GK.ROSTER_HOME.find((d) => d.user))); homeAll.unshift(y); return y; })();
     if (you && (opts.radar || GK.settings.radar)) GK.applyRadar(you.r, opts.radar || GK.settings.radar); // your radar (the story has its own)
-    if (you && GK.myLook) { const L = GK.myLook(); ['skin', 'hair', 'hairStyle', 'eye', 'glasses', 'band', 'playstyle', 'fem'].forEach((k) => (you[k] = L[k])); you.fem = L.gender === 'f' || !!L.fem; you.triggers = (L.triggers || []).slice(); you.traits = (L.ptraits || []).slice(); you.r.height = GK.clamp(L.h || you.r.height, 150, 217); you.name = 'You'; if (opts.yourNum) you.num = opts.yourNum; }
+    if (you && GK.myLook) { const L = GK.myLook(); ['skin', 'hair', 'hairStyle', 'eye', 'glasses', 'band', 'playstyle', 'fem'].forEach((k) => (you[k] = L[k])); you.fem = L.gender === 'f' || !!L.fem; you.triggers = (L.triggers || []).slice(); you.traits = (L.ptraits || []).slice(); you.sp = L.sp || null; you.r.height = GK.clamp(L.h || you.r.height, 150, 217); you.name = 'You'; if (opts.yourNum) you.num = opts.yourNum; }
     let awayAll = (opts.awayRoster || GK.rosterFor(awayKey, (opts.seed || 1) + 1)).map((d) => GK.withEdits(JSON.parse(JSON.stringify(d))));
-    awayAll.forEach((d) => { d.user = false; if (homeAll.some((q) => q.id === d.id)) d.id = d.id + '_2'; }); // the same school on both sides (Seirin vs Seirin)
+    awayAll = awayAll.filter((d) => !d.user && d.id !== 'you'); // (you only ever play for your side)
+    awayAll.forEach((d) => { if (homeAll.some((q) => q.id === d.id)) d.id = d.id + '_2'; }); // the same school on both sides (Seirin vs Seirin)
     const homeDef = opts.homeDef || GK.TEAMS[homeKey] || GK.TEAMS.home, awayDef = opts.awayDef || (awayKey === 'random' ? GK.randomTeamDef(opts.seed) : GK.TEAMS[awayKey]) || GK.TEAMS.away;
     const dShift = opts.homeRoster || opts.awayRoster ? 0 : diff === 'easy' ? -7 : diff === 'hard' ? 6 : 0;
     awayAll.forEach((d) => { for (const k in d.r) if (k !== 'height') d.r[k] = GK.clamp(d.r[k] + dShift, 10, 97); d.brain.iq = GK.clamp(d.brain.iq + dShift / 60, 0.1, 0.95); });
@@ -62,7 +63,7 @@
     GK.match = m;
     GK.render.flip = m.teams[0].attack === 1;
     if (C.half) GK.ai.placeForCheck(m, m.next.team); else GK.ai.placeForTip(m);
-    gymImg = GK.gym.build(homeDef, awayDef, opts.court);
+    gymImg = GK.gym.build(homeDef, awayDef, opts.court === 'away' ? 'host' : opts.court, opts.court === 'away' ? awayDef : homeDef);
     GK.emit('match', m);
     return m;
   };
@@ -105,6 +106,7 @@
   // the Zone's colour is the character's own eye colour (pushed bright so dark eyes still glow)
   GK.zoneCol = (p) => { const e = (p && p.look && p.look.eye) || GK.ZONE_COL; const n = parseInt(e.slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255, mx = Math.max(r, g, b, 1); const k = mx < 140 ? 200 / mx : 1; return GK.shade(e, k); };
   const CINE = {
+    sp: { hit: 0.08, slow: 0.22, slowT: 0.8, zoom: 1.42, flash: 0.55, shake: 6, letter: true, cams: 1.4 },
     dunk: { hit: 0.06, slow: 0.35, slowT: 0.75, zoom: 1.4, flash: 0.75, shake: 7, letter: true, cams: 1.6 },
     block: { hit: 0.09, slow: 0.4, slowT: 0.55, zoom: 1.32, flash: 0.6, shake: 9, letter: true, cams: 1.2 },
     ankles: { hit: 0.05, slow: 0.35, slowT: 0.7, zoom: 1.35, flash: 0.3, shake: 6, letter: true, cams: 1 },
@@ -137,7 +139,7 @@
   //   possession, then score or assist right away
   const trig = (p, st) => {
     const T = p.trig;
-    if (st === 'ace') return p.team.score >= 8 && p.st.pts / p.team.score > 0.6;
+    if (st === 'ace') { const mine = p.st.pts - (T.ptsAt || 0), team = p.team.score - (T.teamAt || 0); return mine >= 6 && mine / Math.max(1, team) > 0.6; } // since max adrenaline
     if (st === 'defender') return T.defender >= 3;
     if (st === 'playmaker') return T.playmaker >= 3;
     if (st === 'emperor') return !!T.emperorDone;
@@ -153,6 +155,10 @@
   GK.zoneEvent = function (p, kind, other) {
     const m = GK.match; if (!m || !p || !p.trig) return;
     const T = p.trig;
+    if (!p.adrenLock) { // before max adrenaline the trigger doesn't count — only the breath swings do
+      if (kind === 'steal' || kind === 'block' || kind === 'assist' || kind === 'score') p.breath2(1.5); else if (kind === 'tov') p.breath2(-3); else if (kind === 'miss') p.breath2(-1.5);
+      return;
+    }
     const emperorFinish = () => { const e = T.emperor; if (e && e.poss === m.possId && e.drops.size >= 2 && m.time - e.t < 6) T.emperorDone = true; };
     switch (kind) {
       case 'steal': case 'block': T.defender++; p.breath2(1.5); break;
@@ -220,7 +226,7 @@
     if (p.user && m.teamSize >= 4) setTimeout(() => { if (GK.match === m && !p.benched) m.benchUser('fainted'); }, 2500);
   });
   GK.on('gasp', (p) => { if (!p.bubble && Math.random() < 0.6) p.say(p.user ? '*gasping*' : GK.pick(['*gasp*', 'Haa… haa…', '*hands on knees*']), 1.4); });
-  GK.on('zoneEnd', (p) => { const m = GK.match; if (!m) return; m.ref.log(`${p.user ? 'You fall' : p.name + ' falls'} out of the Zone`); if (p.user) GK.emit('toast', 'You fall out of the Zone — second breath spent'); });
+  GK.on('zoneEnd', (p) => { const m = GK.match; if (!m) return; p.adrenLock = false; p.adren = 30; /* out of the Zone: adrenaline drops back to 30% */ m.ref.log(`${p.user ? 'You fall' : p.name + ' falls'} out of the Zone`); if (p.user) GK.emit('toast', 'You fall out of the Zone — second breath spent'); });
   GK.on('kick', (k) => { const m = GK.match; if (!m) return; m.kickZ = Math.max(m.kickZ, k); m.shake = Math.max(m.shake, k * 1.6); });
   GK.on('cramp', (p) => { const m = GK.match; if (!m) return; p.say(p.user ? 'Ngh— my leg…' : GK.pick(['Ah— cramp…', 'My calf…!', 'I think I got a cramp…']), 2); m.events.push({ kind: 'cramp', who: p, t: m.clock }); if (p.user) GK.emit('banner', { text: 'CRAMP', sub: 'You pushed too hard — rest at a timeout', kind: 'ref' }); });
   GK.on('net', (side) => { if (GK.match) GK.match.netT[side] = 1; });
@@ -343,8 +349,11 @@
       if (d >= min) continue;
       const vrel = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny; // >0: approaching
       // heavier / set players move less
-      const wa = (a.r.strength + a.r.height * 0.3) * (a.setT > 0.25 ? 3 : 1) * (a.state === 'down' ? 4 : 1);
-      const wb = (b.r.strength + b.r.height * 0.3) * (b.setT > 0.25 ? 3 : 1) * (b.state === 'down' ? 4 : 1);
+      // SP: the Brick Wall doesn't move (and knocks the runner back); a Meteor Jam goes through you
+      const wallA = GK.sp && (GK.sp.has(a, 'wall') || a.meteorT > 0), wallB = GK.sp && (GK.sp.has(b, 'wall') || b.meteorT > 0);
+      if (a.team !== b.team && m.phase === 'live' && (wallA || wallB) && !(wallA && wallB)) { const w = wallA ? a : b, o = wallA ? b : a; if (o.state !== 'down' && !(o.bumpedSP > m.time)) { o.bumpedSP = m.time + 1; o.knockDown(w.meteorT > 0 ? 1 : 0.9); const k = wallA ? 1 : -1; o.vx = nx * k * 4; o.vy = ny * k * 4; GK.emit('shake', 5); GK.emit('sfx', 'bump'); GK.emit('fx', { kind: 'dust', x: o.x, y: o.y, n: 6 }); } }
+      const wa = (a.r.strength + a.r.height * 0.3) * (a.setT > 0.25 ? 3 : 1) * (a.state === 'down' ? 4 : 1) * (wallA ? 40 : 1);
+      const wb = (b.r.strength + b.r.height * 0.3) * (b.setT > 0.25 ? 3 : 1) * (b.state === 'down' ? 4 : 1) * (wallB ? 40 : 1);
       const over = min - d, sa = wb / (wa + wb), sb = wa / (wa + wb);
       a.x -= nx * over * sa; a.y -= ny * over * sa; b.x += nx * over * sb; b.y += ny * over * sb;
       if (vrel > 0) { a.vx -= nx * vrel * sa; a.vy -= ny * vrel * sa; b.vx += nx * vrel * sb; b.vy += ny * vrel * sb; }
@@ -605,6 +614,14 @@
     if (u && !u.benched) drawMeters(m, u, proj);
     // ---- impact flash, zone tint, vignette
     if (m.flash > 0) { ctx.fillStyle = m.cine && m.cine.tint ? `rgba(160,220,255,${m.flash * 0.5})` : `rgba(255,255,255,${m.flash * 0.55})`; ctx.fillRect(0, 0, cv.width, cv.height); }
+    // an SP move: a coloured vignette with speed lines rushing to the player, fading out
+    if (m.spFlash && m.spFlash.t > 0) {
+      const F = m.spFlash; F.t -= dtReal; const k = Math.max(0, F.t / 0.9), c = F.p ? proj(F.p.x, F.p.y, 1) : { x: cv.width / 2, y: cv.height / 2 };
+      const g = ctx.createRadialGradient(c.x, c.y, 8, c.x, c.y, Math.max(cv.width, cv.height) * 0.75); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, F.col + Math.round(150 * k).toString(16).padStart(2, '0'));
+      ctx.fillStyle = g; ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.strokeStyle = `rgba(255,255,255,${0.55 * k})`; ctx.lineWidth = 1;
+      for (let i = 0; i < 26; i++) { const a = (i / 26) * Math.PI * 2 + (i % 3) * 0.07, r0 = 26 + ((i * 37) % 30), r1 = r0 + 40 + ((i * 53) % 80) * k; ctx.beginPath(); ctx.moveTo(c.x + Math.cos(a) * r0, c.y + Math.sin(a) * r0); ctx.lineTo(c.x + Math.cos(a) * r1, c.y + Math.sin(a) * r1); ctx.stroke(); }
+    }
     const vg = ctx.createRadialGradient(cv.width / 2, cv.height * 0.45, cv.height * 0.35, cv.width / 2, cv.height * 0.45, cv.height * 0.75);
     vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.38)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, cv.width, cv.height);
     if (u && u.zoneT > 0) { // the Zone: the world dims — except anyone who's in it

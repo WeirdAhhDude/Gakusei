@@ -27,6 +27,15 @@
     sit: 'who asks to come out of the game',
     fight: 'who throws hands at target right now (a scuffle; the referee will see it)',
     trash: 'who trash-talks target (target gets either rattled or fired up, his call)',
+    deny: 'who face-guards target: glued to him, denies him the ball (target = an opponent id or "player")',
+    post: 'who posts up on the block and wants it inside',
+    screen: 'who sets a screen for target (a teammate id or "player")',
+    sp: 'who uses his SP move as soon as he can (his special technique)',
+    timeout: 'the team of who calls a timeout at the next chance',
+    sub_in: 'who (players on the court that agreed to sit) go to the bench and target (a bench player id) comes in',
+    hack: 'who fouls target on purpose next time he is close (stop the clock / send a bad shooter to the line)',
+    calm: 'who calms down: no more tilt, no hard fouls, no fights for a while',
+    help: 'who sags off to help on target (a driver, a big, the Zone) — more help defence',
   };
   K.prompt = () => `ACTION CODES — when someone actually AGREES or DECIDES to do something on the court, add it to "do" (otherwise leave "do" empty; refusing is fine). Codes: ${Object.entries(K.CATALOG).map(([k, v]) => `${k}: ${v}`).join('; ')}. Format: {"code": name, "who": id or [ids], "target": id or "player", "value": string}. "who" must be people present who agreed. Example: the player says "give me all the balls" and two teammates agree → {"code":"feed","who":["a","b"],"target":"player"}.`;
   K.KEYS = ', "do": [{"code": "", "who": "", "target": "", "value": ""}], "trust": {"id": -0.2..0.2}';
@@ -34,13 +43,22 @@
   // ---------------------------------------------------------------- store (per match)
   const list = () => { const m = M(); if (!m) return []; m.codes = m.codes || []; return m.codes; };
   const byId = (id) => { const m = M(); if (!m) return null; if (id === 'player' || id === 'you' || id === 'user') return m.user; return m.players.find((p) => p.id === id) || m.players.find((p) => nm(p).toLowerCase() === String(id).toLowerCase()) || null; };
+  const benchById = (id) => { const m = M(); if (!m) return null; const b = m.teams.flatMap((t) => t.bench || []); return b.find((p) => p.id === id) || b.find((p) => nm(p).toLowerCase() === String(id).toLowerCase()) || null; };
   K.byId = byId;
   const live = (c) => { const m = M(); return m && c.until > m.time; };
   K.active = (code) => list().filter((c) => c.code === code && live(c));
   const has = (code, who, target) => K.active(code).some((c) => (!who || c.who.includes(who.id)) && (!target || c.target === target.id));
   K.has = has;
   // ---------------------------------------------------------------- hooks the AI reads
-  K.passBias = (p, o) => { let v = 0; if (has('feed', p, o) || K.active('feed').some((c) => c.target === o.id && c.team === p.team.i && !c.who.length)) v += 0.9; if (has('pass_more', p)) v += 0.2; if (has('iso', null, o) && o.team === p.team) v += 0.4; if (has('shoot_more', p)) v -= 0.2; return v; };
+  K.passBias = (p, o) => { let v = 0; if (has('feed', p, o) || K.active('feed').some((c) => c.target === o.id && c.team === p.team.i && !c.who.length)) v += 0.9; if (has('pass_more', p)) v += 0.2; if (has('iso', null, o) && o.team === p.team) v += 0.4; if (has('shoot_more', p)) v -= 0.2;
+    if (K.active('deny').some((c) => c.target === o.id && c.team !== p.team.i)) v -= 0.45; // he's being face-guarded
+    if (has('post', o)) { const C = GK.COURT; if (C.distHoop(o.x, o.y, o.attackSide) < 3.4) v += 0.35; }
+    return v; };
+  // the defender told to face-guard someone: who, and is he on him?
+  K.denying = (p) => { const c = K.active('deny').find((x) => x.who.includes(p.id)); return c ? byId(c.target) : null; };
+  K.posting = (p) => has('post', p);
+  K.calm = (p) => has('calm', p);
+  K.helping = (p) => { const c = K.active('help').find((x) => x.who.includes(p.id)); return c ? byId(c.target) : null; };
   K.frozenOut = (p, o) => has('freeze_out', p, o);
   K.shootBias = (p) => (has('shoot_more', p) ? 0.35 : 0) - (has('pass_more', p) ? 0.3 : 0) + (K.active('iso').some((c) => c.target === p.id) ? 0.25 : 0) - (K.active('feed').some((c) => c.who.includes(p.id) && c.target !== p.id) ? 0.25 : 0);
   K.doubled = (h, defTeam) => K.active('double').some((c) => c.target === h.id && c.team === defTeam.i);
@@ -55,10 +73,10 @@
     for (const r of raw.slice(0, 6)) {
       if (!r || !K.CATALOG[r.code]) continue;
       const who = (Array.isArray(r.who) ? r.who : r.who ? [r.who] : []).map(byId).filter((p) => p && !p.user && !p.benched);
-      const target = r.target ? byId(r.target) : null;
+      const target = r.target ? (r.code === 'sub_in' ? benchById(r.target) : byId(r.target)) : null;
       if (opts.allowed) { for (let i = who.length - 1; i >= 0; i--) if (!opts.allowed.includes(who[i].id)) who.splice(i, 1); }
       const team = who[0] ? who[0].team : target && r.code === 'feed' ? target.team : null;
-      const c = { code: r.code, who: who.map((p) => p.id), target: target ? target.id : null, value: r.value || null, team: team ? team.i : null, until: m.time + (r.code === 'hard_foul' ? 40 : r.code === 'tilt' || r.code === 'hype' ? 30 : 50), by: opts.by || 'talk' };
+      const c = { code: r.code, who: who.map((p) => p.id), target: target ? target.id : null, value: r.value || null, team: team ? team.i : null, until: m.time + (r.code === 'hard_foul' || r.code === 'hack' ? 40 : r.code === 'tilt' || r.code === 'hype' ? 30 : r.code === 'sp' ? 14 : r.code === 'deny' || r.code === 'help' ? 40 : 50), by: opts.by || 'talk' };
       const txt = K.effect(c, who, target, team);
       if (txt) { if (c.until > m.time) list().push(c); done.push(txt); m.ref.log('🗣 ' + txt); }
     }
@@ -84,6 +102,15 @@
       case 'hard_foul': return who.length && target && target.team !== who[0].team ? `${names} looking to put ${T} on the floor` : null;
       case 'sit': who.forEach((p) => { const sub = p.team.bench.find((b) => !b.fouledOut && !b.injT && b.stamina > 50 && !b.user); if (sub) m.substitute(p, sub, 'asked out'); }); c.until = 0; return who.length ? `${names} asks out` : null;
       case 'fight': if (!who.length || !target) return null; c.until = 0; K.scuffle(who[0], target); return `${nm(who[0])} goes after ${T}!`;
+      case 'deny': if (!who.length || !target || target.team === who[0].team) return null; { const p = who[0], prev = m.players.find((q) => q.team === p.team && q !== p && q.man === target); if (prev) prev.man = p.man; p.man = target; } return `${names} face-guards ${T}`;
+      case 'post': return who.length ? `${names} posts up` : null;
+      case 'screen': { if (!who.length || !target || target.team !== who[0].team) return null; const ts2 = GK.ai.teamState(who[0].team); ts2.screen = { by: who[0], for: target, until: m.time + 6, set: false }; c.until = 0; return `${nm(who[0])} comes to screen for ${T}`; }
+      case 'sp': { const ok = who.filter((p) => GK.sp && GK.sp.of(p)); if (!ok.length) return null; c.who = ok.map((p) => p.id); return `${ok.map(nm).join(' & ')}: SP ready (${ok.map((p) => GK.SP[GK.sp.of(p)].name).join(', ')})`; }
+      case 'timeout': { const tm = who[0] ? who[0].team : null; if (!tm || tm.timeouts <= 0) return null; c.until = 0; m.ref.requestTimeout(tm.i); return `${tm.def.short} call a timeout`; }
+      case 'sub_in': { if (!target || !who.length || target.fouledOut || target.injT || target.user) return null; const out = who[0]; if (out.team !== target.team || !out.team.bench.includes(target)) return null; c.until = 0; m.substitute(out, target, 'talked it over'); return `${nm(target)} checks in for ${nm(out)}`; }
+      case 'hack': return who.length && target && target.team !== who[0].team ? `${names} will foul ${T} on purpose` : null;
+      case 'calm': who.forEach((p) => { p.d.mood = GK.clamp((p.d.mood || 0) + 0.15, -1, 1); for (const x of list()) if ((x.code === 'tilt' || x.code === 'hard_foul' || x.code === 'fight') && x.who.includes(p.id)) x.until = 0; }); return who.length ? `${names} calms down` : null;
+      case 'help': return who.length && target ? `${names} will help on ${T}` : null;
       case 'trash': if (!who.length || !target) return null; c.until = 0; { const t = target; if (!t.user) { if (t.brain.composure > 0.6 || Math.random() < 0.4) { t.addAdren(10); t.say(GK.pick(['Heh. Say it again after this.', 'Watch me.', '…noted.']), 1.6); } else { t.d.mood = GK.clamp((t.d.mood || 0) - 0.2, -1, 1); list().push({ code: 'tilt', who: [t.id], target: null, team: t.team.i, until: m.time + 25 }); } } } return `${names} trash-talks ${T}`;
     }
     return null;
@@ -93,6 +120,12 @@
   K.tick = function (m, dt) {
     if (!m.codes || m.phase !== 'live') return;
     for (const c of m.codes) {
+      if (c.code === 'sp' && live(c) && GK.sp) { for (const id of c.who) { const p = byId(id); if (p && !p.user && !p.benched && GK.sp.use(p, true)) c.who = c.who.filter((x) => x !== id); } if (!c.who.length) c.until = 0; continue; }
+      if (c.code === 'hack' && live(c)) {
+        const t = byId(c.target); if (!t || t.benched) continue;
+        for (const id of c.who) { const p = byId(id); if (!p || p.benched || p.state === 'down') continue; if (GK.dist(p, t) < 1.2 && t.hasBall) { c.until = 0; m.ref.foul(p, t, 'intentional foul'); p.say(GK.pick(['Sorry.', 'Go shoot your free throws.', '…']), 1.2); break; } }
+        continue;
+      }
       if (c.code !== 'hard_foul' || !live(c)) continue;
       const t = byId(c.target); if (!t || t.benched) continue;
       for (const id of c.who) {
