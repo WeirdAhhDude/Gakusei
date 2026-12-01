@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.9.1: A cleaner interface
+
+- **Title screen:** no more sideways swiping. It's now just the logo, 📖 Story, 🏀 Quick match, Tournament / Characters, and a small icon grid (You, Sound, AI, Trophies, Controls, Phone, Chats, Save, Rep).
+- **Quick match** has its own setup screen (teams, players, length, level, court).
+- **Pause menu** (match and story):
+  - The score and clock at the top, then a big Resume and a 3 × 2 icon grid.
+  - Quit is a small link at the bottom.
+  - The broken Sound tick box is gone; Sound opens Music & sound, which has the on/off switch.
+- **Controls** is now five short tabs (Move, Ball, Defend, Talk, Story) of "button → what it does" instead of a wall of text. The story menu opens it on the Story tab.
+- **Final screen:**
+  - A big score line, then **Your game** stat tiles (PTS, REB, AST, STL, FG) and what your teammates thought.
+  - The full box score folds away and scrolls inside its own box.
+- **Conversations:** name tags under the portraits no longer overlap when four or more people are talking.
+- **Phone widths:** every menu now fits from 320 px up, with no screen wider than the phone. Cards, selects and chip rows wrap or shrink instead of pushing the page sideways.
+
 ## 0.9.0: A live sideline, the referee, celebrations, canon relationships
 
 - **The bench is a real place:**

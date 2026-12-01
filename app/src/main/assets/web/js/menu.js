@@ -96,12 +96,13 @@
     const M = GK.music;
     const vm = Math.round((ST0().musicVol == null ? 0.8 : ST0().musicVol) * 100), vs = Math.round((ST0().sfxVol == null ? 0.8 : ST0().sfxVol) * 100);
     const card = H.modal(`<h2>Music & sound</h2>
-      <div class="vols"><label>🎵 Music <input type="range" min="0" max="100" value="${vm}" id="vMus"><b id="vMusN">${vm}</b></label><label>🔊 Sound effects <input type="range" min="0" max="100" value="${vs}" id="vSfx"><b id="vSfxN">${vs}</b></label></div>
+      <div class="vols"><label class="vsnd"><span>Sound</span><input type="checkbox" id="vOn" ${GK.settings.sound ? 'checked' : ''}><b>${GK.settings.sound ? 'on' : 'off'}</b></label><label>🎵 Music <input type="range" min="0" max="100" value="${vm}" id="vMus"><b id="vMusN">${vm}</b></label><label>🔊 Sound effects <input type="range" min="0" max="100" value="${vs}" id="vSfx"><b id="vSfxN">${vs}</b></label></div>
       <p class="muted small"><b>G</b> games · <b>Z</b> the Zone · <b>W</b> the world (story, menus) · <b>★</b> your own Zone song (or 🎲 random). Characters can have their own Zone song in their info. Songs play shuffled.</p>
       <div class="slist"></div>
       <div class="row"><label class="btn ghost">＋ Import a song<input type="file" accept="audio/*" id="mImp" hidden></label><span class="muted small" id="mMsg"></span></div>
       <div class="row end"><button class="btn" data-back id="mOk">Done</button></div>`, 'wide');
     const list = card.querySelector('.slist');
+    card.querySelector('#vOn').onchange = (e) => { GK.settings.sound = e.target.checked; GK.saveSettings(); e.target.nextElementSibling.textContent = e.target.checked ? 'on' : 'off'; GK.music && GK.music.setMode(GK.settings.sound ? (GK.match && GK.mode !== 'title' ? 'game' : 'world') : 'off'); };
     card.querySelector('#vMus').oninput = (e) => { GK.settings.musicVol = +e.target.value / 100; card.querySelector('#vMusN').textContent = e.target.value; GK.saveSettings(); };
     card.querySelector('#vSfx').oninput = (e) => { GK.settings.sfxVol = +e.target.value / 100; card.querySelector('#vSfxN').textContent = e.target.value; GK.audio && GK.audio.setVolume && GK.audio.setVolume(); };
     card.querySelector('#vSfx').onchange = () => { GK.saveSettings(); GK.audio && GK.audio.unlock && GK.audio.unlock(); GK.emit('sfx', 'swish'); };
@@ -301,27 +302,16 @@
   const H = GK.hud, $ = (s) => document.querySelector(s), esc = GK.esc;
   H.title = function () {
     if (GK.story && GK.story.on) GK.story.stop();
-    const ST = GK.settings;
     GK.mode = 'title';
     $('#hud').classList.add('hidden'); document.querySelector('#game').classList.remove('school');
-    const card = H.modal(`<div class="ttl"><div class="logo">学生<span>GAKUSEI</span></div><div class="muted">光陽学園 · ${esc(GK.myLook().name)} · v${GK.VERSION}</div></div>
+    const tour = GK.tourney.state() && GK.tourney.state().champion == null;
+    const icon = (id, ic, label, extra = '') => `<button class="tic" id="${id}"><i>${ic}</i><span>${label}</span>${extra}</button>`;
+    const card = H.modal(`<div class="ttl"><div class="logo">学生<span>GAKUSEI</span></div><div class="tsub">${esc(GK.myLook().name)} · v${GK.VERSION}</div></div>
       <button class="btn big school" id="tSchool">📖 Story</button>
-      <button class="btn big" id="tGo">🏀 Quick match ▶</button>
-      <div class="row2"><button class="btn ghost" id="tTour">🏆 Tournament${GK.tourney.state() && GK.tourney.state().champion == null ? ' (continue)' : ''}</button><button class="btn ghost" id="tChars">📚 Characters</button><button class="btn ghost" id="tTro">🏅</button></div>
-      <div class="qm"><div class="row wrap" id="tMode">${[1, 2, 3, 4, 5].map((n) => `<button class="chip2 ${ST.mode === n ? 'sel' : ''}" data-v="${n}">${n}v${n}</button>`).join('')}</div>
-      <div class="row wrap" id="tMin">${[1, 2, 3, 5].map((n) => `<button class="chip2 ${ST.minutes === n ? 'sel' : ''}" data-v="${n}">${n} min</button>`).join('')}</div>
-      <div class="row wrap" id="tDiff">${['easy', 'normal', 'hard'].map((n) => `<button class="chip2 ${ST.difficulty === n ? 'sel' : ''}" data-v="${n}">${n}</button>`).join('')}</div>
-      <div class="tteams"><label>You play for<select id="tHome">${GK.TEAM_CHOICES.map(([l, k]) => `<option value="${k}" ${(ST.homeTeam || 'home') === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
-        <label>Against<select id="tAway">${GK.TEAM_CHOICES.map(([l, k]) => `<option value="${k}" ${(ST.awayTeam || 'away') === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
-        <label>Court<select id="tCourt">${[['arena', 'Arena'], ['host', 'Your school\'s gym'], ['away', 'Their school\'s gym'], ['seirin', 'Seirin gym'], ['street', 'Street court']].map(([k, l]) => `<option value="${k}" ${(ST.court || 'arena') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
-      <div class="muted small">1v1–3v3 are half court (FIBA 3x3 style: 12 s, clear the ball behind the arc).</div></div>
-      <div class="tgrid"><button class="btn ghost" id="tChar">Your character</button><button class="btn ghost" id="tMus">🔊 Music &amp; sound</button><button class="btn ghost" id="tAI">AI ${GK.llm.hasKey() ? '●' : '○'}</button><button class="btn ghost" id="tHelp">Controls</button><button class="btn ghost" id="tPhone">📱 Phone <em class="phBadge"></em></button><button class="btn ghost" id="tLog">📜 Chat log</button><button class="btn ghost" id="tSave">💾 Save & backup</button><button class="btn ghost" id="tRep">⭐ Rep ${Math.round(GK.rep.score())}</button></div>
-      <label class="tog"><input type="checkbox" id="tSnd" ${ST.sound ? 'checked' : ''}> Sound</label>`, 'title2');
-    const chips = (id, key, conv) => card.querySelectorAll(`#${id} .chip2`).forEach((b) => (b.onclick = () => { ST[key] = conv(b.dataset.v); GK.saveSettings(); card.querySelectorAll(`#${id} .chip2`).forEach((x) => x.classList.toggle('sel', x === b)); }));
-    chips('tMode', 'mode', Number); chips('tMin', 'minutes', Number); chips('tDiff', 'difficulty', String);
-    card.querySelector('#tSnd').onchange = (e) => { ST.sound = e.target.checked; GK.saveSettings(); };
-    ['tHome', 'tAway', 'tCourt'].forEach((id, i) => (card.querySelector('#' + id).onchange = (e) => { ST[['homeTeam', 'awayTeam', 'court'][i]] = e.target.value; GK.saveSettings(); }));
-    card.querySelector('#tGo').onclick = () => { H.close(); GK.audio && GK.audio.unlock(); GK.mode = 'match'; GK.start({ mode: ST.mode, minutes: ST.minutes, difficulty: ST.difficulty, homeTeam: ST.homeTeam || 'home', awayTeam: ST.awayTeam || 'away', court: ST.court && ST.court !== 'arena' ? ST.court : null }); };
+      <button class="btn big" id="tGo">🏀 Quick match</button>
+      <div class="tpair"><button class="btn ghost" id="tTour">🏆 Tournament${tour ? ' ▸' : ''}</button><button class="btn ghost" id="tChars">📚 Characters</button></div>
+      <div class="ticons">${icon('tChar', '👤', 'You')}${icon('tMus', GK.settings.sound ? '🔊' : '🔇', 'Sound')}${icon('tAI', '🤖', 'AI', `<em class="dot ${GK.llm.hasKey() ? 'on' : ''}"></em>`)}${icon('tTro', '🏅', 'Trophies')}${icon('tHelp', '🎮', 'Controls')}${icon('tPhone', '📱', 'Phone', '<em class="phBadge"></em>')}${icon('tLog', '📜', 'Chats')}${icon('tSave', '💾', 'Save')}${icon('tRep', '⭐', 'Rep ' + Math.round(GK.rep.score()))}</div>`, 'title2');
+    card.querySelector('#tGo').onclick = () => { GK.audio && GK.audio.unlock(); H.quickSetup(); };
     card.querySelector('#tChars').onclick = () => GK.charList(() => H.title());
     card.querySelector('#tTro').onclick = () => GK.trophies.show(() => H.title());
     card.querySelector('#tTour').onclick = () => { GK.audio && GK.audio.unlock(); if (GK.tourney.state()) GK.tourney.show(); else GK.tourney.setup(() => H.title()); };
@@ -337,17 +327,42 @@
     GK.phone.updateBadge();
     GK.music.setMode('world');
   };
-  H.help = function (back) {
-    const card = H.modal(`<h2>Controls</h2><div class="help">
-      <p><b>Joystick</b>: move — all the way = sprint (eats your 1st breath). <b>Swing it quickly to the other side</b> (left → right) = <b>DASH</b> that way (no real cooldown, but chained dashes cost more and you're easy to strip). Do it while holding SHOOT = a <b>fadeaway</b> jumper in that direction.</p>
-      <p><b>SHOOT</b>: hold, let go in the green. Hold past ½ s = pump fake (HOLD): press again to shoot, walk = steps. <b>Pass</b>: while holding SHOOT, <b>push the button out toward a teammate</b> (toward where he really is — little dots in each teammate's colour show the directions). SHOOT turns into PASS; let go to throw. How long you held SHOOT = how hard (weak hands can't catch a bullet). Don't push it out = your normal shot. Tapping a name chip passes at just the right power.</p>
-      <p><b>DRIBBLE</b>: hold = dribble in place, release = crossover you can bend (its untouchable window has a cooldown: 5 s → 1 s with an elite handle). <b>STEAL</b>: tap = it goes for the ball handler by itself, hold = longer reach and a longer lunge. RUSH then STEAL = huge reach, but a miss leaves you stuck. Cooldown 5 s → 1 s with elite defence. Over the ball handler: <b>green O</b> = you can strip him now, <b>red X</b> = he's untouchable.</p>
-      <p><b>Breath</b>: a low 2nd breath slows you and shortens every burst. 1st breath at zero = you stop and gasp until it's back to 30%. 2nd breath at zero = you faint.</p>
-      <p><b>JUMP</b>: where the stick points. RUSH then JUMP = higher with a bigger catch window (rebounds). <b>RUSH</b>: a steerable burst, 3 s cooldown. <b>DEFEND</b>: stance; on offense SCREEN (runners bounce off you); with the ball SHIELD (slow, back turned).</p>
-      <p><b>DEFENCE</b>: guarding the ball handler, your feet follow his on their own — barely with a poor DEFENCE stat, almost glued on at 100. High DEFENCE also keeps your ankles intact. The circle over the ball handler: <b>green</b> = in reach & ready, <b>white</b> = stealable but too far, <b>orange</b> = your steal is cooling down, <b>red ✕</b> = he's in his untouchable crossover window. Losing a duel freezes you for 2 s (blue).</p>
-      <p><b>BENCH</b> (top): ask the coach for a rest. <b>📣</b> calls, <b>Ⓐ</b> talk to everyone on the court (tap a portrait to pick one, or switch To: team / them) — what they agree to really happens (feeding you the ball, doubling someone, hard fouls…), and a *punch* starts a fight. <b>Z</b> test Zone.</p>
-      <p><b>STORY</b>: walk anywhere (the joystick appears where you touch). <b>Ⓐ</b> talk / use (beds, shops, vending machines, courts); <b>hold Ⓐ</b> = say something to everyone around. Class 8:30 in 1-B, practice 15:30 in the gym (weekdays), practice games on Sundays at 10:00. Sleep at home.</p></div>
-      <div class="row end"><button class="btn" data-back id="hOk">Back</button></div>`);
+  // ---------------------------------------------------------------- quick match: the setup on its own screen
+  H.quickSetup = function () {
+    const ST = GK.settings;
+    const chips = (id, list, cur, fmt) => `<div class="qrow" id="${id}">${list.map((v) => `<button class="chip2 ${cur === v ? 'sel' : ''}" data-v="${v}">${fmt ? fmt(v) : v}</button>`).join('')}</div>`;
+    const opts = (sel) => GK.TEAM_CHOICES.map(([l, k]) => `<option value="${k}" ${sel === k ? 'selected' : ''}>${esc(l)}</option>`).join('');
+    const card = H.modal(`<h2>🏀 Quick match</h2>
+      <div class="qfield"><span>Your team</span><select id="tHome">${opts(ST.homeTeam || 'home')}</select></div>
+      <div class="qfield"><span>Against</span><select id="tAway">${opts(ST.awayTeam || 'away')}</select></div>
+      <div class="qfield"><span>Players</span>${chips('tMode', [1, 2, 3, 4, 5], ST.mode, (n) => n + 'v' + n)}</div>
+      <div class="qfield"><span>Length</span>${chips('tMin', [1, 2, 3, 5], ST.minutes, (n) => n + ' min')}</div>
+      <div class="qfield"><span>Level</span>${chips('tDiff', ['easy', 'normal', 'hard'], ST.difficulty)}</div>
+      <div class="qfield"><span>Court</span><select id="tCourt">${[['arena', 'Arena'], ['host', 'Your school\'s gym'], ['away', 'Their school\'s gym'], ['seirin', 'Seirin gym'], ['street', 'Street court']].map(([k, l]) => `<option value="${k}" ${(ST.court || 'arena') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      <p class="muted small" id="qNote"></p>
+      <div class="row end"><button class="btn ghost" data-back id="qBack">Back</button><button class="btn" id="qGo">Tip off ▶</button></div>`, 'qcard');
+    const note = () => { card.querySelector('#qNote').textContent = ST.mode <= 3 ? 'Half court, FIBA 3x3 rules: 12-second clock, clear the ball behind the arc.' : 'Full court, FIBA rules.'; };
+    const bind = (id, key, conv) => card.querySelectorAll(`#${id} .chip2`).forEach((b) => (b.onclick = () => { ST[key] = conv(b.dataset.v); GK.saveSettings(); card.querySelectorAll(`#${id} .chip2`).forEach((x) => x.classList.toggle('sel', x === b)); note(); }));
+    bind('tMode', 'mode', Number); bind('tMin', 'minutes', Number); bind('tDiff', 'difficulty', String); note();
+    ['tHome', 'tAway', 'tCourt'].forEach((id, i) => (card.querySelector('#' + id).onchange = (e) => { ST[['homeTeam', 'awayTeam', 'court'][i]] = e.target.value; GK.saveSettings(); }));
+    card.querySelector('#qBack').onclick = () => H.title();
+    card.querySelector('#qGo').onclick = () => { H.close(); GK.audio && GK.audio.unlock(); GK.mode = 'match'; GK.start({ mode: ST.mode, minutes: ST.minutes, difficulty: ST.difficulty, homeTeam: ST.homeTeam || 'home', awayTeam: ST.awayTeam || 'away', court: ST.court && ST.court !== 'arena' ? ST.court : null }); };
+  };
+  H.help = function (back, tab) {
+    const K = (k, t) => `<div class="hk"><b>${k}</b><span>${t}</span></div>`;
+    const TABS = {
+      move: ['🕹|Move', K('Joystick', 'Move. All the way = sprint (uses 1st breath).') + K('Flick across', 'Swing the stick to the other side quickly = <b>dash</b> that way.') + K('RUSH', 'Steerable burst, 3 s cooldown.') + K('JUMP', 'Toward the stick. RUSH → JUMP = higher, for rebounds.') + K('Breath', 'Low 2nd breath = slower. 1st at zero = you gasp until 30 %. 2nd at zero = you faint.')],
+      ball: ['🏀|Ball', K('SHOOT', 'Hold, let go in the green.') + K('Pump fake', 'Hold past ½ s, then press again to shoot.') + K('Pass', 'While holding SHOOT, push the button out toward a teammate (coloured dots). Hold longer = harder pass.') + K('Name chips', 'Tap a teammate\'s chip = perfect pass.') + K('Fadeaway', 'Dash while holding SHOOT.') + K('DRIBBLE', 'Hold = dribble in place, release = crossover. Its safe window has a cooldown (5 s → 1 s with elite handle).') + K('SP', 'Your special move when the gauge is full.')],
+      def: ['🛡|Defend', K('DEFEND', 'Stance. On offence = screen, with the ball = shield.') + K('STEAL', 'Tap = auto lunge, hold = longer reach. RUSH → STEAL = huge reach, but a miss leaves you stuck.') + K('Ring colours', '<b class="g">green</b> in reach · <b>white</b> too far · <b class="o">orange</b> cooling down · <b class="r">red ✕</b> untouchable.') + K('Feet', 'Your feet follow the handler on their own: barely at low DEFENCE, glued on at 100.') + K('Lost duel', 'You freeze for 2 s (blue).')],
+      talk: ['💬|Talk', K('Ⓐ (red)', 'Talk to whoever\'s closest. Pick a portrait or switch To: team / them.') + K('📣', 'Quick calls (screen, iso, press…).') + K('Agreements', 'What players agree to really happens: feeding you, doubling, hard fouls… and a *punch* starts a fight.') + K('BENCH', 'Walk to your bench to talk to the coach and the subs, or ask for a rest.') + K('TIMEOUT', 'Subs, tactics and a team huddle.')],
+      story: ['📖|Story', K('Move', 'Touch anywhere: the joystick appears under your finger.') + K('Ⓐ', 'Talk / use (beds, shops, vending machines, courts).') + K('Hold Ⓐ', 'Say something to everyone around you.') + K('School', 'Class 8:30 in 1-B. Practice 15:30 in the gym on weekdays.') + K('Games', 'Practice games on Sundays at 10:00. Sleep at home to skip the night.')],
+    };
+    let cur = tab && TABS[tab] ? tab : 'move';
+    const card = H.modal(`<h2>🎮 Controls</h2><div class="htabs">${Object.entries(TABS).map(([k, [l]]) => `<button class="chip2 ${k === cur ? 'sel' : ''}" data-k="${k}"><i>${l.split('|')[0]}</i>${l.split('|')[1]}</button>`).join('')}</div><div class="hbody"></div>
+      <div class="row end"><button class="btn" data-back id="hOk">Back</button></div>`, 'helpc');
+    const body = card.querySelector('.hbody'), show = () => { body.innerHTML = TABS[cur][1]; card.querySelectorAll('.htabs .chip2').forEach((b) => b.classList.toggle('sel', b.dataset.k === cur)); };
+    card.querySelectorAll('.htabs .chip2').forEach((b) => (b.onclick = () => { cur = b.dataset.k; show(); }));
+    show();
     card.querySelector('#hOk').onclick = back;
   };
 })(window.GK);

@@ -280,26 +280,21 @@
     const m = GK.match; if (!m || $('#modal').classList.contains('on')) return;
     GK.paused = true;
     const S = GK.settings;
+    const T = m.teams, tl = (k, ic, label, dis) => `<button class="tic" id="${k}" ${dis ? 'disabled' : ''}><i>${ic}</i><span>${label}</span></button>`;
     const card = H.modal(`<h2>Paused</h2>
-      <div class="col"><button class="btn" data-back id="pRes">Resume ▶</button>
-      <button class="btn ghost" id="pTO" ${m.teams[0].timeouts <= 0 ? 'disabled' : ''}>Call timeout (${m.teams[0].timeouts} left)</button>
-      <button class="btn ghost" id="pLog">Match log</button>
-      <button class="btn ghost" id="pPl">Players (info & radar)</button>
-      <button class="btn ghost" id="pCL">📜 Chat log</button>
-      <button class="btn ghost" id="pMu">Matchups</button>
-      <button class="btn ghost" id="pSnd">🔊 Music & sound</button>
-      <button class="btn ghost" id="pCo">${m.user.benched ? 'Ask to go back in' : 'Ask the coach for a rest'}</button>
-      <label class="tog"><input type="checkbox" id="pSnd" ${S.sound ? 'checked' : ''}> Sound</label>
-      <button class="btn ghost" id="pQuit">Quit to menu</button></div>`);
+      <div class="psb"><b>${esc(T[0].def.short)}</b> ${T[0].score} – ${T[1].score} <b>${esc(T[1].def.short)}</b><small>${GK.fmtClock(m.clock != null ? m.clock : 0)}${m.period > 1 ? ' · OT' : ''}</small></div>
+      <button class="btn big" data-back id="pRes">Resume ▶</button>
+      <div class="ticons pgr">${tl('pTO', '⏱', 'Timeout ' + T[0].timeouts, T[0].timeouts <= 0)}${tl('pMu', '🛡', 'Matchups')}${tl('pPl', '📊', 'Players')}${tl('pLog', '📋', 'Match log')}${tl('pCL', '📜', 'Chats')}${tl('pSnd', S.sound ? '🔊' : '🔇', 'Sound')}</div>
+      <button class="btn ghost pco" id="pCo">${m.user.benched ? '🙋 Ask to go back in' : '🪑 Ask the coach for a rest'}</button>
+      <button class="lnk" id="pQuit">Quit to menu</button>`, 'pausec');
     card.querySelector('#pRes').onclick = () => { H.close(); GK.paused = false; };
     card.querySelector('#pTO').onclick = () => { H.close(); GK.paused = false; m.ref.requestTimeout(0); };
-    card.querySelector('#pLog').onclick = () => H.logView(m, () => { H.close(); GK.paused = false; });
-    card.querySelector('#pPl').onclick = () => H.players(m, () => { H.close(); GK.paused = false; });
+    card.querySelector('#pLog').onclick = () => H.logView(m, () => { H.close(); H.pause(); });
+    card.querySelector('#pPl').onclick = () => H.players(m, () => { H.close(); H.pause(); });
     card.querySelector('#pCL').onclick = () => GK.chat.openLog(true);
-    card.querySelector('#pMu').onclick = () => H.matchups(m, () => { H.close(); GK.paused = false; });
-    { const b = card.querySelector('#pSnd'); if (b) b.onclick = () => H.music(() => H.pause()); }
+    card.querySelector('#pMu').onclick = () => H.matchups(m, () => { H.close(); H.pause(); });
+    card.querySelector('#pSnd').onclick = () => { H.close(); H.music(() => { H.close(); H.pause(); }); };
     card.querySelector('#pCo').onclick = () => { H.close(); GK.paused = false; H.coach(); };
-    card.querySelector('#pSnd').onchange = (e) => { S.sound = e.target.checked; GK.saveSettings(); };
     card.querySelector('#pQuit').onclick = () => { GK.paused = false; H.close(); const mm = GK.match; GK.match = null; GK.music && GK.music.stop(); if (GK.mode === 'story-match') { GK.story.afterMatch(mm, true); } else if (GK.mode === 'tourney-match') { GK.mode = 'title'; GK.tourney.show(); } else if (GK.mode === 'school-match') { GK.school.resume(); } else H.title(); };
     if (GK.mode === 'story-match') card.querySelector('#pQuit').textContent = 'Leave the game (back to the story)';
   };
@@ -315,7 +310,9 @@
     GK.emit('crowd', win ? 'cheer' : 'ooh');
     const cols = ['MIN', 'PTS', 'REB', 'AST', 'STL', 'BLK', 'TO', 'FG', '3P', 'FT', 'PF', '+/-'];
     const row = (p) => { const s = p.st; return `<tr class="${p.user ? 'me' : ''}"><td>#${p.d.num} ${esc(nm(p))}</td><td>${Math.round((s.sec || 0) / 60 * 10) / 10}</td><td><b>${s.pts}</b></td><td>${s.oreb + s.dreb}</td><td>${s.ast}</td><td>${s.stl}</td><td>${s.blk}</td><td>${s.tov}</td><td>${s.fgm}/${s.fga}</td><td>${s.tpm}/${s.tpa}</td><td>${s.ftm}/${s.fta}</td><td>${s.pf}</td><td>${s.pm > 0 ? '+' : ''}${s.pm}</td></tr>`; };
-    const table = (t) => `<table class="box"><tr><th>${esc(t.def.name)}</th>${cols.map((c) => `<th>${c}</th>`).join('')}</tr>${t.roster.filter((p) => p.st.sec > 0).map(row).join('')}</table>`;
+    const table = (t) => `<div class="boxw"><table class="box"><tr><th>${esc(t.def.name)}</th>${cols.map((c) => `<th>${c}</th>`).join('')}</tr>${t.roster.filter((p) => p.st.sec > 0).map(row).join('') || `<tr><td colspan="${cols.length + 1}" class="muted">—</td></tr>`}</table></div>`;
+    const us = m.user.st, tile = (v, l) => `<div class="fst"><b>${v}</b><small>${l}</small></div>`;
+    const mine = `<div class="fline">${tile(us.pts, 'PTS')}${tile(us.oreb + us.dreb, 'REB')}${tile(us.ast, 'AST')}${tile(us.stl, 'STL')}${tile(us.fgm + '/' + us.fga, 'FG')}</div>`;
     // teammates' impressions (trust changes) — this is what the story side will remember
     const ignored = m.events.filter((e) => e.kind === 'ignoredOpen').length, u = m.user;
     const imp = T[0].roster.filter((p) => !p.user && p.st.sec > 0).map((p) => {
@@ -327,10 +324,11 @@
     }).join('');
     const career = GK.store.get('career', []); career.push({ at: Date.now(), mode: m.teamSize, score: [T[0].score, T[1].score], you: u.st, ignored, memo: (m.memo || []).slice(-60) }); GK.store.set('career', career.slice(-50));
     const card = H.modal(`<h2 class="${win ? 'win' : 'loss'}">${win ? '勝利 — WIN' : '敗北 — LOSS'}</h2>
-      <div class="sbmini big">${T[0].def.short} ${T[0].score} – ${T[1].score} ${T[1].def.short}</div>
-      ${table(T[0])}${table(T[1])}
-      ${m.teamSize > 1 ? `<h3>The team</h3><div class="chat">${imp}</div>` : ''}
-      <div class="row end"><button class="btn ghost" id="fLog">Match log</button><button class="btn ghost" id="fMenu">Menu</button><button class="btn" id="fAgain">Rematch</button></div>`, 'wide');
+      <div class="fsc"><div><b>${esc(T[0].def.short)}</b><small>${esc(T[0].def.name)}</small></div><em>${T[0].score} – ${T[1].score}</em><div><b>${esc(T[1].def.short)}</b><small>${esc(T[1].def.name)}</small></div></div>
+      <h3>Your game</h3>${mine}
+      ${m.teamSize > 1 && imp ? `<h3>The team</h3><div class="chat">${imp}</div>` : ''}
+      <details class="fbox"><summary>Box score</summary>${table(T[0])}${table(T[1])}</details>
+      <div class="row end"><button class="btn ghost" id="fLog">Log</button><button class="btn ghost" id="fMenu">Menu</button><button class="btn" id="fAgain">Rematch</button></div>`, 'wide finalc');
     card.querySelector('#fLog').onclick = () => H.logView(m, () => H.final(m));
     card.querySelector('#fMenu').onclick = () => { H.close(); GK.match = null; H.title(); };
     if (GK.mode === 'school-match') { const mb = card.querySelector('#fMenu'); mb.textContent = 'Back to school'; mb.onclick = () => { H.close(); GK.match = null; GK.music && GK.music.stop(); GK.school.resume(); }; }

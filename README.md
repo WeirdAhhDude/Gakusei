@@ -217,6 +217,16 @@ Each call sends a small, compact prompt (who they are, where you are, a few rece
 
 **Why not give every student a brain?** Forty students thinking all the time would burn credits for nothing. Instead, the crowd is **simulated for free**: schedules, gossip groups, rumours that spread person to person, and reactions to what they witness. The AI only wakes up for the one person you're talking to. **Remember** turns a nobody into a real character with a written sheet, and only those get saved.
 
+## New in 0.9.1
+
+- **A cleaner interface:**
+  - A simpler title screen with no sideways swiping.
+  - Quick match setup on its own screen.
+  - Compact pause and story menus.
+  - Tabbed controls.
+  - A final screen built around your own stat line.
+  - Every menu fits a phone screen.
+
 ## New in 0.9
 
 - **A live sideline:**

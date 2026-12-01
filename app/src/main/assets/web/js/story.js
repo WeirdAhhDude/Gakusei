@@ -524,9 +524,12 @@
   ST.menu = function () {
     GK.paused = true;
     const S = ST.S, R = S.radar;
-    const card = GK.hud.modal(`<h2>Story · slot ${S.slot}</h2><p class="muted small">${esc(ST.when())} · ¥${S.money} · rep ${Math.round(GK.rep.score())}</p>
-      <div class="sradar"><canvas width="300" height="300" style="width:150px;height:150px"></canvas><small>Your stats are yours to set (Your character → radar).<br>${GK.RADAR.map(([k, l]) => `${l} ${Math.round(R[k])}`).join(' · ')}</small></div>
-      <div class="col"><button class="btn" id="smRes">Resume</button><button class="btn ghost" id="smChar">Your character</button><button class="btn ghost" id="smSP">🖼 Student portraits</button><button class="btn ghost" id="smMus">🔊 Music & sound</button><button class="btn ghost" id="smAI">AI settings</button><button class="btn ghost" id="smSave">💾 Save & backup</button><button class="btn ghost" id="smQuit">Save & quit to title</button></div>`);
+    const tl = (k, ic, label) => `<button class="tic" id="${k}"><i>${ic}</i><span>${label}</span></button>`;
+    const card = GK.hud.modal(`<h2>Story · slot ${S.slot}</h2><p class="muted small smeta">${esc(ST.when())} · ¥${S.money} · rep ${Math.round(GK.rep.score())}</p>
+      <div class="sradar"><canvas width="300" height="300" style="width:150px;height:150px"></canvas></div>
+      <button class="btn big" id="smRes">Resume ▶</button>
+      <div class="ticons pgr">${tl('smChar', '👤', 'You')}${tl('smSP', '🖼', 'Portraits')}${tl('smMus', GK.settings.sound ? '🔊' : '🔇', 'Sound')}${tl('smAI', '🤖', 'AI')}${tl('smSave', '💾', 'Save')}${tl('smHelp', '🎮', 'Controls')}</div>
+      <button class="lnk" id="smQuit">Save & quit to title</button>`, 'pausec smenu');
     const cv = card.querySelector('canvas'), x = cv.getContext('2d'); x.setTransform(2, 0, 0, 2, 0, 0); GK.hud.drawRadar({ getContext: () => x, width: 150, height: 150 }, R, '#c8202c');
     card.querySelector('#smRes').onclick = () => { GK.hud.close(); GK.paused = false; };
     card.querySelector('#smChar').onclick = () => GK.hud.customize(ST.menu);
@@ -534,6 +537,7 @@
     card.querySelector('#smMus').onclick = () => GK.hud.music ? GK.hud.music(ST.menu) : null;
     card.querySelector('#smAI').onclick = () => GK.hud.aiSettings ? GK.hud.aiSettings(ST.menu) : null;
     card.querySelector('#smSave').onclick = () => { ST.syncMe(); ST.save(); GK.hud.saves ? GK.hud.saves(ST.menu) : GK.emit('toast', 'Saved'); };
+    card.querySelector('#smHelp').onclick = () => GK.hud.help(ST.menu, 'story');
     card.querySelector('#smQuit').onclick = () => { GK.hud.close(); GK.paused = false; GK.hud.title(); };
   };
 

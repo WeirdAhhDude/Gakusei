@@ -783,3 +783,75 @@ textarea { width: 100%; font-family: inherit; font-size: 14px; padding: 8px; bor
 .vols label { display: grid; grid-template-columns: 112px 1fr 30px; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; } .vols input { width: 100%; accent-color: #b8232f; } .vols b { text-align: right; font-size: 11px; }
 
 .islot { display: flex; gap: 4px; margin: 2px 0 4px; } .islot button { flex: 1; font-size: 11px; font-weight: 800; padding: 4px; border: 1px solid rgba(0,0,0,0.3); background: transparent; } .islot button.on { background: #1a1a1a; color: #fff; }
+
+/* ================================================================ 0.9.1 — UI cleanup */
+.card { box-sizing: border-box; overflow-x: hidden; max-width: calc(100vw - 16px); }
+.card select, .card input[type=text], .card textarea { max-width: 100%; min-width: 0; box-sizing: border-box; }
+.card .row { flex-wrap: wrap; }
+/* the title screen: two big choices, the rest as icons */
+.card.title2 { width: min(360px, 92vw); max-width: min(360px, 92vw); padding: 16px 16px 14px 20px; }
+.title2 .ttl { text-align: center; margin: 2px 0 14px; }
+.title2 .ttl .logo { font-size: 44px; letter-spacing: 6px; }
+.title2 .ttl .logo span { font-size: 15px; letter-spacing: 9px; margin-top: 2px; }
+.title2 .tsub { font-size: 11px; color: #6a5a4a; margin-top: 6px; letter-spacing: 0.5px; }
+.title2 .btn.big { margin: 0 0 8px; font-size: 19px; padding: 15px 0; }
+.tpair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 2px 0 12px; } .tpair .btn { padding: 10px 4px; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ticons { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding-top: 10px; border-top: 2px solid rgba(0,0,0,0.12); }
+.tic { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 8px 2px 6px; background: rgba(0,0,0,0.04); border: 1.5px solid rgba(0,0,0,0.18); color: var(--ink); font-family: inherit; }
+.tic i { font-style: normal; font-size: 19px; line-height: 1; } .tic span { font-size: 10px; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase; white-space: nowrap; }
+.tic:active { background: rgba(184,35,47,0.12); }
+.tic .dot { position: absolute; top: 5px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: #b8b0a0; } .tic .dot.on { background: #3ac85a; }
+.tic .phBadge { position: absolute; top: 3px; right: 5px; }
+/* quick match setup */
+.card.qcard { width: min(400px, 94vw); }
+.qfield { display: grid; grid-template-columns: 68px 1fr; align-items: center; gap: 8px; margin: 7px 0; } .qfield > span { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: #6a5a4a; }
+.qfield select { width: 100%; font-size: 13px; padding: 7px 6px; border: 2px solid var(--ink); background: #fffdf8; border-radius: 0; }
+.qrow { display: flex; flex-wrap: wrap; gap: 5px; } .qrow .chip2 { padding: 6px 9px; font-size: 12px; }
+.vsnd input { width: 18px; height: 18px; justify-self: start; }
+/* quick match: chips fill one row each */
+.qrow { flex-wrap: nowrap; } .qrow .chip2 { flex: 1 1 0; min-width: 0; padding: 6px 2px; font-size: 11.5px; text-align: center; white-space: nowrap; }
+/* your character: three previews that always fit, tighter rows */
+.cprev { gap: 6px; } .cprev .pvw { flex: 1 1 0; min-width: 0; } .cprev .pv { width: 100%; max-width: 102px; height: auto; aspect-ratio: 102 / 138; }
+.crow > span { width: 58px; font-size: 10px; } .crow > :not(span) { min-width: 0; }
+.crow .chip2, #cGen .chip2 { font-size: 11px; padding: 5px 8px; }
+.swb { width: 22px; height: 22px; }
+/* 0.9.1 — pause menu, controls, final screen */
+.card.pausec { width: min(340px, 92vw); }
+.psb { display: flex; align-items: baseline; justify-content: center; gap: 8px; font-family: "Courier New", monospace; font-weight: 900; font-size: 20px; margin: 2px 0 10px; }
+.psb b { font-size: 14px; letter-spacing: 1px; } .psb small { font-size: 11px; color: #6a5a4a; margin-left: 4px; }
+.pausec .btn.big { width: 100%; margin: 0 0 10px; font-size: 17px; padding: 13px 0; }
+.ticons.pgr { border-top: 0; padding-top: 0; margin-bottom: 10px; }
+.tic[disabled] { opacity: 0.4; }
+.pausec .pco { width: 100%; font-size: 12.5px; padding: 9px 4px; }
+.lnk { display: block; margin: 10px auto 0; background: none; border: 0; color: #7a6a5a; font: inherit; font-size: 12px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; text-decoration: underline; text-underline-offset: 3px; padding: 6px 10px; }
+.card.helpc { width: min(440px, 94vw); }
+.htabs { display: flex; gap: 4px; flex-wrap: wrap; margin: 0 0 10px; } .htabs .chip2 { flex: 1 1 auto; font-size: 11.5px; padding: 6px 6px; }
+.hbody { min-height: 260px; }
+.hk { display: grid; grid-template-columns: 96px 1fr; gap: 8px; padding: 7px 0; border-bottom: 1px solid rgba(0,0,0,0.1); font-size: 13px; line-height: 1.35; }
+.hk > b { font-size: 11.5px; letter-spacing: 0.5px; text-transform: uppercase; padding-top: 1px; }
+.hk b.g { color: #2a8a4a; } .hk b.o { color: #d07a10; } .hk b.r { color: var(--red); }
+.card.finalc { width: min(520px, 96vw); }
+.fsc { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; margin: 4px 0 6px; text-align: center; }
+.fsc b { display: block; font-size: 16px; letter-spacing: 1px; } .fsc small { display: block; font-size: 10px; color: #6a5a4a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fsc em { font-style: normal; font-family: "Courier New", monospace; font-weight: 900; font-size: 30px; white-space: nowrap; }
+.fline { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin: 4px 0 8px; }
+.fst { background: rgba(0,0,0,0.05); border: 1.5px solid rgba(0,0,0,0.15); text-align: center; padding: 6px 2px 4px; }
+.fst b { display: block; font-size: 17px; font-family: "Courier New", monospace; } .fst small { font-size: 9.5px; font-weight: 800; letter-spacing: 1px; color: #6a5a4a; }
+.fbox { margin: 6px 0 8px; } .fbox summary { font-weight: 900; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; padding: 6px 0; cursor: pointer; }
+.boxw { overflow-x: auto; margin: 0 0 6px; -webkit-overflow-scrolling: touch; }
+.boxw .box { margin: 4px 0; } .boxw .box th:first-child, .boxw .box td:first-child { position: sticky; left: 0; background: var(--paper); }
+.finalc .chat .ln { font-size: 12.5px; }
+.smenu .smeta { margin: -2px 0 6px; }
+.smenu .sradar { justify-content: center; margin: 0 0 10px; }
+.smenu .sradar small { display: grid; grid-template-columns: auto; gap: 3px; font-size: 11px; }
+.smenu .sradar small b { display: inline-block; min-width: 24px; font-family: "Courier New", monospace; font-size: 13px; }
+#castTags .tag.narrow { padding: 2px 6px; font-size: 11px; } #castTags .tag.narrow .mood { font-size: 8.5px; }
+.htabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; flex-wrap: nowrap; }
+.htabs .chip2 { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 0 4px; font-size: 10px; min-width: 0; white-space: nowrap; }
+.htabs .chip2 i { font-style: normal; font-size: 16px; line-height: 1.1; }
+/* very narrow phones (≤ 340 px) */
+@media (max-width: 340px) {
+  .redit { flex-wrap: wrap; justify-content: center; } .redit .rrows { min-width: 220px; }
+  .sprow { gap: 5px; } .sprow img { width: 36px; height: 36px; } .sprow .btn.small { padding: 5px 7px; font-size: 11px; }
+  .title2 .ttl .logo { font-size: 38px; } .tic span { font-size: 9px; }
+}

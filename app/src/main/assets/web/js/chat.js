@@ -374,9 +374,13 @@
     if (meB && meB.shown < meB.full.length) { meB.shown = Math.min(meB.full.length, meB.shown + cps() * 2 * dt); el.me.innerHTML = fmt(meB.full.slice(0, Math.floor(meB.shown))); }
     // tags under each portrait
     const W = window.innerWidth, rootR = el.root.getBoundingClientRect(), o = order();
+    const ccs = [...el.cast.querySelectorAll('.cc:not(.leaving)')].map((c) => { const r = c.getBoundingClientRect(); return r.left + r.width / 2; }).sort((a, b) => a - b);
+    const step = ccs.length > 1 ? (ccs[ccs.length - 1] - ccs[0]) / (ccs.length - 1) : W; // portraits overlap: a name gets the room between two heads
     el.tags.querySelectorAll('.tag').forEach((tg) => {
       const card = el.cast.querySelector(`.cc[data-id="${tg.dataset.id}"]`); if (!card) return;
-      const r = card.getBoundingClientRect(), w = tg.offsetWidth;
+      const r = card.getBoundingClientRect(), mw = Math.round(Math.max(64, step - 3));
+      if (tg._mw !== mw) { tg._mw = mw; tg.style.maxWidth = Math.min(mw, W * 0.46) + 'px'; tg.classList.toggle('narrow', mw < 110); } // (no overlapping name tags with a crowded cast)
+      const w = tg.offsetWidth;
       tg.style.transform = `translateX(${Math.round(GK.clamp(r.left - rootR.left + r.width / 2 - w / 2, 4, Math.max(4, W - w - 4)))}px)`;
       tg.style.zIndex = 20 - Math.max(0, o.indexOf(tg.dataset.id));
     });
