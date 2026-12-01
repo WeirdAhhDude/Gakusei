@@ -244,7 +244,18 @@
     // backcourt: bring it up
     if (!C.frontcourt(p.x, side)) {
       const s = spotFor(p.team, 0);
-      p.ai.goal = { x: s.x, y: GK.lerp(p.y, s.y, 0.5), sprint: tac.pace > 0.7 || m.backT > 4 || (def && dDef < 1.2) };
+      let gx = s.x, gy = GK.lerp(p.y, s.y, 0.5);
+      // a defender sitting in the lane up the floor: angle around him, burst past him, or hit the man already ahead
+      if (def && dDef < 2.6) {
+        const ahead = Math.cos(GK.angDiff(Math.atan2(def.y - p.y, def.x - p.x), Math.atan2(gy - p.y, gx - p.x))) > 0.25;
+        if (ahead) {
+          const away = def.y > p.y ? -1 : 1; gy = GK.clamp(p.y + away * 3.2, 1.2, C.W - 1.2); gx = p.x - dir * 3.6; // (dir points away from the rim)
+          if (dDef < 1.5 && p.rushCd <= 0 && p.b1 > 25 && !p.gasp && Math.random() < 0.1 + p.rating('handle') / 900) p.rush(Math.atan2(gy - p.y, gx - p.x));
+          const o = A.openTeammates(p).find((q) => C.frontcourt(q.p.x, side) && q.openness > 2.2 && A.laneRisk(p, q.p) < 0.35);
+          if (o && Math.random() < 0.06 + b.iq * 0.06) { p.passTo(o.p, false); p.ai.plan = null; return; }
+        }
+      }
+      p.ai.goal = { x: gx, y: gy, sprint: tac.pace > 0.7 || m.backT > 3 || (def && dDef < 2.6) };
       if (def && dDef < 0.9 && p.rating('handle') > 55 && Math.random() < 0.15) p.dribbleMove(Math.atan2(s.y - p.y, s.x - p.x) + (Math.random() < 0.5 ? 0.9 : -0.9));
       p.ai.plan = null; return;
     }
@@ -302,16 +313,17 @@
     let best = { kind: 'hold', v: 0.55 + (tac.pace < 0.3 && sc > 10 ? 0.25 : 0) + noise() };
     const catchShot = (ps(p, 'catchShoot') || ps(p, 'corner')) && m.lastPass && m.lastPass.to === p && m.time - m.lastPass.t < 1.5;
     const sv = A.shotValue(p) + b.greed * 0.28 + urgency * 0.7 + noise() - (m.possT < 1.5 && !catchShot ? 0.25 : 0) + (ts.until.shootIt ? 0.35 : 0) - (tac.passBias || 0) * 0.5 + (chasing(p, 'ace') ? 0.25 : 0) - (chasing(p, 'playmaker') ? 0.2 : 0) + (p.zoneT > 0 ? 0.2 : 0)
-      + (ps(p, 'wild') ? 0.2 : 0) + (ps(p, 'deep') && C.distHoop(p.x, p.y, side) > 7 ? 0.25 : 0) + (catchShot && A.openness(p) > 1.6 ? 0.35 : 0) - (ps(p, 'phantom') ? 0.45 : 0) - (ps(p, 'hustler') ? 0.3 : 0) - ((ps(p, 'energy') || ps(p, 'pnrBig') || ps(p, 'anchor') || ps(p, 'wall')) && dHoop > 3 ? 0.25 : 0) + (ps(p, 'hiPost') && dHoop < 6 && dHoop > 4 && A.openness(p) > 1.8 ? 0.15 : 0);
+      + (ps(p, 'wild') ? 0.2 : 0) + (ps(p, 'deep') && C.distHoop(p.x, p.y, side) > 7 ? 0.25 : 0) + (catchShot && A.openness(p) > 1.6 ? 0.35 : 0) - (ps(p, 'phantom') ? 0.45 : 0) - (ps(p, 'hustler') ? 0.3 : 0) - ((ps(p, 'energy') || ps(p, 'pnrBig') || ps(p, 'anchor') || ps(p, 'wall')) && dHoop > 3 ? 0.25 : 0) + (ps(p, 'hiPost') && dHoop < 6 && dHoop > 4 && A.openness(p) > 1.8 ? 0.15 : 0) + GK.codes.shootBias(p);
     if (sv > 0.95 && sv > best.v) best = { kind: 'shoot', v: sv };
     // passes
     for (const o of mates(p)) {
-      if (o.benched || o.state === 'down') continue;
+      if (o.benched || o.state === 'down' || GK.codes.frozenOut(p, o)) continue;
       const risk = A.laneRisk(p, o), d = GK.dist(p, o);
       if (!C.frontcourt(o.x, side) || d > 16) continue;
       if (risk > 0.5 && urgency < 1) continue;
       let v = A.shotValue(o) * (1 - risk * 0.9) - risk * 0.5 + (tac.passBias || 0) - d * 0.015 - b.greed * 0.22 + noise();
       if (o.user && ts.until.feedUser) v += 0.45;
+      v += GK.codes.passBias(p, o);                  // what they agreed to in a talk
       if (o.zoneT > 0) v += 0.55;                    // he's in the Zone: get him the ball
       if (chasing(p, 'playmaker') && A.shotValue(o) > 0.9) v += 0.3;
       if (ps(p, 'phantom') || ps(p, 'general') || ps(p, 'hiPost')) v += 0.18; else if (ps(p, 'tempo')) v += 0.1;
@@ -429,7 +441,7 @@
       return;
     }
     // the ball handler is in the Zone: the closest free defender comes to double him
-    if (h && h.team !== p.team && h.zoneT > 0 && h !== man && GK.dist(p, h) < 6.5) {
+    if (h && h.team !== p.team && (h.zoneT > 0 || GK.codes.doubled(h, p.team)) && h !== man && GK.dist(p, h) < 6.5) {
       let dbl = m.players.filter((o) => o.team === p.team && o.man !== h && !o.user && !o.benched).sort((a, c) => GK.dist(a, h) - GK.dist(c, h))[0];
       if (ts.dblId && ts.dblUntil > m.time) dbl = m.players.find((o) => o.id === ts.dblId) || dbl; else if (dbl) { ts.dblId = dbl.id; ts.dblUntil = m.time + 2; }
       if (dbl === p) { const a = Math.atan2(hy - h.y, hx - h.x) + 0.6; p.ai.goal = { x: h.x + Math.cos(a) * 1.1, y: h.y + Math.sin(a) * 1.1, sprint: true, stance: true, face: h }; return; }
@@ -507,7 +519,7 @@
   // ---------------------------------------------------------------- shots in the air & loose balls
   function reboundThink(m, p, f) {
     const side = f.side, hx = C.hoopX[side], hy = C.hoopY, defending = p.team !== f.shooter.team;
-    const crash = !defending && (p.d.pos === 'C' || p.d.pos === 'PF' || p.brain.hustle > 0.8 || A.teamState(p.team).until.boards || ps(p, 'energy') || ps(p, 'hustler') || ps(p, 'runner') || ps(p, 'wall')) && !ps(p, 'deep') && !ps(p, 'corner');
+    const crash = !defending && (p.d.pos === 'C' || p.d.pos === 'PF' || p.brain.hustle > 0.8 || A.teamState(p.team).until.boards || GK.codes.crash(p) || ps(p, 'energy') || ps(p, 'hustler') || ps(p, 'runner') || ps(p, 'wall')) && !ps(p, 'deep') && !ps(p, 'corner');
     if (defending && p.man) {
       // box out: get between your man and the rim
       const a = Math.atan2(p.man.y - hy, p.man.x - hx), r = Math.min(3.2, C.distHoop(p.man.x, p.man.y, side) - 0.5);

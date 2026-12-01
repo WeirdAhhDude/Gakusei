@@ -105,6 +105,7 @@
         if (contest.pen < 0.01 && contest.dist > 2.6) prob += 0.04; // wide open
         if (kind === 'jumper' && (p.gatherRun || p.steps > 0) && d > 3 && !GK.isPS(p, 'wild')) prob -= 0.05; // off-balance on the move
         if (p.fade) prob += GK.isPS(p, 'wild') ? 0.06 : -0.04; // a fadeaway: harder to hit, harder to block (his specialty)
+        if (GK.codes && GK.codes.tilted(p)) prob -= 0.06; // rattled (trash talk, a scuffle)
         if (GK.isPS(p, 'catchShoot') || GK.isPS(p, 'corner')) { if (p.st && m.lastPass && m.lastPass.to === p && m.time - m.lastPass.t < 1.6 && contest.pen < 0.08) prob += 0.07; } // rhythm on the catch
       }
       if (p.stamina < 30) prob -= 0.05; if (p.stamina < 10) prob -= 0.08;
@@ -267,7 +268,8 @@
             f.rolled.add(p);
             // soft passes hang in the air; a better defender than the passer reads them
             const chance = 0.03 + p.rating('steal') / 520 + (p.in.stance ? 0.1 : 0) + (p.z > 0.1 ? 0.08 : 0) + (f.lob ? -0.04 : 0) - (f.T < 0.45 ? 0.04 : 0) + (f.speed ? GK.clamp((10 - f.speed) * 0.014, -0.05, 0.08) : 0) + (p.rating('steal') - f.from.rating('pass')) / 400 + (GK.isPS(p, 'general') ? 0.1 : 0) - (GK.isPS(f.from, 'phantom') ? 0.08 : 0);
-            if (Math.random() < chance) { this.intercept(p, f); return; }
+            const duo = f.from.zoneT > 0 && f.to && f.to.zoneT > 0; // Double Zone: their passes can't be read
+            if (!duo && Math.random() < chance) { this.intercept(p, f); return; }
           }
           continue;
         }
@@ -307,7 +309,8 @@
       if (from.user) m.events.push({ kind: 'turnover', t: m.clock });
       if (m.phase === 'inbound') m.phase = 'live';
     }
-    resolveSteal(p) {
+    // checked every frame of the lunge (the field rides with you); returns true once it's decided. `final` = last frame.
+    resolveSteal(p, final = true) {
       const m = this.m, ball = m.ball, h = ball.holder;
       const fx = Math.cos(p.stealAng), fy = Math.sin(p.stealAng);
       const grow = (1 + 0.25 * p.zoneK) * (0.8 + 0.2 * GK.sk(p.radar.defence)) * (p.stealReach || 1);
@@ -315,29 +318,32 @@
       const f = ball.flight;
       // a shot that JUST left his hands: tip it right out of the air
       if (!h && f && f.kind === 'shot' && !f.done && f.t < 0.22 && f.shooter.team !== p.team && inCone(ball.x, ball.y, 1.5) && ball.z < p.reach + 0.6) {
-        if (Math.random() < 0.3 + (GK.sk(p.rating('steal')) - 1) * 0.2) { this.block(ball, f, p); this.airSteal(p, f.shooter, 'TIPPED!'); return; }
+        if (!p._tipTry) { p._tipTry = true; if (Math.random() < 0.3 + (GK.sk(p.rating('steal')) - 1) * 0.2) { this.block(ball, f, p); this.airSteal(p, f.shooter, 'TIPPED!'); return true; } }
       }
       // a pass flying through your reach
       if (!h && f && f.kind === 'pass' && f.from.team !== p.team && inCone(ball.x, ball.y, 1.4) && ball.z < p.reach + 0.3) {
-        if (Math.random() < 0.45 + p.rating('steal') / 220) { this.intercept(p, f); return; }
+        if (!p._passTry) { p._passTry = true; if (Math.random() < 0.45 + p.rating('steal') / 220) { this.intercept(p, f); return true; } }
       }
-      if (!h || h.team === p.team) { p.offT = 0.3; p.stealMissed(); return; }
+      const done = (off) => { p.offT = off; p.stealMissed(); p._tipTry = p._passTry = false; return true; };
+      if (!h || h.team === p.team) return final ? done(0.3) : false;
       const ballIn = inCone(ball.x, ball.y, 1.3), bodyIn = inCone(h.x, h.y, 1.1);
-      if (!ballIn && !bodyIn) { p.offT = 0.45; p.stealMissed(); return; }
-      if (h.invulnT > 0) { p.offT = 0.55; p.stealMissed(); GK.emit('fx', { kind: 'whiff', x: p.x, y: p.y }); p.stagger(0.55, 0.12 + (GK.sk(h.rating('handle')) - GK.sk(p.rating('perD'))) * 0.2, h); return; } // crossed over
-      if (ballIn && GK.qte && GK.qte.stealCheck(m, p, h)) return; // a timing duel instead
+      if (!ballIn && !bodyIn) return final ? done(0.45) : false;
+      p._tipTry = p._passTry = false;
+      if (h.invulnT > 0) { p.offT = 0.55; p.stealMissed(); GK.emit('fx', { kind: 'whiff', x: p.x, y: p.y }); p.stagger(0.55, 0.12 + (GK.sk(h.rating('handle')) - GK.sk(p.rating('perD'))) * 0.2, h); return true; } // crossed over
+      if (ballIn && GK.qte && GK.qte.stealCheck(m, p, h)) return true; // a timing duel instead
       this.stealRoll(p, h, ballIn, bodyIn);
+      return true;
     }
     stealProb(p, h, ballIn) {
       const airborne = (h.state === 'shoot' || h.state === 'layup') && h.z > 0.05 && !h.released;
       const behind = Math.cos(GK.angDiff(h.face, Math.atan2(p.y - h.y, p.x - h.x))) < -0.4;
       const aware = !h.user && h.brain.iq > 0.6; // smart handlers feel the second defender coming from behind
-      let prob = 0.17 + (GK.sk(p.rating('steal')) - GK.sk(h.rating('handle'))) * 0.18 + (h.dribHold ? 0.18 : 0) + (h.dashT > 0 ? 0.18 : 0) + (h.state === 'gather' ? -0.05 : 0) + (!h.dribbling && h.state !== 'gather' ? -0.04 : 0) + (behind ? (aware ? 0.05 : 0.12) : 0) - 0.15 * h.zoneK - (h.in.stance ? 0.14 : 0) + (airborne ? 0.08 : 0);
+      let prob = 0.2 + (GK.sk(p.rating('steal')) - GK.sk(h.rating('handle'))) * 0.18 + (h.dribHold ? 0.18 : 0) + (h.dashT > 0 ? 0.18 : 0) + (h.state === 'gather' ? -0.05 : 0) + (!h.dribbling && h.state !== 'gather' ? -0.04 : 0) + (behind ? (aware ? 0.05 : 0.12) : 0) - 0.15 * h.zoneK - (h.in.stance ? 0.14 : 0) + (airborne ? 0.08 : 0);
       if (!ballIn) prob *= 0.3;
       return GK.clamp(prob, 0.03, 0.8);
     }
     // outcome: 'steal' | 'poke' | 'stun' | 'push' | null (roll it)
-    stealRoll(p, h, ballIn, bodyIn, outcome) {
+    stealRoll(p, h, ballIn, bodyIn, outcome, viaQte) {
       const m = this.m, ball = m.ball, fx = Math.cos(p.stealAng), fy = Math.sin(p.stealAng);
       const airborne = (h.state === 'shoot' || h.state === 'layup') && h.z > 0.05 && !h.released;
       if (!outcome) outcome = Math.random() < this.stealProb(p, h, ballIn) ? (Math.random() < 0.65 || airborne ? 'steal' : 'poke') : null;
@@ -345,7 +351,8 @@
         GK.emit('sfx', 'steal');
         p.st.stl++; h.st.tov++; GK.zoneEvent(h, 'tov'); p.addAdren(14); h.addAdren(-5); GK.zoneEvent(p, 'steal'); GK.memo('STL', p, h);
         if (h.user) m.events.push({ kind: 'turnover', t: m.clock });
-        this.log(`${nm(p)} steals it from ${nm(h)}`);
+        this.log(viaQte ? `${nm(p)} wins the timing duel and strips ${nm(h)} (steal)` : `${nm(p)} steals it from ${nm(h)}`);
+        if (viaQte) h.freeze(2);
         ball.give(p, 'steal');
         if (airborne) this.airSteal(p, h, 'SNATCHED!');
         else { GK.emit('banner', { text: 'STEAL!', sub: nm(p), kind: 'big' }); GK.emit('crowd', 'cheer'); GK.cine('steal', p); }
@@ -359,7 +366,8 @@
         return;
       }
       if (outcome === 'stun') { // he read you: you're frozen — maybe on the floor
-        p.offT = 0.9; p.stagger(0.9, 0.3 + (GK.sk(h.rating('handle')) - 1) * 0.2, h); h.boostT = Math.max(h.boostT, 0.5); p.stealMissed();
+        p.offT = 0.9; p.stagger(0.9, viaQte ? 0 : 0.3 + (GK.sk(h.rating('handle')) - 1) * 0.2, h); h.boostT = Math.max(h.boostT, 0.5); p.stealMissed();
+        if (viaQte) { p.freeze(2); this.log(`${nm(h)} wins the timing duel and leaves ${nm(p)} frozen (steal denied)`); }
         return;
       }
       // missed the ball, hit the arm: reach-in foul?

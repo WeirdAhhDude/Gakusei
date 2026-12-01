@@ -4,6 +4,7 @@
 'use strict';
 (function (GK) {
   const C = GK.COURT, V = GK.view, S = GK.sprites;
+  const nm = (p) => (p.user ? 'You' : p.name.replace(/ #\d+$/, ''));
 
   // ================================================================ match setup
   GK.newMatch = function (opts) {
@@ -165,9 +166,39 @@
     GK.emit('banner', { text: p.user ? 'ZONE' : `${p.name.replace(/ #\d+$/, '')} — ZONE`, sub: 'ゾーン' + (st ? ' · ' + st : ''), kind: 'zone' });
     GK.emit('sfx', 'zone');
     m.ref.log(`${p.user ? 'You enter' : p.name + ' enters'} the Zone${st ? ' (' + st + ')' : ''}`);
+    // two teammates in the Zone at once: a moment of its own
+    const mate = m.players.find((o) => o !== p && o.team === p.team && o.zoneT > 0 && !o.benched);
+    if (mate) { GK.duoZone(m, p, mate); return; }
     // everyone on the floor knows
     m.players.filter((o) => !o.user && o !== p && Math.random() < 0.5).slice(0, 2).forEach((o) => o.say(o.team === p.team ? GK.pick(['Feed him!', 'He\'s locked in!', 'Give it to him!']) : GK.pick(['He\'s in the Zone!', 'Double him!', 'Watch out—']), 1.4));
   });
+  // DOUBLE ZONE: both of you locked in — every pass between you is untouchable and on time, and the one who wasn't
+  // expecting company reacts in character (the AI writes it when it's on)
+  const DUO = {
+    captain: ['Now we\'re talking. Run it with me.', 'Both of us? …Let\'s end this.'],
+    hothead: ['Hah?! Don\'t steal my moment— fine, keep up!', 'Two of us in here? They\'re finished.'],
+    quiet: ['…I see it too.', '*a single nod*'],
+    giant: ['W-whoa… I can feel it too!', 'Is this… what you see?'],
+    rookie: ['Both of you are glowing—!', 'I-I\'ll just… stay out of your way!'],
+    cold: ['…Heh. Took you long enough. Try to keep up.', 'Don\'t slow me down now.', '…So you can get here too. Interesting.'],
+    bot: ['…'],
+  };
+  GK.duoZone = function (m, a, b) {
+    if (m.duo && m.duo.a.zoneT > 0 && m.duo.b.zoneT > 0) return;
+    m.duo = { a, b, t0: m.time };
+    [a, b].forEach((p) => { p.breath2(8); p.addAdren(0); });
+    GK.cine('zone', a); GK.memo('DUO', a, b);
+    GK.emit('banner', { text: 'DOUBLE ZONE', sub: `${nm(a)} × ${nm(b)} — in sync`, kind: 'zone' });
+    m.ref.log(`${nm(a)} and ${nm(b)} are both in the Zone — perfect sync`);
+    const npc = !b.user ? b : !a.user ? a : null, other = npc === a ? b : a;
+    if (npc) {
+      npc.say(GK.pick(DUO[npc.d.lines] || DUO.bot), 2.6);
+      if (GK.llm && GK.llm.on && GK.llm.on('aiTalk') && !GK.simulating) {
+        GK.llm.json(`${GK.llm.world}\nYou write ONE short in-game shout (max 14 words) for a basketball character, in character, at the moment both he and a teammate enter "the Zone" at the same time. Personality: ${npc.d.lines}, ${npc.d.preset}${npc.d.persona ? ', ' + npc.d.persona : ''}. He ${npc.d.zoneAware ? 'knows' : 'barely understands'} what the Zone is. Reply JSON {"line":""}.`, `${nm(npc)} sees ${nm(other)} enter the Zone right alongside him. Score ${m.teams[0].score}-${m.teams[1].score}.`, { maxTokens: 80 })
+          .then((r) => { if (r && r.line && GK.match === m) npc.say(String(r.line).slice(0, 90), 3); }).catch(() => {});
+      }
+    }
+  };
   GK.on('faint', (p) => {
     const m = GK.match; if (!m || GK.simulating) return;
     m.ref.log(`${p.user ? 'You' : p.name} collapsed — out of breath`); m.events.push({ kind: 'faint', who: p, t: m.clock });
@@ -240,6 +271,7 @@
     if (m.copyT <= 0) { m.copyT = 1; for (const p of m.players) if (GK.isPS(p, 'copycat')) copycat(m, p); }
     if (GK.qte && !m.autoplay && !GK.simulating) GK.qte.check(m, dt);
     for (const t of m.teams) for (const b of t.bench) { b.b1 = Math.min(100, b.b1 + dt * 16); b.b2 = Math.min(100, b.b2 + dt * 2.2); /* the bench brings the second breath back */ b.lowT = 0; b.gasp = false; if (b.injT > 0) b.injT = Math.max(0, b.injT - dt * 2); if (b.cramp && b.stamina > 90 && !b.user) b.cramp = Math.random() < 0.999; }
+    GK.codes && GK.codes.tick(m, dt);
     collide(m, dt);
     m.ball.update(dt);
     m.ref.update(dt);
@@ -340,7 +372,7 @@
     const bw = (R.bw || 236) / V.P, bh = (R.bh || 500) / V.P;
     m.fitT = GK.clamp(Math.min(bw / (u1 - u0 + 3.5), bh * 0.6 / (v1 - v0 + 5)), 0.62, 1);
     if (m.fitT < 0.99) { tv = GK.lerp(tv, (v0 + v1) / 2, 0.6); tu = GK.lerp(tu, (u0 + u1) / 2, 0.5); }
-    if (C.half) { tv = 7.5; m.fitT = 1; }
+    if (C.half) { tv = GK.clamp(tv, 3.5, C.L / 2 - 3); m.fitT = Math.max(m.fitT, 0.78); } // half court: it follows the play too, inside its half
     const k = 1 - Math.pow(0.03, dt);
     m.cam.v += (tv - m.cam.v) * k; m.cam.u += (tu - m.cam.u) * k;
   }
@@ -392,7 +424,7 @@
     // the controls cover the bottom quarter: the camera may scroll past the end of the gym so the play near
     // your own basket stays above your thumbs
     v0 = GK.clamp(v0, V.V0, Math.max(V.V0, C.L + 4.6 - vh * 0.74));
-    if (C.half) v0 = V.V0 + 0.4;
+    if (C.half) v0 = GK.clamp(v0, V.V0 + 0.4, Math.max(V.V0 + 0.4, C.L / 2 + 2.2 - vh * 0.8));
     return { u0, v0 };
   }
   R.proj = (m, x, y, z = 0) => { const q = R.uv(x, y), o = m._o || camOrigin(m); return { x: (q.u - o.u0) * V.P + (m._shx || 0), y: (q.v - o.v0) * V.P - z * V.ZS + (m._shy || 0) }; };
@@ -516,6 +548,13 @@
       ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(Math.round(s.x), Math.round(s.y), 9 * pu, 4 * pu, 0, 0, Math.PI * 2); ctx.stroke();
       ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(Math.round(s.x), Math.round(s.y), 8 * pu, 3.4 * pu, 0, 0, Math.PI * 2); ctx.stroke();
     }
+    // ---- the Double Zone link: a thread of light between the two
+    if (m.duo && m.duo.a.zoneT > 0 && m.duo.b.zoneT > 0 && !m.duo.a.benched && !m.duo.b.benched) {
+      const sa = proj(m.duo.a.x, m.duo.a.y, 1.1), sb = proj(m.duo.b.x, m.duo.b.y, 1.1), al = 0.35 + Math.sin(m.time * 7) * 0.15;
+      const g = ctx.createLinearGradient(sa.x, sa.y, sb.x, sb.y); g.addColorStop(0, GK.zoneCol(m.duo.a)); g.addColorStop(1, GK.zoneCol(m.duo.b));
+      ctx.globalAlpha = al; ctx.strokeStyle = g; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(sa.x, sa.y); ctx.lineTo(sb.x, sb.y); ctx.stroke();
+      ctx.globalAlpha = al * 0.5; ctx.lineWidth = 4; ctx.stroke(); ctx.globalAlpha = 1; ctx.lineWidth = 1;
+    }
     // ---- depth-sorted world: players, hoops (base / board / rim+net), the ball
     const items = players.map((p) => ({ v: R.uv(p.x, p.y).v, p }));
     for (const side of [0, 1]) {
@@ -634,7 +673,7 @@
     // lean into the run: a fluid skew toward where you're heading on screen (subtle walking, more at a sprint)
     const svx = R.w2s(p.vx, p.vy).x;
     let leanT = pose === 'down' || p.z > 0.05 ? 0 : GK.clamp(svx / 5.5, -1, 1) * (0.05 + 0.15 * GK.clamp(p.speed / 5, 0, 1));
-    if (p.fade && p.z > 0.05 && p.fadeLean != null) leanT = -GK.clamp(R.w2s(Math.cos(p.fadeLean), Math.sin(p.fadeLean)).x, -1, 1) * 0.42; // a fadeaway leans hard away
+    if (p.fade && p.z > 0.05 && p.fadeLean != null) leanT = GK.clamp(R.w2s(Math.cos(p.fadeLean), Math.sin(p.fadeLean)).x, -1, 1) * 0.42; // a fadeaway leans hard away
     p.lean = GK.lerp(p.lean || 0, leanT, 0.12);
     ctx.save(); ctx.translate(X, Y);
     if (pose !== 'down' && Math.abs(p.lean) > 0.005) ctx.transform(1, 0, -p.lean, 1, 0, 0);
@@ -652,6 +691,7 @@
     // gathered to shoot/pass: pulses white (that's your cue to contest)
     if (p.state === 'gather') { ctx.globalAlpha = 0.22 + 0.34 * (0.5 + 0.5 * Math.sin(p.pulse)); ctx.drawImage(silhouette(img, '#ffffff'), -S.FX, -S.FY); ctx.globalAlpha = 1; }
     if (p.invulnT > 0) { ctx.globalAlpha = 0.25; ctx.drawImage(silhouette(img, '#ffe27a'), -S.FX, -S.FY); ctx.globalAlpha = 1; }
+    if (p.frzT > 0) { ctx.globalAlpha = 0.38 + Math.sin(m.time * 10) * 0.08; ctx.drawImage(silhouette(img, '#9adcff'), -S.FX, -S.FY); ctx.globalAlpha = 1; }
     if (p.injT > 0 && Math.sin(m.time * 6) > 0.6) { ctx.globalAlpha = 0.25; ctx.drawImage(silhouette(img, '#ff6a5a'), -S.FX, -S.FY); ctx.globalAlpha = 1; }
     ctx.restore();
     if (held && !rig.ballBehind) drawBall(m, proj, { X, Y, p });
@@ -667,11 +707,14 @@
       const reach = 1.3 * (0.8 + 0.2 * GK.sk(u.radar.defence)) * u.tall + 0.9;
       ctx.lineWidth = 1;
       if (inv) { ctx.strokeStyle = '#ff3a2a'; ctx.beginPath(); ctx.moveTo(X - 3, ty - 3); ctx.lineTo(X + 3, ty + 3); ctx.moveTo(X + 3, ty - 3); ctx.lineTo(X - 3, ty + 3); ctx.stroke(); }
-      else { ctx.strokeStyle = GK.dist(u, p) < reach && u.stealCd <= 0 ? '#5aff7a' : 'rgba(255,255,255,0.8)'; ctx.beginPath(); ctx.arc(X, ty, 3.2, 0, Math.PI * 2); ctx.stroke(); }
+      else { // green = in reach & ready · white = stealable but out of your reach · orange = your steal is cooling down
+        ctx.strokeStyle = u.stealCd > 0 ? '#ffa03a' : GK.dist(u, p) < reach ? '#5aff7a' : 'rgba(255,255,255,0.8)'; ctx.beginPath(); ctx.arc(X, ty, 3.2, 0, Math.PI * 2); ctx.stroke();
+        if (u.stealCd > 0) { ctx.beginPath(); ctx.moveTo(X, ty); ctx.arc(X, ty, 3.2, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - u.stealCd / (u.stealCdFor() || 1))); ctx.closePath(); ctx.fillStyle = 'rgba(255,160,58,0.55)'; ctx.fill(); }
+      }
     }
     // the steal: a quick white swipe arc where the hand goes
-    if (pose === 'reach' && p.stateT < 0.22) {
-      const a0 = R.w2sAng(p.stealAng != null ? p.stealAng : p.face), k = 1 - p.stateT / 0.22, cy = Y + Math.round(rig.top * hs * 0.45), rad = 9 + (p.stealReach || 1) * 4;
+    if (pose === 'reach' && p.stateT < 0.3) {
+      const a0 = R.w2sAng(p.stealAng != null ? p.stealAng : p.face), k = p.stealDone ? 0.35 * (1 - p.stateT / 0.3) : 1 - p.stateT / 0.36, cy = Y + Math.round(rig.top * hs * 0.45), rad = 9 + (p.stealReach || 1) * 4;
       ctx.strokeStyle = `rgba(255,255,255,${0.75 * k})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(X, cy, rad, a0 - 0.9, a0 + 0.9); ctx.stroke();
       ctx.strokeStyle = `rgba(160,230,255,${0.5 * k})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(X, cy, rad + 3, a0 - 0.6, a0 + 0.6); ctx.stroke();
     }

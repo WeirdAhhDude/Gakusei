@@ -460,7 +460,8 @@ input, select { font: inherit; padding: 8px 10px; border-radius: 9px; border: 2p
 #says .say.ghost .txt { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 #says .say .nexta { display: inline-block; margin-left: 4px; padding: 4px 8px; margin: -4px -8px -4px 2px; color: #d8461a; pointer-events: auto; cursor: pointer; animation: nexta 0.8s ease-in-out infinite alternate; }
 @keyframes nexta { from { transform: translateX(0); opacity: 0.6; } to { transform: translateX(4px); opacity: 1; } }
-.say .act, #meBubble .act, .pmsg .act, #narr .act, #logList .act { color: #8a4a9a; font-style: italic; }
+i.emote { position: static; display: inline; color: #8a4a9a; font-style: italic; background: none; border: 0; padding: 0; clip-path: none; box-shadow: none; }
+#chatbar i.emote, #meBubble i.emote { color: #b07ac8; }
 .dots { display: inline-flex; gap: 4px; padding: 2px 0; } .dots i { width: 7px; height: 7px; border-radius: 50%; background: #3b2a22; animation: dot 1s infinite ease-in-out; } .dots i:nth-child(2) { animation-delay: 0.15s; } .dots i:nth-child(3) { animation-delay: 0.3s; }
 @keyframes dot { 0%, 100% { transform: translateY(0); opacity: 0.4; } 50% { transform: translateY(-4px); opacity: 1; } }
 #meBubble { position: absolute; right: 12px; bottom: calc(var(--barH) + 52px); max-width: min(72vw, 360px); background: #ffe27a; color: #1e1814; font-size: 14.5px; font-weight: 600; line-height: 1.35; padding: 9px 13px; border-radius: 14px 14px 4px 14px; border: 2.5px solid #1c1a20; box-shadow: 0 4px 12px rgba(0,0,0,0.4); opacity: 0; transform: translateY(8px); transition: opacity 0.25s, transform 0.25s; pointer-events: none; z-index: 40; }
@@ -604,3 +605,8 @@ textarea { width: 100%; font-family: inherit; font-size: 14px; padding: 8px; bor
 #btnTalk { right: 136px; bottom: 122px; } #btnZone { right: 176px; bottom: 120px; } #btnCall { right: 156px; bottom: 74px; }
 #btns { width: 196px; height: 178px; }
 #passRow { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 186px); }
+/* 0.6: the whole court in one talk (up to 10 portraits) */
+#cast[data-n="7"] .cc, #cast[data-n="8"] .cc { width: 26vw; --ov: -13.6vw; }
+#cast[data-n="9"] .cc, #cast[data-n="10"] .cc { width: 23vw; --ov: -12.4vw; }
+#cast[data-n="7"], #cast[data-n="8"] { --phv: 29vh; --phw: 22vw; } #cast[data-n="9"], #cast[data-n="10"] { --phv: 26vh; --phw: 19vw; }
+#quick .qb.aud { background: #2a3a6a; color: #fff; }

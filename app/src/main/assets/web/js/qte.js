@@ -112,6 +112,9 @@
       el.className = ''; el.innerHTML = ''; Q.active = false; GK.freeze = false; Q.engaged = opps.map((o) => o.id).sort().join('+');
       const handler = role === 'attack' ? u : opp;
       const defenders = role === 'attack' ? opps : [u];
+      const names = opps.map(nm), list = names.length > 1 ? names.slice(0, -1).join(', ') + ' & ' + names[names.length - 1] : names[0];
+      if (role === 'attack') m.ref.log(win ? `${nm(u)} ${opps.length > 1 ? `splits the double team of ${list}` : `blows by ${list}`} (duel won) — ${list} frozen` : `${list} ${opps.length > 1 ? 'trap' : 'stops'} ${nm(u)} (duel lost)`);
+      else m.ref.log(win ? `${nm(u)} wins the duel on ${list}` : `${list} blows by ${nm(u)} (duel lost) — ${nm(u)} frozen`);
       if (!win) {
         stun(u);
         if (role === 'attack' && m.ball.holder === u) { // they won: the best of them takes it
@@ -130,7 +133,8 @@
       GK.emit('kick', 1.4); GK.cine(m.ball.holder && m.ball.holder.team === u.team ? 'steal' : 'perfect', win ? u : opp);
     });
   }
-  const stun = (p) => { p.stagger(0.8, 0); p.offT = Math.max(p.offT, 0.9); p.vx *= 0.1; p.vy *= 0.1; };
+  // losing a duel: frozen for 2 s (no moves, no rushes)
+  const stun = (p) => { p.stagger(0.8, 0); p.offT = Math.max(p.offT, 2); p.freeze(2); };
 
   // ---------------------------------------------------------------- the timing slider
   // diff 0..1: faster sweep, smaller zone. A TAP button (or the screen). It waits half a second before it starts moving,
@@ -139,6 +143,7 @@
     Q.active = true; GK.freeze = true;
     const el = $('#qte'), tok = Q.tok = (Q.tok || 0) + 1;
     const zw = GK.clamp(0.24 - diff * 0.14, 0.07, 0.24), z0 = GK.rand(0.15, 0.85 - zw), speed = 1.1 + diff * 1.4;
+    const winText = arguments[0].winText || 'HIT', loseText = arguments[0].loseText || 'MISS';
     const faces = (who || []).map((p) => `<img src="${portrait(p)}" class="${p.team && GK.match && p.team === GK.match.user.team ? 'mate' : ''}">`).join('');
     el.innerHTML = `<div class="qbg sl"></div><div class="qflash"></div><div class="qsl">${faces ? `<div class="qslWho">${faces}</div>` : ''}<div class="qslT">${GK.esc(title)}</div><div class="qslS">${GK.esc(sub || 'TAP when the bar is in the zone')}</div>
       <div class="qslBar"><i class="z" style="left:${z0 * 100}%;width:${zw * 100}%;--c:${col || '#7cff8a'}"></i><b class="k"></b></div><div class="qslReady">READY…</div><button class="qslTap">TAP</button></div>`;
@@ -149,8 +154,10 @@
     const end = (hit) => {
       if (done || tok !== Q.tok) return; done = true;
       el.classList.add(hit ? 'won' : 'lost'); flash(hit ? 'rgba(120,255,160,0.55)' : 'rgba(255,80,60,0.55)'); shake(2);
+      const box = el.querySelector('.qsl'); if (box) box.appendChild(h(`<div class="qres ${hit ? 'w' : 'l'}">${GK.esc(hit ? winText : loseText)}</div>`));
+      const tb = el.querySelector('.qslTap'); if (tb) tb.disabled = true;
       GK.emit('sfx', hit ? 'steal' : 'block');
-      after(380, () => { el.className = ''; el.innerHTML = ''; Q.active = false; GK.freeze = false; cb(hit); });
+      after(900, () => { el.className = ''; el.innerHTML = ''; Q.active = false; GK.freeze = false; cb(hit); });
     };
     const tick = () => {
       if (done) return;
@@ -173,12 +180,12 @@
     if (Math.random() > chance) return false;
     const youSteal = p.user, other = youSteal ? hb : p;
     const diff = youSteal ? sk01(hb.rating('handle')) : sk01(p.rating('steal'));
-    Q.slider({ title: youSteal ? 'STEAL!' : 'PROTECT IT!', sub: youSteal ? `${nm(hb)} is open — time it` : `${nm(p)} reaches — time your handle`, diff, col: youSteal ? '#7cff8a' : '#5ab8ff', who: [other] }, (hit) => {
-      const oHit = npcHits(youSteal ? hb.rating('handle') : p.rating('steal'));
-      const stealHit = youSteal ? hit : oHit, handHit = youSteal ? oHit : hit;
-      let out = stealHit && handHit ? (Math.random() < GK.sk(p.rating('steal')) / (GK.sk(p.rating('steal')) + GK.sk(hb.rating('handle'))) ? 'steal' : 'stun') : stealHit ? 'steal' : handHit ? 'stun' : 'push';
+    // your tap decides it, nothing else: in the zone = you win, out of it = you lose (and the loser is frozen 2 s)
+    Q.slider({ title: youSteal ? 'STEAL!' : 'PROTECT IT!', sub: youSteal ? `${nm(hb)} is open — time it` : `${nm(p)} reaches — time your handle`, diff, col: youSteal ? '#7cff8a' : '#5ab8ff', who: [other],
+      winText: youSteal ? 'YOU STRIP IT' : 'YOU KEEP IT — HE\'S FROZEN', loseText: youSteal ? 'MISSED — YOU\'RE FROZEN' : 'HE STRIPS YOU' }, (hit) => {
       if (m.ball.holder !== hb) return;
-      m.ref.stealRoll(p, hb, true, true, out);
+      const out = youSteal ? (hit ? 'steal' : 'stun') : (hit ? 'stun' : 'steal');
+      m.ref.stealRoll(p, hb, true, true, out, true);
     });
     return true;
   };
@@ -194,6 +201,7 @@
       if (ball.holder) return;
       const who = hit ? u : opp.sort((a, b) => b.rating('rebound') - a.rating('rebound'))[0];
       ball.give(who, 'rebound'); GK.emit('sfx', 'catch');
+      m.ref.log(hit ? `${nm(u)} wins the rebound battle over ${opp.map(nm).join(', ')}` : `${nm(who)} wins the rebound battle over ${nm(u)}${mates.length ? ' & ' + mates.map(nm).join(', ') : ''}`);
       if (hit) { GK.emit('banner', { text: 'BOARD!', sub: 'You climbed the ladder', kind: 'score' }); u.breath2(1); }
     });
     return true;
@@ -204,9 +212,10 @@
     f.qteDone = true;
     const youBlock = d.user, s = f.shooter;
     const diff = youBlock ? sk01(s.rating(f.shotKind === 'jumper' ? 'three' : 'finish')) : sk01(d.rating('block'));
-    Q.slider({ title: youBlock ? 'BLOCK!' : 'RISE UP!', sub: youBlock ? `swat ${nm(s)}'s shot` : `${nm(d)} is in the air — get it off`, diff, col: youBlock ? '#ff8a6a' : '#7cff8a', who: [youBlock ? s : d] }, (hit) => {
+    Q.slider({ title: youBlock ? 'BLOCK!' : 'RISE UP!', sub: youBlock ? `swat ${nm(s)}'s shot` : `${nm(d)} is in the air — get it off`, diff, col: youBlock ? '#ff8a6a' : '#7cff8a', who: [youBlock ? s : d], winText: youBlock ? 'SWATTED!' : 'GOT IT OFF', loseText: youBlock ? 'MISSED IT' : 'BLOCKED' }, (hit) => {
       if (f.done || f.blocked) return;
       const blockerWins = youBlock ? hit : !hit;
+      m.ref.log(blockerWins ? `${nm(d)} wins the block duel on ${nm(s)}` : `${nm(s)} rises over ${nm(d)} (block duel)`);
       f.rolled.add(d);
       if (blockerWins) m.ref.block(m.ball, f, d);
       else { d.stagger(0.4, 0); if (!youBlock && !f.made && Math.random() < 0.3) f.made = true; GK.emit('banner', { text: youBlock ? 'MISSED IT' : 'OVER HIM!', kind: 'ref' }); }

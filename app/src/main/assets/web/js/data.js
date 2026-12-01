@@ -13,7 +13,7 @@
     centerR: 1.8,
   });
   C.hoop = (side) => ({ x: C.hoopX[side], y: C.hoopY }); // side 0 = left hoop, 1 = right hoop
-  C.inBounds = (x, y) => x > 0 && x < C.L && y > 0 && y < C.W;
+  C.inBounds = (x, y) => x > (C.half ? C.L / 2 : 0) && x < C.L && y > 0 && y < C.W; // half court: the far half is out
   C.distHoop = (x, y, side) => Math.hypot(x - C.hoopX[side], y - C.hoopY);
   // 3 points: outside the 6.75 m arc, or in the corners outside the straight lines 0.9 m from the sidelines
   C.isThree = (x, y, side) => y < C.cornerY || y > C.W - C.cornerY || Math.hypot(x - C.hoopX[side], y - C.hoopY) > C.three;

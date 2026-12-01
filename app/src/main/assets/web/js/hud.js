@@ -155,7 +155,8 @@
 
   // ---- Ⓐ team talk: the game freezes and it's a group chat (Mirehollow-style): your teammates' portraits, whoever has
   // something to say says it (nobody is forced to answer), and they decide whether to listen
-  H.talk = function () {
+  H.talk = function () { return GK.codes.courtTalk(); }; // 0.6: everyone on the court (codes.js)
+  H.teamTalkOld = function () {
     const m = GK.match; if (!m || m.phase === 'over' || GK.chat.active) return;
     const team = m.user.team.onCourt.filter((p) => !p.user && !p.benched); if (!team.length) return;
     GK.paused = true;

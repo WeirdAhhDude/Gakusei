@@ -11,7 +11,7 @@
   const esc = GK.esc;
   const cps = () => ({ slow: 26, normal: 70, fast: 140, instant: 1e6 }[GK.settings.textSpeed] || 70);
   const now = () => performance.now() / 1000;
-  const fmt = (t) => esc(t).replace(/\*([^*]+)\*/g, '<i class="act">*$1*</i>');
+  const fmt = (t) => esc(t).replace(/\*([^*]+)\*/g, '<i class="emote">*$1*</i>');
   let el = null;
 
   // ---------------------------------------------------------------- the chat log (everything anyone said to you, saved)
@@ -161,7 +161,7 @@
   function setQuick(list) {
     el.quick.innerHTML = '';
     const c = CH.c;
-    (list || []).forEach((q) => { const b = h(`<button class="qb ${q.cls || ''}">${esc(q.label)}</button>`); b.onclick = () => q.fn(ctl); el.quick.appendChild(b); });
+    (list || []).forEach((q) => { const b = h(`<button class="qb ${q.cls || ''}">${esc(q.label)}</button>`); b.onclick = () => q.fn(ctl, b); el.quick.appendChild(b); });
     if (c && c.o.listen) { const b = h('<button class="qb">… Listen</button>'); b.onclick = () => { if (!CH.busy) turn('', true); }; el.quick.appendChild(b); }
     const lb = h('<button class="qb">📜 Log</button>'); lb.onclick = () => CH.openLog(true); el.quick.appendChild(lb);
   }
@@ -238,7 +238,7 @@
       el.tags.appendChild(tag);
       requestAnimationFrame(() => requestAnimationFrame(() => card.classList.remove('entering')));
     });
-    el.cast.dataset.n = Math.min(6, c.members.length);
+    el.cast.dataset.n = Math.min(10, c.members.length);
     applyLayers();
   }
   CH.renderCast = renderCast;
