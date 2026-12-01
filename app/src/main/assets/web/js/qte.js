@@ -15,7 +15,7 @@
   const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
   const nm = (p) => (p.user ? 'You' : p.name.replace(/ #\d+$/, ''));
   const after = (ms, f) => setTimeout(f, ms);
-  const portrait = (p) => GK.pinfo(p.id).portrait || GK.chat.portrait({ look: p.look }).src;
+  const portrait = (p) => GK.pinfoGame(p.id).portrait || GK.chat.portrait({ look: p.look }).src;
   const shake = (n = 1) => { const el = $('#qte'); el.classList.remove('shk', 'shk2'); void el.offsetWidth; el.classList.add(n > 1 ? 'shk2' : 'shk'); };
   const flash = (col) => { const f = $('#qte .qflash'); if (!f) return; f.style.background = col; f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); };
   const live = (m) => m && !m.autoplay && !GK.simulating && m.phase === 'live' && !Q.active && !(GK.talk && GK.talk.open);
@@ -56,7 +56,7 @@
   };
   const persona = (p) => { const b = p.brain || {}, ps = p.d.playstyle && GK.PLAYSTYLES[p.d.playstyle]; return `${p.d.pos} for ${p.team.def.name}, #${p.d.num}; ${GK.llm.looks(p)}; ${p.d.preset || 'average'} type (ego ${(b.ego || 0.5).toFixed(1)}, temper ${(b.temper || 0.5).toFixed(1)}, composure ${(b.composure || 0.5).toFixed(1)})${ps ? '; plays like "' + ps.label + '"' : ''}${GK.traitText ? '; personality traits: ' + (GK.traitText(p.d) || 'none') : ''}${p.d.persona ? '. WHO THEY ARE: ' + p.d.persona : ''}${GK.story && GK.story.S && GK.people && GK.people.st(p.id.replace(/_2$/, '')) ? `. Bond with the player: ${Math.round(GK.people.st(p.id.replace(/_2$/, '')).bond)} (${GK.people.tier(GK.people.st(p.id.replace(/_2$/, '')).bond)})` : ''}`; };
   Q.persona = persona;
-  Q.member = (p, extra) => { const pi = GK.pinfo(p.id); return Object.assign({ id: p.id, name: nm(p), look: p.look, outfit: null, portrait: pi.portrait, pScale: pi.pScale, pX: pi.pX, pY: pi.pY, col: p.team.i === 0 ? (p.d.dot || '#b8232f') : '#2a4ab8', sub: `#${p.d.num} · ${p.d.pos} · ${p.team.def.short}` }, extra || {}); };
+  Q.member = (p, extra) => { const pi = GK.pinfoGame(p.id); return Object.assign({ id: p.id, name: nm(p), look: p.look, outfit: null, portrait: pi.portrait, pScale: pi.pScale, pX: pi.pX, pY: pi.pY, col: p.team.i === 0 ? (p.d.dot || '#b8232f') : '#2a4ab8', sub: `#${p.d.num} · ${p.d.pos} · ${p.team.def.short}` }, extra || {}); };
   const strength = (p, role) => GK.clamp(((role === 'attack' ? (GK.sk01(p.rating('perD')) + GK.sk01(p.rating('steal'))) : (GK.sk01(p.rating('handle')) + GK.sk01(p.rating('speed')))) / 2) * 1.15, 0, 1);
   Q.start = function (m, u, opps, role) {
     if (!Array.isArray(opps)) opps = [opps];
@@ -78,6 +78,12 @@
       logTitle: `Duel with ${opps.map(nm).join(', ')} · ${m.teams[0].score}-${m.teams[1].score}`,
       quick: [{ label: 'GO ▶', cls: 'go', fn: go }],
       onSend: async (text, to, ctl) => {
+        // a punch in the middle of a duel: the duel's off, it's a fight — and the ref comes running
+        if (text && GK.fight && GK.fight.isAttack(text)) {
+          const foe = (to && opps.find((o) => o.id === to)) || opps[0];
+          setTimeout(() => { GK.chat.close(); Q.active = false; GK.freeze = false; GK.codes.userFight(foe, 'player'); }, 400);
+          return { lines: [{ who: 'narrator', say: `You throw a punch at ${nm(foe)}!` }] };
+        }
         if (GK.llm.on('aiDuels')) {
           const r = await GK.llm.group({ members: opps.map((o) => ({ id: o.id, name: nm(o), persona: persona(o) })), setting: situation, context: GK.llm.matchContext(m), history: ctl.c ? ctl.c.lines.map((l) => ({ who: l.who === 'player' ? GK.llm.playerName() : nm(opps.find((o) => o.id === l.who) || opp), text: l.text })) : [], text, to, maxWords: 22 });
           if (r) return r;

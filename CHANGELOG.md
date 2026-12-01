@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.9.0: A live sideline, the referee, celebrations, canon relationships
+
+- **The bench is a real place:**
+  - Bench players sit on their bench, and the coaches stand in their coaching boxes (Riko for Seirin, the canon coaches for the other schools).
+  - To come out of the game, **walk to your bench** and talk (Ⓐ). The camera slides over so you can see it.
+  - The coach can also **call you over** ("Come here!"); you sit at the next dead ball.
+  - On the bench, Ⓐ talks to the coach **and your bench mates**.
+  - The BENCH button is gone.
+- **Real substitutions:** they happen at dead balls. The sub runs on from the bench, and the player coming out walks off and sits down. When the coach agrees to a change mid-play, it waits for the next stoppage.
+- **A referee** runs the floor:
+  - He follows the play from the far sideline and signals his calls.
+  - He **charges in to break up fights**.
+- **Punching someone during a duel** now actually starts a fight: the duel's off and the ref comes running.
+- **The final buzzer:**
+  - Most players stop, some a beat later.
+  - The winners celebrate around their best player while their whole bench floods the court.
+  - The losers trudge back to their bench.
+  - Then the final screen.
+- **NPCs talk among themselves** at the next dead ball, and the game pauses for it; you overhear and can jump in. Examples:
+  - A teammate chewing someone out after a turnover.
+  - A captain pulling his team together during the other team's run.
+  - Teammates noticing someone's in the Zone.
+  - Canon rivals (Kagami/Aomine, Kise/Haizaki…) trading words after one scores on the other.
+  - With the AI on, it writes their lines.
+- **Canon relationships:** characters know each other with real feelings — Kuroko & Ogiwara, Kise → Kurokocchi, Hanamiya vs Kiyoshi and Hyūga, Wakamatsu vs Aomine, Momoi ♡ Tetsu-kun, Kagetora's overprotectiveness, and so on.
+  - Teammates know each other and the old Teikō group knows each other.
+  - It affects who passes to whom, what they say (the AI is told), the story's starting relationships, and the character list ("Feelings").
+- **Two portraits per character:** one for outside games and one for games (in their jersey). The in-game one shows on the court, in duels, on the bench, in SP cut-ins, and in the story gym.
+
 ## 0.8.1: Full-Court Press lock, a real soundscape, volume sliders
 
 - **Full-Court Press:** you lock onto the ball handler's front, and how tightly depends on your **Defence**, gradually.

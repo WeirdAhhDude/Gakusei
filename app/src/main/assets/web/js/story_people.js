@@ -137,6 +137,7 @@
     const p = BY[id]; if (!p || (p.kind === 'student' || p.kind === 'citizen' || p.kind === 'clerk') && !p.met) return null;
     st = S.ppl[id] = { bond: 0, label: '', mood: 'fine', met: false, mem: [], rel: {}, num: false, talks: 0, lastTalk: -1e9 };
     const R = REL[id]; if (R) for (const k in R) st.rel[k] = R[k][0];
+    if (GK.relsOf) for (const r of GK.relsOf(id)) if (st.rel[r.b] == null) st.rel[r.b] = r.v;
     if (p.kind === 'student' && p.tone === 'delinquent') st.bond = -8;
     return st;
   };
@@ -549,7 +550,7 @@
   const nameShown = (p) => { const st = PP.st(p.id); return st && st.met ? p.name : '???'; };
   // in the gym the club wears its practice kit
   PP.lookNow = (p) => { if (p.map !== 'gym' || p.kind !== 'seirin') return p.look; if (!p.gymLook) { p.gymLook = Object.assign({}, p.look, { outfit: null, jersey: '#f4f2ec', trim: '#1a1a1e', shorts: '#f0eee8', num: '#c8202c', n: p.d.num }); delete p.gymLook.key; SP.lookKey(p.gymLook); } return p.gymLook; };
-  PP.member = (p) => { let pi = GK.pinfo(p.id); const st = PP.st(p.id), L = PP.lookNow(p);
+  PP.member = (p) => { const st = PP.st(p.id), L = PP.lookNow(p); let pi = L !== p.look ? GK.pinfoGame(p.id) : GK.pinfo(p.id); // in the gym, in the practice kit: the in-game portrait
     if (!pi.portrait && p.kind === 'student' && !p.gang) { const g = GK.pinfo(p.gender === 'f' ? '_students_f' : '_students_m'); if (g.portrait) pi = g; } return { id: p.id, name: nameShown(p), look: L, outfit: L.outfit, portrait: pi.portrait, pScale: pi.pScale, pX: pi.pX, pY: pi.pY, sub: subOf(p), col: st && st.met ? PP.bondColor(st.bond) : '#7a8aa8' }; };
   const subOf = (p) => p.kind === 'rival' ? `${(GK.TEAMS[p.school] || {}).name || ''} · #${p.d.num} ${p.d.pos}` : p.kind === 'seirin' ? `Seirin · #${p.d.num} ${p.d.pos} · ${p.d.year === 1 ? '1st' : '2nd'} year` : p.kind === 'staff' ? 'Seirin · coach' : p.kind === 'star' ? `${(GK.TEAMS[p.school] || {}).name || ''}` : p.kind === 'student' ? `${p.cls} · ${p.club}` : p.kind === 'teacher' ? 'teacher' : p.role || '';
   const greet = (p, first, rep) => {
@@ -619,7 +620,8 @@
     const st = PP.st(p.id) || { bond: 0, mem: [], rel: {} }, d = p.d || {};
     const traits = GK.traitText(d), base = d.persona || (p.kind === 'student' ? `${p.family} ${p.given}, a ${p.gender === 'f' ? 'girl' : 'boy'} in class ${p.cls} (${p.club}); manner: ${p.tone}` : p.kind === 'citizen' ? `${p.family} ${p.given}, a ${p.role} in town; manner: ${p.tone}` : p.kind === 'clerk' ? `${p.name}, ${p.role}` : p.name);
     const mems = st.mem.slice(-7).map((m) => m.text).join(' | ');
-    const rels = group0().filter((o) => o !== p && st.rel[o.id] != null).map((o) => `${o.given}: ${st.rel[o.id]}${REL[p.id] && REL[p.id][o.id] ? ' (' + REL[p.id][o.id][1] + ')' : ''}`).join(', ');
+    const relL = (o) => (REL[p.id] && REL[p.id][o.id] ? REL[p.id][o.id][1] : (GK.relOf && (GK.relOf(p.id, o.id) || {}).l) || '');
+    const rels = group0().filter((o) => o !== p && (st.rel[o.id] != null || (GK.relOf && GK.relOf(p.id, o.id)))).map((o) => `${o.given}: ${st.rel[o.id] != null ? st.rel[o.id] : GK.relOf(p.id, o.id).v}${relL(o) ? ' (' + relL(o) + ')' : ''}`).join(', ');
     const looks = p.dog ? 'a husky puppy' : GK.llm.looks({ look: p.look, r: { height: p.look.h } });
     return `${base}. Looks: ${looks}.${traits ? ' TRAITS: ' + traits + '.' : ''}${GK.hasTrait(d, 'analyst') ? ` (They can read the player's stats at a glance: shoot ${Math.round(S.radar.shoot)}, speed ${Math.round(S.radar.speed)}, defence ${Math.round(S.radar.defence)}, handle ${Math.round(S.radar.handle)}, physical ${Math.round(S.radar.physical)} out of 100.)` : ''}${GK.hasTrait(d, 'superstitious') ? ` Today's lucky item: ${['a frog figurine', 'a teddy bear', 'a red pen', 'a rubber duck', 'a cat-ear headband', 'a toy piano'][S.day % 6]}.` : ''} Mood: ${st.mood}. Toward the player: bond ${Math.round(st.bond)} (${PP.tier(st.bond)})${st.label ? ', relationship: ' + st.label : ''}${st.met ? '' : ' — FIRST MEETING, they don\'t know the player'}.${rels ? ' Feelings about others here: ' + rels + '.' : ''}${mems ? ' Memories: ' + mems : ''}${needsToGo(p)}`;
   }

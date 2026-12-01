@@ -231,15 +231,21 @@
     const facts = `The player (${GK.llm.playerName()}) is ${wantsOut ? 'asking to be subbed out to rest' : 'on the bench, asking to go back in'}. Their 1st breath ${Math.round(u.b1)}%, 2nd breath ${Math.round(u.b2)}%${u.injT > 0 ? ', a tweaked ankle' : ''}${u.cramp ? ', a cramp' : ''}.`;
     const coach = { id: 'coach', name: COACH.name, look: COACH.look, outfit: COACH.id === 'riko' ? 'sailor' : null, sub: `${m.teams[0].def.name} · head coach`, col: '#e8b830' };
     GK.chat.open({
-      members: [coach], title: 'THE BENCH', logTitle: `${COACH.name} · ${m.teams[0].score}-${m.teams[1].score}, ${GK.fmtClock(m.clock)}`,
+      members: [coach].concat(m.teams[0].bench.filter((p) => !p.user).slice(0, 4).map((p) => GK.qte.member(p))), title: 'THE BENCH', logTitle: `${COACH.name} · ${m.teams[0].score}-${m.teams[1].score}, ${GK.fmtClock(m.clock)}`,
       opener: [{ who: 'coach', say: wantsOut ? 'What is it? You want out?' : 'You want back in already?' }],
       placeholder: wantsOut ? 'e.g. I need a breather, my legs are gone' : 'e.g. I\'m good, put me back in',
       quick: [{ label: wantsOut ? 'I need a rest' : 'Put me back in', cls: 'go', fn: (c) => c.send(wantsOut ? 'Coach, I need a rest.' : 'Coach, put me back in.') }, { label: 'Never mind', cls: 'alt', fn: (c) => c.close() }],
       onSend: async (text, to, ctl) => {
+        // talking to someone on the bench (not the coach)
+        const mate = to && to !== 'coach' && m.teams[0].bench.find((p) => p.id === to);
+        if (mate) {
+          if (GK.llm.on('aiCoach')) { const r = await GK.llm.group({ members: [{ id: mate.id, name: mate.name.replace(/ #\d+$/, ''), persona: GK.qte.persona(mate) + ' Right now: sitting on the bench during the game, watching.' }], setting: `On the bench mid-game (${m.teams[0].score}-${m.teams[1].score}). The player sits down next to them and talks.`, context: GK.llm.matchContext(m), history: ctl.c ? ctl.c.lines.slice(-8).map((l) => ({ who: l.who === 'player' ? GK.llm.playerName() : l.who, text: l.text })) : [], text, to: mate.id, maxWords: 24 }); if (r) return r; }
+          return { lines: [{ who: mate.id, say: GK.pick(['Their defense is collapsing on the drive — kick it out.', 'Drink some water, you look dead.', 'I want to get back out there…', 'Watch their #' + (((m.teams[1].onCourt[0] || {}).d || {}).num || 4) + ', he keeps going left.', 'Hah. Nice game so far.']) }] };
+        }
         // the coach knows the whole roster: who's on the floor, who's on the bench, who's tired, hurt or in foul trouble
         const T0 = m.teams[0], line = (p) => `${p.user ? GK.llm.playerName() + ' (the player)' : p.name.replace(/ #\d+$/, '')} [id ${p.id}] #${p.d.num} ${p.d.pos}, breath ${Math.round(p.b1)}%/${Math.round(p.b2)}%${p.st.pf ? ', ' + p.st.pf + ' fouls' : ''}${p.injT > 0 ? ', hurt' : ''}${p.fouledOut ? ', OUT of the game' : ''}, ${p.st.pts} pts`;
         const roster = `YOUR TEAM (${T0.def.name}) — on the floor: ${T0.onCourt.map(line).join('; ')}. On the bench: ${T0.bench.map(line).join('; ') || 'nobody'}.`;
-        const subIn = (inn, out) => { if (!inn || !out || inn.fouledOut || out === inn) return false; if (inn.user) { m.userBenchT = 0; m.unbenchUser(); return true; } if (out.user) { m.benchUser('rest'); return true; } m.substitute(out, inn, 'coach\'s call'); return true; };
+        const subIn = (inn, out) => { if (!inn || !out || inn.fouledOut || out === inn) return false; if (inn.user) { m.userBenchT = 0; m.unbenchUser(); return true; } if (out.user) { m.benchUser('rest'); return true; } (GK.sideline ? GK.sideline.queue(m, out, inn, 'coach\'s call') : m.substitute(out, inn, 'coach\'s call')); return true; };
         const all = T0.onCourt.concat(T0.bench), byId = (id) => all.find((p) => p.id === id);
         if (GK.llm.on('aiCoach')) {
           const r = await GK.llm.group({ members: [{ id: 'coach', name: COACH.name, persona: COACH.persona + ' You are the head coach: you know every player on your roster by name, and you always answer the player.' }], setting: 'Mid-game, at the bench. ' + facts + ' ' + roster + ' Decide like a real coach: you can refuse, or not decide yet. The player may also ask about OTHER players (who should come in or go out) — you can make that substitution yourself with "sub".', context: GK.llm.matchContext(m), history: ctl.c.lines.map((l) => ({ who: l.who === 'player' ? GK.llm.playerName() : COACH.name, text: l.text })), text, maxWords: 34, extra: 'The coach ALWAYS replies with one or two lines.', keys: ', "decision": "yes"|"no"|"undecided" (about the player\'s own request), "sub": {"in": id or null, "out": id or null}' });

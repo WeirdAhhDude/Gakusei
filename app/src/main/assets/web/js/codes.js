@@ -145,6 +145,7 @@
   K.scuffle = function (a, b) {
     const m = M(); if (!m || m.phase === 'over' || a === b) return;
     if (a.user || b.user) { K.userFight(a.user ? b : a, a.user ? 'player' : 'npc'); return; }
+    GK.sideline && GK.sideline.fight(m, (a.x + b.x) / 2, (a.y + b.y) / 2);
     GK.emit('banner', { text: 'SCUFFLE!', sub: `${nm(a)} and ${nm(b)}`, kind: 'ref' }); GK.emit('crowd', 'ooh'); GK.emit('kick', 1.4); GK.cine('steal', a);
     a.say(GK.pick(['You want some?!', 'Say that again!', 'COME ON!']), 2); b.say(GK.pick(['Get off me!', 'Back off!', 'Hah?!']), 2);
     b.stagger(0.8, 0.4); a.stagger(0.5, 0.1);
@@ -170,6 +171,7 @@
   // you're in it: the chat turns into a fight (Mirehollow's turn-based system), then the ref deals with it
   K.userFight = function (foe, starter) {
     const m = M(); if (!m || !foe) return;
+    GK.sideline && GK.sideline.fight(m, (foe.x + m.user.x) / 2, (foe.y + m.user.y) / 2);
     const c = GK.chat.c;
     const run = (cc) => {
       GK.fight.begin(cc, [{ id: foe.id, name: nm(foe), power: GK.clamp(Math.round(1 + foe.str * 1.6 + foe.brain.aggression * 1.6), 1, 5) }], {
@@ -198,7 +200,7 @@
       members: all.map(member), title: 'ON THE COURT', freeze: false, listen: true,
       logTitle: `Court talk · ${m.teams[0].score}-${m.teams[1].score}, ${GK.fmtClock(m.clock)}`,
       placeholder: 'Talk… (tap a portrait to talk to one · *actions* in asterisks)',
-      opener: opts.opener ? [{ who: 'narrator', say: opts.opener }] : null,
+      opener: opts.opener ? (Array.isArray(opts.opener) ? opts.opener : [{ who: 'narrator', say: opts.opener }]) : null,
       quick: [{ label: 'Back to the game ▶', cls: 'go', fn: (cc) => cc.close() }, { label: '🎯 To: everyone', cls: 'aud', fn: (cc, btn) => { aud = (aud + 1) % 3; if (btn) btn.textContent = '🎯 To: ' + AUD[aud]; } }].concat(SUG.map((t) => ({ label: t, fn: (cc) => cc.send(t) }))),
       onClose: () => { GK.paused = false; GK.fight.hide(); },
       onSend: async (text, to, ctl) => K.reply(text, to, ctl, { mates, them, aud: AUD[aud] }),
@@ -224,7 +226,7 @@
     if (GK.llm.on('aiTalk')) {
       const pn = GK.llm.playerName();
       const r = await GK.llm.group({
-        members: all.map((p) => ({ id: p.id, name: p.name.replace(/ #\d+$/, ''), persona: `${p.team === u.team ? 'TEAMMATE of the player' : 'OPPONENT (' + p.team.def.name + ')'}; ${GK.qte.persona(p)}${p.team === u.team ? `; trust in ${pn}: ${(p.d.trust + (p.trustDelta || 0)).toFixed(2)}` : ''}; temper ${p.brain.temper.toFixed(1)}` })),
+        members: all.map((p) => { const fe = GK.relOf ? all.filter((o) => o !== p).map((o) => { const r = GK.relOf(p.id.replace(/_2$/, ''), o.id.replace(/_2$/, '')); return r && r.l !== 'teammate' ? `${o.name.replace(/ #\d+$/, '')}: ${r.l} (${r.v})` : null; }).filter(Boolean).join(', ') : ''; return { id: p.id, name: p.name.replace(/ #\d+$/, ''), persona: `${p.team === u.team ? 'TEAMMATE of the player' : 'OPPONENT (' + p.team.def.name + ')'}; ${GK.qte.persona(p)}${p.team === u.team ? `; trust in ${pn}: ${(p.d.trust + (p.trustDelta || 0)).toFixed(2)}` : ''}; temper ${p.brain.temper.toFixed(1)}${fe ? '; feelings about people here: ' + fe : ''}` }; }),
         setting: `The game is frozen for a moment; ${pn} (the player) talks on the court${audTxt}. Teammates and opponents can both hear and may answer, ignore him, or talk among themselves. Opponents may trash talk back, get fired up, or decide to target him.${combat ? '\nCOMBAT (this turn): ' + combat : F.inFight(c) ? '\nA FIGHT is going on right now on the court.' : ''}`,
         context: GK.llm.matchContext(m), history: c.lines.map((l) => ({ who: l.who === 'player' ? pn : (all.find((p) => p.id === l.who) || {}).name || l.who, text: l.text })), text, to,
         maxWords: 24, extra: K.prompt() + ' Violence is real: if the player hits someone, they react for real (fight back, shove, get pulled apart).', keys: K.KEYS, maxTokens: 600,

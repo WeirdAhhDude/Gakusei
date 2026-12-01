@@ -143,7 +143,7 @@
     const open = (d) => {
       const dd = GK.withEdits(clone(d)), L = lookFor(d);
       GK.info.open({ id: d.id, name: d.name, sub: d.staff ? `${d.role || ''}` : `#${d.num} · ${d.pos} · ${(GK.TEAMS[d.school] || { name: '' }).name}`, look: L, outfit: L.outfit, triggers: dd.triggers, traits: dd.traits, playstyle: dd.playstyle, sp: dd.sp, noBall: !!d.staff, radar: d.r ? GK.radarOf(d.r) : null,
-        bio: `${d.bio ? `<p>${esc(d.bio)}</p>` : ''}<p class="small muted">${esc(d.persona || '')}</p>`, back: () => GK.charList(back) });
+        bio: `${d.bio ? `<p>${esc(d.bio)}</p>` : ''}<p class="small muted">${esc(d.persona || '')}</p>${GK.relsOf && GK.relsOf(d.id).length ? `<p class="small"><b>Feelings</b> ${GK.relsOf(d.id).map((r) => { const o = all.find((x) => x.id === r.b); return o ? `${esc(o.name.split(' ')[0])} <i style="color:${r.v >= 30 ? '#2a9a4a' : r.v <= -20 ? '#c8202c' : '#8a8a8a'}">${r.v > 0 ? '+' : ''}${r.v}</i> <small class="muted">${esc(r.l)}</small>` : ''; }).filter(Boolean).join(' · ')}</p>` : ''}`, back: () => GK.charList(back) });
     };
     card.querySelectorAll('.cltabs button').forEach((b) => (b.onclick = () => { tab = b.dataset.k; q = ''; card.querySelector('#clQ').value = ''; card.querySelectorAll('.cltabs button').forEach((x) => x.classList.toggle('on', x === b)); draw(); }));
     card.querySelector('#clQ').oninput = (e) => { q = e.target.value.trim().toLowerCase(); draw(); };
@@ -151,4 +151,71 @@
     card.querySelector('#clSP').onclick = () => GK.studentPortraits(() => GK.charList(back));
     draw();
   };
+})(window.GK);
+// ================================================================ who thinks what of whom (canon), like Mirehollow's relationships
+// [a, b, value −100…100, how a sees b] — one-way; [b, a] gets the same unless listed separately. Everyone else in the
+// canon knows their own teammates (+20), and the old Teikō crowd knows each other.
+(function (GK) {
+  const RAW = [
+    ['kuroko', 'kagami', 55, 'his light — partners'], ['kagami', 'kuroko', 50, 'partner; drives him crazy'],
+    ['kuroko', 'ogiwara', 80, 'childhood friend, the promise'], ['ogiwara', 'kuroko', 80, 'best friend from elementary school'],
+    ['kuroko', 'aomine', 30, 'his old light — it\'s complicated'], ['aomine', 'kuroko', 35, 'his old shadow; still respects him'],
+    ['kuroko', 'kise', 35, 'old teammate, too clingy'], ['kise', 'kuroko', 70, 'Kurokocchi! adores him'],
+    ['kuroko', 'akashi', 20, 'the captain who found him — and changed'], ['akashi', 'kuroko', 30, 'his discovery, the sixth man'],
+    ['kuroko', 'momoi', 30, 'kind to her, a little lost'], ['momoi', 'kuroko', 80, 'Tetsu-kun ♡'],
+    ['kuroko', 'mayuzumi', -10, 'his replacement'], ['mayuzumi', 'kuroko', -15, 'the original he was told to replace'],
+    ['kagami', 'aomine', -15, 'rival — the one to beat'], ['aomine', 'kagami', -5, 'the only one who might be fun'],
+    ['kagami', 'himuro', 45, 'his "brother" from LA, rival'], ['himuro', 'kagami', 40, 'little brother — and rival'],
+    ['kagami', 'alex', 75, 'his teacher from LA'], ['alex', 'kagami', 85, 'her favourite student'], ['himuro', 'alex', 70, 'his teacher'], ['alex', 'himuro', 80, 'her other student'],
+    ['kagami', 'kise', 5, 'rival'], ['kise', 'kagami', 15, 'rival he respects now'], ['kagami', 'midorima', 0, 'rival'], ['midorima', 'kagami', -10, 'reckless idiot'],
+    ['kagami', 'murasakibara', -20, 'rival in the paint'], ['murasakibara', 'kagami', -25, 'annoying, too passionate'],
+    ['kise', 'kasamatsu', 40, 'his captain (who kicks him)'], ['kasamatsu', 'kise', 35, 'his idiot ace'],
+    ['kise', 'aomine', 45, 'the one who made him start basketball'], ['aomine', 'kise', 20, 'the copycat'],
+    ['kise', 'haizaki', -70, 'can\'t forgive him'], ['haizaki', 'kise', -65, 'took his spot at Teikō'],
+    ['midorima', 'takao', 30, 'won\'t admit they\'re friends'], ['takao', 'midorima', 60, 'Shin-chan, favourite person to tease'],
+    ['midorima', 'akashi', 35, 'shogi rival, old captain'], ['akashi', 'midorima', 35, 'the one he plays shogi with'],
+    ['aomine', 'momoi', 40, 'childhood friend, nag'], ['momoi', 'aomine', 55, 'childhood friend she worries about'],
+    ['aomine', 'wakamatsu', -20, 'loud and annoying'], ['wakamatsu', 'aomine', -40, 'can\'t stand his attitude'],
+    ['aomine', 'imayoshi', 5, 'the captain who lets him be'], ['imayoshi', 'aomine', 20, 'his weapon — handled with care'],
+    ['sakurai', 'aomine', 10, 'terrified of him (makes his bento)'], ['aomine', 'sakurai', 15, 'the one with the good bento'],
+    ['murasakibara', 'himuro', 50, 'Muro-chin'], ['himuro', 'murasakibara', 45, 'Atsushi, the giant kid'],
+    ['murasakibara', 'akashi', 60, 'only listens to him'], ['akashi', 'murasakibara', 35, 'useful, obedient'],
+    ['murasakibara', 'araki', 20, 'the coach with the bamboo sword'], ['araki', 'murasakibara', 15, 'talent, zero discipline'],
+    ['akashi', 'mibuchi', 30, 'loyal subordinate'], ['mibuchi', 'akashi', 50, 'Sei-chan, their captain'], ['hayama', 'akashi', 45, 'their scary captain'], ['nebuya', 'akashi', 40, 'the captain'],
+    ['mayuzumi', 'akashi', -10, 'the kid who used him'], ['akashi', 'mayuzumi', 10, 'a tool'],
+    ['akashi', 'nijimura', 60, 'the captain he admired'], ['nijimura', 'akashi', 55, 'the kid he left the team to'],
+    ['nijimura', 'haizaki', 15, 'the brat only he could control'], ['haizaki', 'nijimura', 20, 'the only one he listened to'],
+    ['haizaki', 'akashi', -55, 'kicked him out'],
+    ['hyuga', 'riko', 55, 'childhood friend (and more?)'], ['riko', 'hyuga', 50, 'childhood friend'],
+    ['hyuga', 'kiyoshi', 45, 'annoying, trusts him completely'], ['kiyoshi', 'hyuga', 50, 'his captain'],
+    ['izuki', 'hyuga', 45, 'teammate since middle school'], ['hyuga', 'izuki', 35, 'hates his puns'],
+    ['koganei', 'mitobe', 80, 'best friends'], ['mitobe', 'koganei', 80, 'best friends'],
+    ['riko', 'kagetora', 50, 'her overprotective dad'], ['kagetora', 'riko', 95, 'his daughter — touch her and die'],
+    ['riko', 'momoi', -20, 'the other manager (jealous)'], ['momoi', 'riko', -10, 'Seirin\'s coach, a rival'],
+    ['riko', 'kiyoshi', 45, 'worried about his knee'], ['riko', 'kagami', 25, 'great body, terrible brain'], ['riko', 'kuroko', 35, 'can\'t read his numbers'],
+    ['kiyoshi', 'hanamiya', -40, 'the one who broke his knee'], ['hanamiya', 'kiyoshi', -80, 'hates his good-guy face'],
+    ['hyuga', 'hanamiya', -70, 'hurt Kiyoshi'], ['hanamiya', 'hyuga', -50, 'a pest'], ['hanamiya', 'imayoshi', -30, 'the only one who reads him'], ['imayoshi', 'hanamiya', 20, 'his old kouhai, amused'],
+    ['tsugawa', 'kuroko', 30, 'obsessed with marking him'], ['kuroko', 'tsugawa', -5, 'very annoying'],
+    ['takao', 'kuroko', 15, 'his Hawk Eye can see him'], ['kuroko', 'takao', 10, 'the one who sees him'],
+    ['nash', 'akashi', -40, 'a monkey with an eye'], ['akashi', 'nash', -50, 'will be put in his place'], ['nash', 'silver', 30, 'his muscle'], ['silver', 'nash', 25, 'the boss'],
+    ['kagami', 'silver', -60, 'insulted Japanese basketball'], ['kise', 'nash', -50, 'insulted them'],
+    ['kasamatsu', 'moriyama', 30, 'teammate (girl-crazy)'], ['hayakawa', 'kasamatsu', 45, 'his captain'],
+    ['miyaji', 'midorima', -10, 'arrogant first-year (pineapple)'], ['midorima', 'miyaji', 5, 'loud senpai'], ['miyaji', 'takao', 10, 'annoying kouhai'],
+    ['okamura', 'fukui', 30, 'teammate who roasts him'], ['fukui', 'okamura', 30, 'gorilla captain'], ['liu', 'okamura', 20, 'gorilla'],
+  ];
+  const M = {};
+  RAW.forEach(([a, b, v, l]) => { (M[a] = M[a] || {})[b] = { v, l }; });
+  RAW.forEach(([a, b, v, l]) => { if (!(M[b] && M[b][a])) (M[b] = M[b] || {})[a] = { v, l, mirror: true }; });
+  const all = () => GK.ROSTER_SEIRIN.concat(GK.STARS, GK.CANON || []);
+  const schoolOf = (id) => { if (id === 'riko' || id === 'kagetora') return 'seirin'; const d = all().find((x) => x.id === id); return d ? d.school : null; };
+  const MIRACLES = ['kuroko', 'kise', 'midorima', 'aomine', 'murasakibara', 'akashi', 'haizaki', 'nijimura', 'momoi'];
+  // how a sees b: explicit canon, else teammates / old Teikō / nothing
+  GK.relOf = function (a, b) {
+    if (M[a] && M[a][b]) return M[a][b];
+    const sa = schoolOf(a), sb = schoolOf(b);
+    if (sa && sa === sb) return { v: 20, l: 'teammate' };
+    if (MIRACLES.includes(a) && MIRACLES.includes(b)) return { v: 10, l: 'old Teikō teammate' };
+    return null;
+  };
+  GK.relsOf = (a) => Object.entries(M[a] || {}).map(([b, r]) => ({ b, v: r.v, l: r.l }));
 })(window.GK);

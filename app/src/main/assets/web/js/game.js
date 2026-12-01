@@ -59,9 +59,11 @@
     m.user = m.teams[0].onCourt.find((p) => p.user);
     m.ball = new GK.Ball(); m.ref = new GK.Ref(m);
     m.substitute = (out, inn, why) => substitute(m, out, inn, why);
-    m.benchUser = (why) => benchUser(m, why);
-    m.unbenchUser = () => unbenchUser(m);
+    m.benchUser = (why) => (GK.sideline ? GK.sideline.requestOut(m, why) : benchUser(m, why));
+    m.unbenchUser = () => (GK.sideline ? GK.sideline.requestIn(m) : unbenchUser(m));
+    if (GK.sideline) { GK.sideline.benchNow = (mm, why) => benchUser(mm, why); GK.sideline.unbenchNow = (mm) => unbenchUser(mm); }
     GK.match = m;
+    GK.sideline && GK.sideline.init(m);
     GK.mlife && GK.mlife.init(m);
     GK.render.flip = m.teams[0].attack === 1;
     if (C.half) GK.ai.placeForCheck(m, m.next.team); else GK.ai.placeForTip(m);
@@ -72,7 +74,8 @@
 
   function substitute(m, out, inn, why) {
     const t = out.team; if (!t.onCourt.includes(out) || !t.bench.includes(inn)) return false;
-    inn.x = out.x; inn.y = out.y; inn.vx = inn.vy = 0; inn.state = 'free'; inn.z = 0; inn.man = out.man; inn.spotIdx = out.spotIdx; inn.ai = { t: 0 };
+    if (!(m.side && m.time > 0.5)) { inn.x = out.x; inn.y = out.y; } // in the game, the sub runs on from the bench and the other walks off
+    inn.vx = inn.vy = 0; inn.state = 'free'; inn.z = 0; inn.man = out.man; inn.spotIdx = out.spotIdx; inn.ai = { t: 0 }; inn.post = null; out.vx = out.vy = 0;
     if (m.ball.holder === out) m.ball.give(inn, 'inbound-hold');
     t.onCourt[t.onCourt.indexOf(out)] = inn; t.bench[t.bench.indexOf(inn)] = out;
     m.players = m.teams[0].onCourt.concat(m.teams[1].onCourt);
@@ -292,11 +295,13 @@
     GK.simulating = false; m.slowSeq = []; m.cine = null;
   };
   function step(m, dt) {
-    if (m.phase === 'timeout' || m.phase === 'over') { updateFx(m, dt); return; }
+    if (m.phase === 'over') { GK.sideline && GK.sideline.postTick(m, dt); updateFx(m, dt); return; }
+    if (m.phase === 'timeout') { updateFx(m, dt); return; }
     if (m.spFreeze > 0 && !GK.simulating) { m.spFreeze -= dt; return; } // an SP cut-in: everything holds still
     GK.input && GK.input.apply(m, dt);
     GK.ai.update(m, dt);
     GK.mlife && GK.mlife.tick(m, dt);
+    GK.sideline && GK.sideline.tick(m, dt);
     m.possT = (m.possT || 0) + dt;
     const zoneOn = m.user && m.user.zoneT > 0;
     for (const p of m.players) p.update(zoneOn && !(p.zoneT > 0) ? dt * 0.85 : dt);
@@ -410,6 +415,7 @@
     m.fitT = GK.clamp(Math.min(bw / (u1 - u0 + 3.5), bh * 0.6 / (v1 - v0 + 5)), 0.62, 1);
     if (m.fitT < 0.99) { tv = GK.lerp(tv, (v0 + v1) / 2, 0.6); tu = GK.lerp(tu, (u0 + u1) / 2, 0.5); }
     if (C.half) { tv = GK.clamp(tv, 3.5, C.L / 2 - 3); m.fitT = Math.max(m.fitT, 0.78); } // half court: it follows the play too, inside its half
+    if (u && !u.benched && !m.autoplay && fp.u < 0.6) { tu = V.U0 + (cv.width / V.P) / 2; tv = fp.v; m.fitT = Math.max(m.fitT, 0.9); } // you went over to the bench: slide all the way left so it's in view
     const k = 1 - Math.pow(0.03, dt);
     m.cam.v += (tv - m.cam.v) * k; m.cam.u += (tu - m.cam.u) * k;
   }
@@ -613,9 +619,12 @@
       items.push({ v: bv, hoop: side, part: 'base', alpha }, { v: top ? brd : rim + 0.04, hoop: side, part: 'board', alpha }, { v: top ? rim + 0.04 : brd, hoop: side, part: 'rim', alpha });
     }
     if (!ball.holder) items.push({ v: R.uv(ball.x, ball.y).v, ball: true });
+    if (GK.sideline) for (const d of GK.sideline.drawables(m)) { const o = d.bench || d.ext; if (d.bench) composeP(m, d.bench); items.push(Object.assign({ v: R.uv(o.x, o.y).v }, d)); }
     items.sort((a, b) => a.v - b.v);
     for (const it of items) {
       if (it.hoop != null) { GK.gym.drawHoop(ctx, it.hoop, it.part, proj, m.netT[it.hoop], it.alpha); continue; }
+      if (it.ext) { GK.sideline.drawExt(ctx, m, it.ext, proj, viewOf); continue; }
+      if (it.bench) { drawPlayer(m, it.bench, proj); continue; }
       if (it.ball) { drawBall(m, proj, null); continue; }
       drawPlayer(m, it.p, proj);
     }

@@ -781,3 +781,5 @@ textarea { width: 100%; font-family: inherit; font-size: 14px; padding: 8px; bor
 /* 0.8.1 — volume sliders */
 .vols { display: flex; flex-direction: column; gap: 4px; margin: 2px 0 6px; padding: 6px 8px; border: 1px solid rgba(0,0,0,0.15); background: rgba(255,255,255,0.35); }
 .vols label { display: grid; grid-template-columns: 112px 1fr 30px; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; } .vols input { width: 100%; accent-color: #b8232f; } .vols b { text-align: right; font-size: 11px; }
+
+.islot { display: flex; gap: 4px; margin: 2px 0 4px; } .islot button { flex: 1; font-size: 11px; font-weight: 800; padding: 4px; border: 1px solid rgba(0,0,0,0.3); background: transparent; } .islot button.on { background: #1a1a1a; color: #fff; }

@@ -11,6 +11,8 @@
   GK.edits = GK.store.get('charEdits', {});
   GK.portraits = {};
   GK.loadPortraits = async function () { for (const k of await GK.idb.keys()) if (String(k).startsWith('portrait_')) GK.portraits[String(k).slice(9)] = await GK.idb.get(k); };
+  // a second portrait for games (in their jersey): 'id@game' — used on the court, on the bench, in duels and cut-ins
+  GK.pinfoGame = (id) => (GK.portraits[id + '@game'] ? GK.pinfo(id + '@game') : GK.pinfo(id));
   GK.pinfo = (id) => { const e = GK.edits[id] || {}; return { portrait: GK.portraits[id] || null, pScale: e.pScale || 1, pX: e.pX || 0, pY: e.pY || 0, zoneSong: e.zoneSong || null }; };
   GK.setEdit = (id, data) => { GK.edits[id] = Object.assign({}, GK.edits[id] || {}, data); GK.store.set('charEdits', GK.edits); };
   GK.on('restored', () => { GK.edits = GK.store.get('charEdits', {}); GK.portraits = {}; GK.loadPortraits(); });
@@ -36,6 +38,7 @@
     const card = H.modal(`<div class="info">
       <div class="ipv"><div class="iframe"><img id="iImg"></div></div>
       <div class="ihead"><h2>${esc(o.name)}</h2><p class="muted">${esc(o.sub || '')}</p></div>
+      <div class="islot"><button data-s="" class="on">👕 Outside games</button><button data-s="@game">🏀 In games (jersey)</button></div>
       <div class="iedit"><label class="btn small ghost">🖼 Import picture<input type="file" accept="image/*" id="iFile" hidden></label><button class="btn small ghost" id="iClear">Use the pixel art</button>${o.look && !o.look.dog ? '<button class="btn small" id="iAvatar">🎨 Edit avatar</button>' : ''}</div>
       <div class="isl"><label>Size <input type="range" id="iS" min="0.4" max="2.4" step="0.05" value="${pi.pScale}"></label><label>Left/right <input type="range" id="iX" min="-60" max="60" step="1" value="${pi.pX}"></label><label>Up/down <input type="range" id="iY" min="-60" max="60" step="1" value="${pi.pY}"></label></div>
       ${o.noBall ? '' : `<h3>Triggers <small class="muted">what can put them in the Zone</small></h3><div id="iTrig" class="itraits"></div>`}
@@ -50,20 +53,22 @@
       <div class="row end"><button class="btn" data-back id="iOk">Back</button></div></div>`, 'wide infoCard');
     const img = card.querySelector('#iImg'), frame = card.querySelector('.iframe');
     const lookNow = () => (o.editable ? o.look : GK.lookWithEdits(o.id, o.look || {}));
+    let slot = ''; const pid = () => o.id + slot;
     const paint = () => {
-      const p = GK.pinfo(o.id), src = p.portrait || GK.chat.portrait({ look: lookNow(), outfit: o.outfit }).src;
+      const p = GK.pinfo(pid()), base = slot ? GK.pinfo(o.id) : null, src = p.portrait || (base && base.portrait) || GK.chat.portrait({ look: slot ? Object.assign({}, lookNow(), { outfit: null }) : lookNow(), outfit: slot ? null : o.outfit }).src;
       img.src = src; img.className = p.portrait ? 'art' : 'pixel';
       img.style.scale = p.pScale; img.style.translate = `${p.pX}% ${p.pY}%`;
       frame.classList.toggle('custom', !!p.portrait);
     };
     card.querySelector('#iFile').onchange = async (e) => {
       const f = e.target.files[0]; if (!f) return;
-      try { const url = await GK.readPicture(f); GK.portraits[o.id] = url; await GK.idb.set('portrait_' + o.id, url); GK.setEdit(o.id, { custom: true }); paint(); H.toast('Portrait saved'); } catch (err) { H.toast('Could not read that picture'); }
+      try { const url = await GK.readPicture(f); GK.portraits[pid()] = url; await GK.idb.set('portrait_' + pid(), url); GK.setEdit(pid(), { custom: true }); paint(); H.toast(slot ? 'In-game portrait saved' : 'Portrait saved'); } catch (err) { H.toast('Could not read that picture'); }
     };
-    card.querySelector('#iClear').onclick = async () => { delete GK.portraits[o.id]; await GK.idb.del('portrait_' + o.id); GK.setEdit(o.id, { custom: false, pScale: 1, pX: 0, pY: 0 }); ['#iS', '#iX', '#iY'].forEach((k, i) => (card.querySelector(k).value = i ? 0 : 1)); paint(); };
-    card.querySelector('#iS').oninput = (e) => { GK.setEdit(o.id, { pScale: +e.target.value }); paint(); };
-    card.querySelector('#iX').oninput = (e) => { GK.setEdit(o.id, { pX: +e.target.value }); paint(); };
-    card.querySelector('#iY').oninput = (e) => { GK.setEdit(o.id, { pY: +e.target.value }); paint(); };
+    card.querySelector('#iClear').onclick = async () => { delete GK.portraits[pid()]; await GK.idb.del('portrait_' + pid()); GK.setEdit(pid(), { custom: false, pScale: 1, pX: 0, pY: 0 }); ['#iS', '#iX', '#iY'].forEach((k, i) => (card.querySelector(k).value = i ? 0 : 1)); paint(); };
+    card.querySelector('#iS').oninput = (e) => { GK.setEdit(pid(), { pScale: +e.target.value }); paint(); };
+    card.querySelector('#iX').oninput = (e) => { GK.setEdit(pid(), { pX: +e.target.value }); paint(); };
+    card.querySelector('#iY').oninput = (e) => { GK.setEdit(pid(), { pY: +e.target.value }); paint(); };
+    card.querySelectorAll('.islot button').forEach((b) => (b.onclick = () => { slot = b.dataset.s; card.querySelectorAll('.islot button').forEach((x) => x.classList.toggle('on', x === b)); const p = GK.pinfo(pid()); card.querySelector('#iS').value = p.pScale; card.querySelector('#iX').value = p.pX; card.querySelector('#iY').value = p.pY; paint(); }));
     const av = card.querySelector('#iAvatar'); if (av) av.onclick = () => I.avatar(o, () => I.open(o));
     // triggers (the Zone) — editable for you
     const tBox = card.querySelector('#iTrig');

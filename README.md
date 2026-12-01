@@ -217,6 +217,17 @@ Each call sends a small, compact prompt (who they are, where you are, a few rece
 
 **Why not give every student a brain?** Forty students thinking all the time would burn credits for nothing. Instead, the crowd is **simulated for free**: schedules, gossip groups, rumours that spread person to person, and reactions to what they witness. The AI only wakes up for the one person you're talking to. **Remember** turns a nobody into a real character with a written sheet, and only those get saved.
 
+## New in 0.9
+
+- **A live sideline:**
+  - Bench players on the bench, the coaches in their boxes, a referee on the floor who breaks up fights.
+  - Walk to your bench (Ⓐ there) to come out, or answer the coach when he calls you. On the bench, talk to the coach and your bench mates.
+  - Substitutions happen at dead balls, with players walking on and off.
+- **The final buzzer:** the winners celebrate (their bench runs on), the losers walk back to their bench.
+- **NPCs huddle and talk among themselves** at stoppages (turnovers, runs, the Zone, rivals); you can listen or jump in.
+- **Canon relationships** between characters (passing, dialogue, story, the character list).
+- **Two portraits per character:** outside games, and in games (jersey).
+
 ## New in 0.8.1
 
 - **Full-Court Press** locks onto the ball handler's front, tighter with more Defence. At 85–100 nothing shakes you off.
@@ -446,7 +457,8 @@ The web game lives in `app/src/main/assets/web/` (plain JavaScript with no build
 | `js/story_events.js` | The event director (about 20 random and scheduled events), weather, the festival and fireworks, the streetball tournament |
 | `js/sp.js` | SP moves: the catalogue, cooldowns, effects, cut-ins, AI use |
 | `js/canon.js` | Every official character beyond Seirin and the Miracles, the canon teams, the character list, student portraits |
-| `js/match_life.js` | Effort, late arrivals, NPCs walking up to talk to you during games |
+| `js/match_life.js` | Effort, late arrivals, NPCs walking up to talk to you during games, NPC huddles |
+| `js/sideline.js` | The live bench (seats, coaches, walking subs, coach calls), the referee, the end-of-game celebration |
 | `js/trophies.js` | Achievements |
 | `js/tourney.js` | Quick-play tournaments: bracket, simulated games, saving |
 | `js/minigames.js` | The one-minute cognitive games (classes and practice drills) |

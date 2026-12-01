@@ -467,7 +467,7 @@
       if (m.phase === 'live' && this.hasBall && this.state !== 'down') { this.x = GK.clamp(this.x, (C.xMin || 0) + 0.06, C.L - 0.06); this.y = GK.clamp(this.y, 0.06, C.W - 0.06); }
       if (C.half) this.x = Math.max(this.x, C.L / 2 + 0.05); // half court: the other half isn't in play
       // keep inside the gym
-      this.x = GK.clamp(this.x, -2.5, C.L + 2.5); this.y = GK.clamp(this.y, -0.8, C.W + 1.2);
+      this.x = GK.clamp(this.x, -2.5, C.L + 2.5); this.y = GK.clamp(this.y, -3.2, C.W + 3.2); // (you can walk over to your bench)
 
       // ---- facing: where you move, or (in a defensive stance) toward your man / the ball
       if (this.in.stance && this.hasBall) { // shielding: back turned to the closest defender

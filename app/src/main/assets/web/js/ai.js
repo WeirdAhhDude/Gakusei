@@ -52,6 +52,8 @@
   const storyBond = (p) => { const P = GK.people, S = GK.story && GK.story.S; if (!P || !S || GK.mode !== 'story-match') return null; const st = P.st(p.id.replace(/_2$/, '')); return st ? st.bond : null; };
   A.opinion = (p, o) => {
     if (o.user) { const b = storyBond(p); if (b != null) return GK.clamp(b / 45 + Math.min(0, GK.rep.score()) / 140, -1, 1); return GK.clamp(0.35 + (p.d.trust - 0.5) * 1.2 + (p.trustDelta || 0) * 2, -1, 1); } // quick play: a decent standing to start with
+    const r = GK.relOf && GK.relOf(p.id.replace(/_2$/, ''), o.id.replace(/_2$/, '')); // canon feelings (Kise ↔ Haizaki…)
+    if (r) return GK.clamp(r.v / 55 + (p.d.mood || 0) * 0.2, -1, 1);
     return GK.clamp((pairHash(p.id, o.id) - 0.5) * 0.9 + (p.d.mood || 0) * 0.2, -1, 1);
   };
   // how much feelings get in the way of passing: the win-first, kind, team-first players barely care; the proud, selfish,

@@ -227,7 +227,7 @@
     GK.cine('sp', p); GK.emit('sfx', 'sp'); GK.emit('kick', 1.6);
     m.spFlash = { col, t: 0.9, p }; m.spFreeze = 1.05; // the game holds still for the cut-in
     const old = document.getElementById('spCut'); if (old) old.remove();
-    let src = ''; try { const pi = GK.pinfo(p.id); src = pi.portrait || GK.sprites.bust(Object.assign({}, p.look), null).toDataURL(); } catch (e) { /* no face */ }
+    let src = ''; try { const pi = GK.pinfoGame(p.id); src = pi.portrait || GK.sprites.bust(Object.assign({}, p.look), null).toDataURL(); } catch (e) { /* no face */ }
     const el = h(`<div id="spCut" class="${p.team === m.user.team ? 'mine' : 'theirs'}${z ? ' zone' : ''}" style="--c:${col}"><div class="spBand"></div><div class="spLines"></div>${src ? `<img src="${src}">` : ''}<div class="spTxt"><small>${GK.esc(nm(p))}${z ? ' · ZONE' : ''}</small><b>${GK.esc(s.name)}</b><i>${GK.esc(s.jp)}</i></div></div>`);
     document.getElementById('game').appendChild(el);
     setTimeout(() => el.classList.add('out'), 1050); setTimeout(() => el.remove(), 1500);

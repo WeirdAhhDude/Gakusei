@@ -15,7 +15,7 @@
       b.onpointerdown = (e) => { e.preventDefault(); fired = false; clearTimeout(held); held = setTimeout(() => { fired = true; GK.codes.courtTalk(); }, 550); };
       b.onpointerup = (e) => { e.preventDefault(); clearTimeout(held); if (!fired) H.talk(); };
       b.onpointerleave = () => clearTimeout(held); b.title = 'Talk (hold: everyone)'; }
-    $('#btnBench').onclick = () => H.coach();
+    $('#btnBench').onclick = () => H.coach(); $('#btnBench').style.display = 'none'; // the bench is a place now: walk there (Ⓐ)
     $('#btnZone').onclick = () => { GK.zoneForce(); };
     $('#btnSP').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); const u = GK.match && GK.match.user; if (u) GK.sp.use(u); });
     $('#btnPause').onclick = () => H.pause();
@@ -25,7 +25,7 @@
     GK.on('coach', (t) => H.toast('📋 Coach: “' + t + '”', 4));
     GK.on('say', () => {});
     GK.on('timeout', (t) => H.timeout(t));
-    GK.on('final', (m) => setTimeout(() => H.final(m), 1500));
+    GK.on('final', (m) => { GK.sideline && GK.sideline.final(m); setTimeout(() => H.final(m), m.side && !m.autoplay ? 5600 : 1500); });
     GK.on('score', ({ s, value, f }) => { const m = GK.match; const paint = f && (f.shotKind === 'layup' || f.shotKind === 'dunk' || C.distHoop(s.x, s.y, s.attackSide) < 3); m.paint = m.paint || [0, 0]; m.threes = m.threes || [0, 0]; if (paint) m.paint[s.team.i] += value; if (value === 3) m.threes[s.team.i]++; });
     buildCalls();
   };
@@ -166,6 +166,7 @@
   // Ⓐ (red): talk to whoever's closest — anyone standing near you two is in the conversation too
   H.talk = function () {
     const m = GK.match; if (!m || !m.user) return GK.codes.courtTalk();
+    if (GK.sideline && GK.sideline.nearBench(m)) return H.coach(); // at the bench: the coach and your bench mates
     const u = m.user, all = m.players.filter((p) => !p.user && !p.benched).sort((a, b) => GK.dist(a, u) - GK.dist(b, u));
     const rp = m.mlife && m.mlife.replyTo && m.mlife.replyTo.until > m.time && !m.mlife.replyTo.p.benched ? m.mlife.replyTo.p : null; // answering someone who just talked to you
     const t = rp || all[0]; if (!t) return;

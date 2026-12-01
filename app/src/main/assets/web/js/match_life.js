@@ -79,6 +79,7 @@
       else if (it.t <= 0) it.done = true;
     }
     S.q = S.q.filter((x) => !x.done);
+    L.huddleTick(m);
   };
   // the AI hook: someone with something to say walks over (when play is stopped, or he's off the ball nearby)
   L.goal = function (m, p) {
@@ -153,4 +154,51 @@
     const S = m.mlife; S.missStreak = (S.missStreak || 0) + 1; S.userStreak = 0;
     if (S.missStreak >= 3) { S.missStreak = 0; const t = m.user.team.onCourt.filter((o) => !o.user && !o.benched && (tr(o, 'hotheaded') || tr(o, 'leader') || tr(o, 'competitive') || o.d.lines === 'captain'))[0]; if (t) queue(m, t, 'the player keeps missing shots instead of passing', lineOf('hog', t), () => { t.trustDelta = (t.trustDelta || 0) - 0.04; }); }
   });
+
+  // ================================================================ NPCs talking among themselves (it pauses at the next dead ball)
+  // a turnover between two teammates, a run by the other team, someone in the Zone, canon rivals scoring on each other —
+  // they stop and talk; you overhear (and can jump in).
+  const TALK = {
+    turnover: (a, b) => [[b, GK.pick(['What was that pass?!', 'Look where you\'re throwing it!', 'Seriously?'])], [a, GK.pick(['My bad. I got it next time.', 'You were supposed to cut!', '…sorry.'])]],
+    run: (c, x, y) => [[c, GK.pick(['Settle down! One stop at a time!', 'Hey. Breathe. We\'re fine.', 'Stop panicking! Defense first!'])], [x, GK.pick(['Yeah!', 'Got it, captain.', 'One stop.'])], [y, GK.pick(['Let\'s go!', 'Right!', '…okay.'])]],
+    zone: (z, x) => [[x, GK.pick([`${z.name.split(' ')[0]}'s eyes… he's in the Zone.`, 'Feed him. Just give him the ball.', 'Don\'t get in his way.'])], [z, GK.pick(['…', 'Give it to me.', 'Stay out of my way.'])]],
+    rivals: (a, b, l) => [[a, GK.pick(['Is that all you\'ve got?', 'You haven\'t changed at all.', 'Don\'t get comfortable.'])], [b, GK.pick(['Talk after you score.', 'Heh. Same to you.', 'This isn\'t over.'])]],
+  };
+  function huddle(m, kind, members, lines, setting) {
+    const S = m.mlife; if (!S || m.autoplay || (S.hT || -99) > m.time - 40 || (S.hN || 0) >= 4 || S.huddle) return;
+    S.huddle = { kind, members, lines, setting };
+  }
+  L.huddleTick = function (m) {
+    const S = m.mlife; if (!S || !S.huddle || GK.chat.active || GK.paused || (GK.qte && GK.qte.active)) return;
+    if (m.phase !== 'dead' && m.phase !== 'inbound') return;
+    const H0 = S.huddle; S.huddle = null; S.hT = m.time; S.hN = (S.hN || 0) + 1;
+    const mem = H0.members.filter((p) => p && !p.benched); if (mem.length < 2) return;
+    const open = async () => {
+      let lines = H0.lines.filter(([p]) => mem.includes(p)).map(([p, t]) => ({ who: p.id, say: t }));
+      if (GK.llm && GK.llm.on('aiTalk')) {
+        try {
+          const r = await GK.llm.group({ members: mem.map((p) => ({ id: p.id, name: nm(p), persona: (GK.qte.persona ? GK.qte.persona(p) : '') + (GK.relOf ? '; feelings: ' + mem.filter((o) => o !== p).map((o) => { const x = GK.relOf(p.id.replace(/_2$/, ''), o.id.replace(/_2$/, '')); return x ? `${nm(o)} — ${x.l}` : ''; }).filter(Boolean).join(', ') : '') })), setting: `A stoppage in the game (${m.teams[0].score}-${m.teams[1].score}). ${H0.setting} They talk AMONG THEMSELVES (2–3 short lines, the player only overhears).`, context: GK.llm.matchContext(m), history: [], text: '', maxWords: 18 });
+          if (r && r.lines && r.lines.length) lines = r.lines;
+        } catch (e) { /* the canned lines */ }
+      }
+      if (GK.match !== m || GK.chat.active) return;
+      GK.codes.courtTalk({ only: mem, opener: [{ who: 'narrator', say: `⏸ ${H0.setting}` }].concat(lines) });
+    };
+    open();
+  };
+  GK.on('score', (e) => {
+    const m = M(); if (!m || !m.mlife || m.autoplay) return;
+    const s = e.s, them = m.teams[1 - s.team.i], run = s.team.run || 0;
+    if (run >= 6 && run < 9) { const t = them.onCourt.filter((p) => !p.user), c = t.find((p) => tr(p, 'leader') || p.d.lines === 'captain') || t[0]; if (c && t.length >= 3) huddle(m, 'run', [c].concat(t.filter((p) => p !== c).slice(0, 2)), TALK.run(c, ...t.filter((p) => p !== c).slice(0, 2)), `${them.def.short} is getting run off the floor (${run}-0) — they pull together.`); }
+    if (!s.user && GK.relOf) { const d = them.onCourt.filter((o) => !o.user).sort((a, b) => GK.dist(a, s) - GK.dist(b, s))[0]; const r = d && GK.relOf(s.id.replace(/_2$/, ''), d.id.replace(/_2$/, '')); if (r && r.l !== 'teammate' && Math.abs(r.v) >= 15 && GK.dist(d, s) < 3) huddle(m, 'rivals', [s, d], TALK.rivals(s, d, r.l), `${nm(s)} just scored on ${nm(d)} (${r.l}).`); }
+  });
+  GK.on('zone', (p) => { const m = M(); if (!m || !m.mlife || m.autoplay || !p || p.user) return; const x = p.team.onCourt.find((o) => o !== p && !o.user); if (x) huddle(m, 'zone', [x, p], TALK.zone(p, x), `${nm(p)} has entered the Zone.`); });
+  const memo1 = GK.memo;
+  GK.memo = function (code, a, b) {
+    memo1.apply(this, arguments);
+    const m = M(); if (!m || !m.mlife || m.autoplay || !b || code !== 'STL') return;
+    // b lost the ball: the teammate who was waiting for it has words
+    const mate = b.team.onCourt.filter((o) => o !== b && !o.user && !b.user).sort((x, y) => GK.dist(x, b) - GK.dist(y, b))[0];
+    if (mate && !b.user && (tr(mate, 'hotheaded') || tr(mate, 'proud') || tr(mate, 'leader') || Math.random() < 0.25)) huddle(m, 'turnover', [b, mate], TALK.turnover(b, mate), `${nm(b)} just lost the ball; ${nm(mate)} isn't happy.`);
+  };
 })(window.GK);
