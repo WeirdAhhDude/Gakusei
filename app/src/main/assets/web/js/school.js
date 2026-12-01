@@ -103,7 +103,7 @@
   SC.start = function (fromMatch) {
     GK.mode = 'school'; SC.on = true; GK.match = null; GK.paused = false; GK.freeze = false;
     document.querySelector('#game').classList.add('school'); $('#hud').classList.remove('hidden');
-    GK.music && GK.music.stop();
+    GK.music && GK.music.setMode('world');
     const saved = GK.store.get('school', null);
     if (!SC.students || !fromMatch) {
       SC.students = makeStudents();
@@ -134,9 +134,10 @@
     render();
   };
   function update(dt) {
-    // the clock
+    // the clock (and your body heals as time passes)
     SC.t += dt * MIN_PER_SEC;
-    if (SC.t >= 18 * 60 + 30) { SC.day++; SC.t = 7 * 60 + 40; SC.rumors = SC.rumors.slice(-10).concat(seedRumors().slice(0, 3)); SC.students.forEach(spawn); SC.me.fl = '1F'; SC.me.x = 48; SC.me.y = 80; GK.emit('toast', `Day ${SC.day} — a new morning`); save(); }
+    SC.healT = (SC.healT || 0) + dt * MIN_PER_SEC; if (SC.healT > 10) { SC.healT = 0; if (GK.fight.hp() < 100) GK.fight.heal(1); }
+    if (SC.t >= 18 * 60 + 30) { GK.fight.setHp(100); SC.day++; SC.t = 7 * 60 + 40; SC.rumors = SC.rumors.slice(-10).concat(seedRumors().slice(0, 3)); SC.students.forEach(spawn); SC.me.fl = '1F'; SC.me.x = 48; SC.me.y = 80; GK.emit('toast', `Day ${SC.day} — a new morning`); save(); }
     const per = PERIOD(SC.t);
     if (per !== SC.lastPer) { SC.lastPer = per; SC.students.forEach((s) => { s.goal = null; s.path = null; s.lunch = null; s.state = 'walk'; }); if (per !== 'arrive') GK.emit('toast', `${clockStr(SC.t)} — ${PERIOD_NAME[per]}`); }
     moveMe(dt);
@@ -173,7 +174,7 @@
     s.speed = 0;
     if (s.state === 'idle' && per !== 'class') { // drift around the spot now and then
       s.idleT -= dt;
-      if (s.idleT <= 0 && !s.chat) { s.idleT = GK.rand(5, 12); const g = s.goal && s.goal.spot ? spotPoint(s.goal.spot) : null; if (g && g.fl === s.fl && Math.random() < 0.5) { s.goal = g; s.path = SM.path(s.fl, s.x, s.y, g.x, g.y); if (s.path && s.path.length) s.state = 'walk'; } }
+      if (s.idleT <= 0 && !s.chat && !s.inTalk) { s.idleT = GK.rand(5, 12); const g = s.goal && s.goal.spot ? spotPoint(s.goal.spot) : null; if (g && g.fl === s.fl && Math.random() < 0.5) { s.goal = g; s.path = SM.path(s.fl, s.x, s.y, g.x, g.y); if (s.path && s.path.length) s.state = 'walk'; } }
     }
     if (s.state === 'recoil') { s.recT -= dt; if (s.recT <= 0) s.state = 'idle'; }
   }
@@ -245,62 +246,144 @@
     SC.spot = SM.spotAt(p.fl, p.x, p.y);
   }
 
-  // ---------------------------------------------------------------- talking to a student
+  // ---------------------------------------------------------------- talking to a student (the Mirehollow chat)
   const OPEN = {
     cheerful: ['Oh, hi! You\'re the transfer student, right?', 'Heyyy! What\'s up?'], shy: ['…a-ah. Hello.', '…'], sarcastic: ['Oh look, a visitor.', 'Can I help you?'], serious: ['Yes? I\'m busy.', 'Do you need something?'],
     gossip: ['Oh! You\'re the one everyone\'s talking about!', 'Hey hey, come here — did you hear?'], delinquent: ['Hah? What do YOU want.', 'Tch. Got a problem?'], airhead: ['Ehh? Have we met?', 'Hiii~ wait, who are you again?'], nerd: ['Ah— hello. Statistically, you\'re the fifth person to talk to me this week.', 'Mm? Oh. Hi.'],
     sporty: ['Yo! You look like you work out.', 'Hey! Wanna race later?'], cold: ['…what.', '…'], polite: ['Good day. How can I help you?', 'Ah, hello. Nice to meet you.'], dramatic: ['Oh my god, finally someone interesting!', 'Wait — are you here to talk to ME?'],
   };
+  // a low reputation (the outsider) colours how the less friendly ones greet you
+  const COLD_OPEN = { delinquent: ['Hah? The foreigner wants something?', 'Tch. Go bother someone else, gaijin.'], cold: ['…the transfer student. What.', '…'], sarcastic: ['Oh, the famous foreigner. Lucky me.', 'Do you even understand what I\'m saying?'], gossip: ['Oh! It\'s YOU. People say a lot of things about you, you know.', 'Ehh, the foreigner! Is it true that—'], serious: ['If you need help with the rules here, ask a teacher.', 'Yes?'] };
   const REPLY = {
     cheerful: ['Hahaha, you\'re funny!', 'Really? That\'s awesome!', 'Hmm, I dunno, but sounds fun!'], shy: ['…mm.', 'I-I don\'t know…', '*looks away*'], sarcastic: ['Wow. Riveting.', 'Sure, if you say so.', 'Fascinating, really.'], serious: ['I see.', 'That\'s not important right now.', 'Hm. Fine.'],
     gossip: ['Ooh, and then? And then?', 'Wait till I tell everyone!', 'You know what I heard though…'], delinquent: ['Don\'t get cocky.', 'Heh. You\'ve got guts, I\'ll give you that.', 'Get lost.'], airhead: ['Ehh?', 'Waaait, what?', 'I forgot what we were talking about.'], nerd: ['Technically that\'s incorrect.', 'Interesting hypothesis.', 'Mm, I\'d need more data.'],
     sporty: ['Let\'s go!', 'Haha, nice!', 'You should join a club, seriously.'], cold: ['…', 'Hn.', 'Don\'t care.'], polite: ['I see, thank you.', 'That\'s very kind of you.', 'Is that so? How interesting.'], dramatic: ['NO WAY.', 'This is the best day of my life.', 'You\'re breaking my heart!'],
   };
-  const persona = (s) => `${s.family} ${s.given}, a ${s.gender === 'f' ? 'girl' : 'boy'} in class ${s.cls} (${s.club} club). Tone: ${s.tone}. Mood ${s.brain.mood.toFixed(1)}, how much they like the player ${s.brain.likesYou.toFixed(1)}.${s.bio ? ' Who they are: ' + s.bio : ''}`;
+  const persona = (s) => `${s.family} ${s.given}, a ${s.gender === 'f' ? 'girl' : 'boy'} in class ${s.cls} (${s.club} club); ${GK.llm.looks({ look: s.look, r: { height: s.look.h } })}. Tone: ${s.tone}. Mood ${s.brain.mood.toFixed(1)}; how much they like the player ${s.brain.likesYou.toFixed(2)} (−1 hate … 1 love).${s.bio ? ' Who they are: ' + s.bio : ''}${s.toward ? ' Toward the player: ' + s.toward : ''}${s.hurt ? ' They were in a fight today and are hurt.' : ''}`;
+  const power = (s) => GK.clamp((s.tone === 'delinquent' ? 3 : s.tone === 'sporty' ? 2.5 : 1.6) + (s.club === 'kendo' ? 1 : 0) + (s.gender === 'm' ? 0.3 : 0) + (s.brain.brave - 0.5), 1, 5);
+  SC.member = (s) => { const pi = GK.pinfo(s.id); return { id: s.id, name: s.met ? `${s.family} ${s.given}` : '???', look: s.look, outfit: s.look.outfit, portrait: pi.portrait || s.portrait, pScale: pi.pScale, pX: pi.pX, pY: pi.pY, sub: `${s.cls} · ${s.club} · ${s.tone}${s.remembered ? ' · ★' : ''}`, col: s.remembered ? '#e8b830' : '#7a8aa8' }; };
+  SC.clockText = () => `${clockStr(SC.t)} (${PERIOD_NAME[PERIOD(SC.t)]}), day ${SC.day}, ${SC.spot || 'the school'}`;
   SC.talkTo = function (s) {
-    if (!s) return;
-    const first = !s.met; s.met = true; s.state = 'idle'; s.chat = true;
-    s.face = Math.atan2(SC.me.y - s.y, SC.me.x - s.x);
-    const hist = (s.talk || (s.talk = [])).slice(-6);
-    const opening = first ? GK.pick(OPEN[s.tone]) + (s.tone === 'shy' || s.tone === 'cold' ? '' : ` I'm ${s.family} ${s.given}, ${s.cls}.`) : GK.pick(['Oh, you again.', 'Hey.', '…yeah?', 'What\'s up?']);
-    const known = SC.rumors.filter((r) => s.known.includes(r.id)).slice(-3).map((r) => r.text);
-    const situation = `At school, ${SC.spot}, ${clockStr(SC.t)} (${PERIOD_NAME[PERIOD(SC.t)]}), day ${SC.day}. The player is ${GK.myLook().name}, a transfer student on the basketball team. ${known.length ? 'Rumors you\'ve heard: ' + known.join('; ') + '.' : ''} ${s.memories.length ? 'Things you saw recently: ' + s.memories.slice(-3).map((m) => m.what).join('; ') + '.' : ''} ${hist.length ? 'Earlier with the player: ' + hist.map((h) => h.who + ': ' + h.text).join(' / ') : 'You have never talked before.'}`;
-    s.talk.push({ who: s.given, text: opening });
-    const ctl = GK.talk.show({
-      name: s.met ? `${s.family} ${s.given}` : '???', sub: `${s.cls} · ${s.club} club · ${s.tone}${s.remembered ? ' · ★' : ''}`, look: s.look, d: s,
-      lines: [{ who: 'them', text: opening }],
-      onSend: async (text) => {
-        s.talk.push({ who: 'Player', text });
-        const nice = /thank|cool|nice|cute|awesome|great|friend|sorry/i.test(text), rude = /shut up|stupid|idiot|ugly|loser|die|hate/i.test(text);
-        s.brain.likesYou += nice ? 0.08 : rude ? -0.15 : 0.02; s.brain.mood += rude ? -0.15 : 0.03;
-        if (GK.llm.on('aiStudents')) { const r = await GK.llm.say({ who: `${s.family} ${s.given}`, persona: persona(s), situation, history: s.talk.slice(-8), maxWords: 30 }); if (r !== undefined) { if (r) s.talk.push({ who: s.given, text: r }); return r; } }
-        const r = rude ? GK.pick(s.tone === 'delinquent' ? ['Say that again. I dare you.', 'You want a fight?'] : ['…wow. Okay.', 'Rude.', 'Excuse me?!']) : /rumou?r|heard|gossip/i.test(text) && known.length ? `${GK.pick(RUMOR_OPEN[s.tone] || [''])}${GK.pick(known)}.` : /name/i.test(text) ? `It's ${s.family}. ${s.family} ${s.given}.` : /club/i.test(text) ? `I'm in the ${s.club} club.` : /basket|game|match/i.test(text) ? GK.pick(['The basketball club? I heard they\'re desperate for players.', 'I don\'t really watch basketball.', 'You play? Huh.']) : GK.pick(REPLY[s.tone]);
-        s.talk.push({ who: s.given, text: r });
-        return r;
-      },
-      buttons: [{ label: s.remembered ? '★ Remembered' : 'Remember ★', cls: s.remembered ? 'alt' : 'go', fn: (c) => remember(s, c) }, { label: 'Leave', cls: 'alt', fn: (c) => { c.close(); s.chat = false; } }],
+    if (!s || GK.chat.active) return;
+    // whoever they're hanging out with comes along (a little group, like Mirehollow)
+    const group = [s].concat(SC.students.filter((o) => o !== s && !o.gone && o.chat && o.fl === s.fl && Math.hypot(o.x - s.x, o.y - s.y) < 2.8).slice(0, 2));
+    const firsts = group.filter((g) => !g.met);
+    group.forEach((g) => { g.met = true; g.state = 'idle'; g.chat = true; g.inTalk = true; g.face = Math.atan2(SC.me.y - g.y, SC.me.x - g.x); g.talk = g.talk || []; });
+    const rep = GK.rep.score(), cold = GK.settings.story !== false && rep < -15;
+    const greet = (g, first) => first ? GK.pick((cold && COLD_OPEN[g.tone]) || OPEN[g.tone]) + (g.tone === 'shy' || g.tone === 'cold' ? '' : ` I'm ${g.family} ${g.given}, ${g.cls}.`) : GK.pick(['Oh, you again.', 'Hey.', '…yeah?', 'What\'s up?']);
+    const opener = [{ who: s.id, say: greet(s, firsts.includes(s)) }];
+    if (group.length > 1 && Math.random() < 0.6) opener.push({ who: group[1].id, say: greet(group[1], firsts.includes(group[1])) });
+    const known = SC.rumors.filter((r) => group.some((g) => g.known.includes(r.id))).slice(-4).map((r) => r.text);
+    const quick = [{ label: '★ Remember', cls: 'gold', fn: (c) => remember(pickWho(group), c) }, { label: '📱 Swap numbers', fn: (c) => swapNumbers(pickWho(group), c) }, { label: 'Leave', cls: 'alt', fn: (c) => c.close() }];
+    GK.chat.open({
+      members: group.map(SC.member), title: SC.spot || 'School', where: `${SC.spot}, ${clockStr(SC.t)}`, listen: true, opener, quick,
+      placeholder: group.length > 1 ? 'Talk to them… (tap a portrait to pick one)' : 'Say something… *actions* in asterisks',
+      onClose: () => { group.forEach((g) => { g.chat = false; g.inTalk = false; }); saveCast(); },
+      onSend: async (text, to, ctl) => turn(group, text, to, ctl, known),
     });
-    // others notice who you hang out with
-    if (first) SC.witness('talk', SC.me.fl, SC.me.x, SC.me.y, [s], Math.random() < 0.5 ? `${GK.myLook().name} was talking with ${s.family} ${s.given} from ${s.cls}` : null);
-    return ctl;
+    if (firsts.length) SC.witness('talk', SC.me.fl, SC.me.x, SC.me.y, group, Math.random() < 0.5 ? `${GK.myLook().name} was talking with ${s.family} ${s.given} from ${s.cls}` : null);
   };
+  const pickWho = (group) => group.find((g) => g.id === GK.chat.to) || group[0];
+  async function turn(group, text, to, ctl, known) {
+    const c = ctl.c, pn = GK.llm.playerName(), F = GK.fight;
+    const target = group.find((g) => g.id === to) || group[0];
+    group.forEach((g) => { if (text) g.talk.push({ who: 'Player', text }); });
+    // a fight: an *attack* in your actions starts one (or it's your move inside one)
+    let combat = null;
+    if (text && F.isAttack(text) && !F.inFight(c)) startFight(group, [target], c, 'player');
+    if (F.inFight(c)) combat = F.playerMove(c, text, to);
+    const nice = /thank|cool|nice|cute|awesome|great|friend|sorry|please/i.test(text), rude = /shut up|stupid|idiot|ugly|loser|die|hate|fuck|bitch/i.test(text);
+    target.brain.likesYou += nice ? 0.06 : rude ? -0.15 : text ? 0.01 : 0; target.brain.mood += rude ? -0.15 : 0.02;
+    const situation = `At school: ${SC.clockText()}. The player is ${pn}, a transfer student on the basketball team.${known.length ? ' Rumors going around: ' + known.join('; ') + '.' : ''}${group.some((g) => g.memories.length) ? ' Things they saw recently: ' + group.flatMap((g) => g.memories.slice(-2).map((m) => m.what)).join('; ') + '.' : ''}${combat ? '\nCOMBAT (this turn): ' + combat : F.inFight(c) ? '\nThere is a fight going on right now.' : ''}`;
+    if (GK.llm.on('aiStudents')) {
+      const r = await GK.llm.group({
+        members: group.map((g) => ({ id: g.id, name: `${g.family} ${g.given}`, persona: persona(g) })), setting: situation,
+        context: group.map((g) => g.talk.length > 1 ? `Earlier between ${g.given} and the player: ` + g.talk.slice(-6).map((h0) => h0.who + ': ' + h0.text).join(' / ') : '').filter(Boolean).join('\n'),
+        history: c.lines.slice(-12).map((l) => ({ who: l.who === 'player' ? pn : l.who === 'narrator' ? 'Narrator' : (group.find((g) => g.id === l.who) || {}).given || l.who, text: l.text })), text, to, maxWords: 32,
+        extra: 'If the player is violent or deeply insulting, people react for real (fear, anger, fighting back). Someone may start a fight themselves if it fits who they are.',
+        keys: ', "rep": number from -3 to 3 (how this changes the player\'s reputation at school; usually 0), "likes": {"id": number from -0.3 to 0.3}, "attack": id of someone who attacks the player now, or null, "leave": [ids who walk off]',
+      });
+      if (r) {
+        const d = r.data || {};
+        if (d.rep) GK.rep.add(GK.clamp(+d.rep || 0, -3, 3), d.rep > 0 ? 'people liked how you handled yourself' : 'people didn\'t like that', d.rep > 0 ? 'decent' : 'rude');
+        for (const id in d.likes || {}) { const g = group.find((x) => x.id === id); if (g) g.brain.likesYou = GK.clamp(g.brain.likesYou + GK.clamp(+d.likes[id] || 0, -0.3, 0.3), -1, 1); }
+        r.lines.forEach((l) => { const g = group.find((x) => x.id === l.who); if (g) g.talk.push({ who: g.given, text: l.say }); });
+        const atk = d.attack && group.find((g) => g.id === d.attack);
+        if (atk && !F.inFight(c)) startFight(group, [atk], c, 'npc');
+        (d.leave || []).forEach((id) => { if (group.some((g) => g.id === id) && c.members.length > 1) setTimeout(() => ctl.removeMember(id, 'walks off'), 1200); });
+        return { lines: r.lines, after: () => afterTurn(c) };
+      }
+    }
+    // offline
+    let say;
+    if (F.inFight(c)) say = GK.pick(['Gah—!', 'You\'ll pay for that!', 'Stop it!', '*staggers*', 'Is that all?']);
+    else if (rude) say = GK.pick(target.tone === 'delinquent' ? ['Say that again. I dare you.', 'You want a fight?'] : ['…wow. Okay.', 'Rude.', 'Excuse me?!']);
+    else if (!text) say = Math.random() < 0.5 ? null : GK.pick(['…', 'So…', 'Anyway.', 'Did you need something?']);
+    else if (/rumou?r|heard|gossip/i.test(text) && known.length) say = `${GK.pick(RUMOR_OPEN[target.tone] || [''])}${GK.pick(known)}.`;
+    else if (/name/i.test(text)) say = `It's ${target.family}. ${target.family} ${target.given}.`;
+    else if (/club/i.test(text)) say = `I'm in the ${target.club} club.`;
+    else if (/basket|game|match/i.test(text)) say = GK.pick(['The basketball club? I heard they\'re desperate for players.', 'I don\'t really watch basketball.', 'You play? Huh.']);
+    else say = GK.pick(REPLY[target.tone]);
+    if (rude && target.tone === 'delinquent' && Math.random() < 0.35 && !F.inFight(c)) { startFight(group, [target], c, 'npc'); say = 'That\'s it.'; }
+    if (rude) GK.rep.add(-1, 'mouthed off at ' + target.given, 'rude');
+    if (say) target.talk.push({ who: target.given, text: say });
+    return { lines: say ? [{ who: target.id, say }] : [], after: () => afterTurn(c) };
+  }
+  function afterTurn(c) { if (GK.fight.inFight(c)) GK.fight.afterTurn(c); }
+  function startFight(group, foes, c, starter) {
+    const F = GK.fight;
+    // friends of a delinquent jump in
+    const all = foes.concat(group.filter((g) => !foes.includes(g) && g.tone === 'delinquent' && foes.some((f) => f.tone === 'delinquent')));
+    F.begin(c, all.map((g) => ({ id: g.id, name: `${g.family} ${g.given}`, power: power(g) })), {
+      starter,
+      onEnd: (how) => {
+        const me = GK.myLook().name, names = all.map((g) => g.given).join(' and ');
+        all.forEach((g) => { g.brain.likesYou = GK.clamp(g.brain.likesYou - (how === 'win' ? 0.4 : 0.2), -1, 1); g.memories.push({ day: SC.day, t: clockStr(SC.t), what: `${how === 'win' ? 'Got beaten up by' : how === 'lose' ? 'Beat up' : 'Fought'} ${me}` }); if (how === 'win') g.hurt = true; });
+        SC.witness('fight', SC.me.fl, SC.me.x, SC.me.y, all, how === 'win' ? `${me} beat up ${names} at ${SC.spot}` : how === 'lose' ? `${names} beat up ${me} at ${SC.spot}` : how === 'fled' ? `${me} ran away from a fight with ${names}` : `${me} got into a fight with ${names}`);
+        if (starter === 'player') GK.rep.add(-3, 'started a fight', 'violent'); else if (how === 'win') GK.rep.add(1, 'stood up for yourself', 'tough');
+        if (how === 'lose') knockedOut(names);
+      },
+    });
+  }
+  function knockedOut(names) {
+    setTimeout(() => {
+      GK.chat.close(); GK.rep.add(-2, 'got beaten up', 'weak');
+      const fade = $('#fadeBlack') || $('#game').appendChild(h('<div id="fadeBlack"></div>'));
+      fade.classList.add('on');
+      setTimeout(() => {
+        const r = roomOf('Nurse\'s office'); if (r) { const pt = SM.freePoint(r.fl, r.s.x0, r.s.y0, r.s.x1, r.s.y1); SC.me.fl = r.fl; SC.me.x = pt.x; SC.me.y = pt.y; }
+        SC.t = Math.min(18 * 60, SC.t + 45); GK.fight.setHp(55); fade.classList.remove('on');
+        GK.emit('toast', `Knocked out by ${names}. You wake up in the nurse's office — 45 minutes later.`, 4);
+      }, 1400);
+    }, 1600);
+  }
+  async function swapNumbers(s, ctl) {
+    if (!s) return;
+    if (GK.phone.numbers()[s.id]) { GK.chat.narrate(`You already have ${s.given}'s number.`); return; }
+    if (s.brain.likesYou < -0.1 || (s.tone === 'cold' && s.brain.likesYou < 0.1)) { await ctl.say(s.id, GK.pick(['No.', 'Why would I give YOU my number?', '…no thanks.'])); return; }
+    if (!s.remembered) await remember(s, ctl, true);
+    GK.phone.giveNumber(s.id); saveCast();
+    await ctl.say(s.id, GK.pick(['Sure, here.', 'Okay! Text me sometime.', '…fine. Don\'t spam me.', 'Ooh, okay!']));
+    GK.chat.narrate(`📱 ${s.family} ${s.given} is in your contacts now.`);
+  }
   // REMEMBER: they become an official character, with a sheet the AI writes from what happened
-  async function remember(s, ctl) {
-    if (s.remembered) return;
-    ctl.say('them', '…'); ctl.typing(true);
+  async function remember(s, ctl, quiet) {
+    if (!s || s.remembered) { if (s && !quiet) GK.chat.narrate(`${s.given} is already in your journal.`); return; }
+    ctl.thinking([s.id], true);
     let sheet = null;
     if (GK.llm.on('aiRemember')) {
       const sys = `${GK.llm.world}\nWrite a short character sheet for a background student the player just decided to remember, based on their tone, their conversation with the player, rumors they heard and things they witnessed. Invent concrete, grounded details (a want, a flaw, a habit). Reply JSON {"bio": 2-3 sentences, "traits": [3 words], "likes": [2], "dislikes": [2], "quirk": short, "toward_player": one sentence}.`;
-      sheet = await GK.llm.json(sys, `${persona(s)}\nConversation: ${(s.talk || []).map((h) => h.who + ': ' + h.text).join(' / ')}\nWitnessed: ${s.memories.map((m) => m.what).join('; ') || 'nothing yet'}`, { maxTokens: 320 });
+      sheet = await GK.llm.json(sys, `${persona(s)}\nConversation: ${(s.talk || []).map((h0) => h0.who + ': ' + h0.text).join(' / ')}\nWitnessed: ${s.memories.map((m) => m.what).join('; ') || 'nothing yet'}`, { maxTokens: 360 });
     }
     if (!sheet) {
       const T = { cheerful: ['upbeat', 'loud', 'loyal'], shy: ['quiet', 'observant', 'kind'], sarcastic: ['dry', 'sharp', 'secretly soft'], serious: ['strict', 'focused', 'fair'], gossip: ['nosy', 'social', 'dramatic'], delinquent: ['proud', 'blunt', 'protective'], airhead: ['dreamy', 'forgetful', 'warm'], nerd: ['precise', 'curious', 'awkward'], sporty: ['energetic', 'competitive', 'simple'], cold: ['distant', 'calm', 'hard to read'], polite: ['proper', 'careful', 'patient'], dramatic: ['theatrical', 'emotional', 'bold'] }[s.tone];
       sheet = { bio: `${s.given} is in ${s.cls} and the ${s.club} club. ${s.tone === 'delinquent' ? 'Hangs around behind the gym more than in class.' : s.tone === 'gossip' ? 'Knows every rumor in the school before it happens.' : s.tone === 'shy' ? 'Rarely talks first, but notices everything.' : 'Just another student — or so it seems.'}`, traits: T, likes: [s.club, GK.pick(['melon bread', 'rainy days', 'manga', 'karaoke', 'cats', 'the rooftop'])], dislikes: [GK.pick(['math', 'mornings', 'loud people', 'the vice principal', 'PE'])], quirk: GK.pick(['hums when nervous', 'always has snacks', 'never takes off their headphones', 'doodles on everything']), toward_player: s.brain.likesYou > 0.05 ? 'Thinks you\'re alright.' : s.brain.likesYou < -0.05 ? 'Is not a fan of you.' : 'Hasn\'t decided about you yet.' };
     }
+    ctl.thinking([s.id], false);
     Object.assign(s, { remembered: true, bio: sheet.bio, traits: sheet.traits || [], likes: sheet.likes || [], dislikes: sheet.dislikes || [], quirk: sheet.quirk || '', toward: sheet.toward_player || '', firstMet: s.firstMet || `Day ${SC.day}` });
     saveCast();
-    ctl.typing(false); ctl.say('them', `(${s.given} will remember this too.)`);
-    ctl.buttons([{ label: '★ Remembered', cls: 'alt', fn: () => {} }, { label: 'Leave', cls: 'alt', fn: (c) => { c.close(); s.chat = false; } }]);
+    GK.chat.setSub(s.id, `${s.cls} · ${s.club} · ${s.tone} · ★`);
+    if (!quiet) GK.chat.narrate(`★ ${s.family} ${s.given} is in your journal now — they'll remember this too.`);
     GK.emit('toast', `★ ${s.family} ${s.given} added to your journal`);
   }
   function saveCast() {
@@ -311,47 +394,49 @@
   SC.journal = function () {
     GK.paused = true; saveCast();
     const cast = SC.students.filter((s) => s.remembered);
-    const card = GK.hud.modal(`<h2>Journal</h2><p class="muted">People you've chosen to remember. They keep their memories between sessions.</p><div class="jlist">${cast.map((s) => `<button class="jrow" data-id="${s.id}"><img src="${GK.talk.portraitURL(s.look, s)}"><span><b>${esc(s.family + ' ' + s.given)}</b><small>${s.cls} · ${s.club} · ${s.tone} · last seen: ${esc(s.gone ? 'went home' : SM.spotAt(s.fl, s.x, s.y))}</small></span></button>`).join('') || '<p class="muted">Nobody yet — talk to someone and press Remember.</p>'}</div><div class="row end"><button class="btn" data-back id="jOk">Close</button></div>`, 'wide');
+    const img = (s) => { const pr = GK.chat.portrait(SC.member(s)); return `<img class="${pr.art ? 'art' : 'pixel'}" src="${pr.src}">`; };
+    const card = GK.hud.modal(`<h2>Journal</h2><p class="muted">People you've chosen to remember. They keep their memories between sessions. Reputation: <b>${Math.round(GK.rep.score())}</b> (${esc(GK.rep.tier(GK.rep.score()))})</p><div class="jlist">${cast.map((s) => `<button class="jrow" data-id="${s.id}">${img(s)}<span><b>${esc(s.family + ' ' + s.given)}</b>${GK.phone.numbers()[s.id] ? ' 📱' : ''}<small>${s.cls} · ${s.club} · ${s.tone}</small></span></button>`).join('') || '<p class="muted">Nobody yet — talk to someone and press Remember.</p>'}</div><div class="row end"><button class="btn ghost" id="jLog">📜 Chat log</button><button class="btn" data-back id="jOk">Close</button></div>`, 'wide');
     card.querySelectorAll('.jrow').forEach((b) => (b.onclick = () => profile(cast.find((s) => s.id === b.dataset.id))));
+    card.querySelector('#jLog').onclick = () => GK.chat.openLog(true);
     card.querySelector('#jOk').onclick = () => { GK.hud.close(); GK.paused = false; };
   };
   function profile(s) {
-    const card = GK.hud.modal(`<div class="prof"><img src="${GK.talk.portraitURL(s.look, s)}"><div><h2>${esc(s.family + ' ' + s.given)}</h2><p class="muted">${s.cls} · ${s.club} club · ${s.tone} · met ${esc(s.firstMet || '')}</p></div></div>
-      <p>${esc(s.bio || '')}</p>
-      <p class="small"><b>Traits</b> ${esc((s.traits || []).join(', '))} · <b>Likes</b> ${esc((s.likes || []).join(', '))} · <b>Dislikes</b> ${esc((s.dislikes || []).join(', '))}${s.quirk ? ' · <b>Quirk</b> ' + esc(s.quirk) : ''}</p>
-      <p class="small"><b>Toward you</b> ${esc(s.toward || '')}</p>
-      <h3>Memories</h3><div class="log">${(s.memories || []).slice(-10).reverse().map((m) => `<div><i>Day ${m.day} ${m.t}</i> ${esc(m.what)}</div>`).join('') || '<p class="muted">Nothing yet.</p>'}</div>
-      <label class="crow"><span>Portrait</span><input type="file" accept="image/*" id="pImg"></label>
-      <div class="row end"><button class="btn ghost" id="pForget">Forget</button><button class="btn" data-back id="pOk">Back</button></div>`, 'wide');
-    card.querySelector('#pOk').onclick = SC.journal;
-    card.querySelector('#pForget').onclick = () => { s.remembered = false; saveCast(); SC.journal(); };
-    card.querySelector('#pImg').onchange = (e) => { const f = e.target.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = () => { const img = new Image(); img.onload = () => { const c = document.createElement('canvas'), k = Math.min(1, 256 / Math.max(img.width, img.height)); c.width = img.width * k; c.height = img.height * k; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); s.portrait = c.toDataURL('image/jpeg', 0.85); saveCast(); profile(s); }; img.src = rd.result; }; rd.readAsDataURL(f); };
+    // an old picture (saved before 0.5) moves into the new portrait store
+    if (s.portrait && !GK.portraits[s.id]) { GK.portraits[s.id] = s.portrait; GK.idb.set('portrait_' + s.id, s.portrait); }
+    GK.info.open({ id: s.id, name: `${s.family} ${s.given}`, sub: `${s.cls} · ${s.club} club · ${s.tone} · met ${s.firstMet || ''}`, look: s.look, outfit: s.look.outfit,
+      bio: `<p>${esc(s.bio || '')}</p><p class="small"><b>Traits</b> ${esc((s.traits || []).join(', '))} · <b>Likes</b> ${esc((s.likes || []).join(', '))} · <b>Dislikes</b> ${esc((s.dislikes || []).join(', '))}${s.quirk ? ' · <b>Quirk</b> ' + esc(s.quirk) : ''}</p><p class="small"><b>Toward you</b> ${esc(s.toward || '')} <span class="muted">(${s.brain.likesYou >= 0 ? '+' : ''}${s.brain.likesYou.toFixed(2)})</span></p>`,
+      extra: `<h3>Memories</h3><div class="log">${(s.memories || []).slice(-10).reverse().map((m) => `<div><i>Day ${m.day} ${m.t}</i> ${esc(m.what)}</div>`).join('') || '<p class="muted">Nothing yet.</p>'}</div><div class="row"><button class="btn ghost" id="pForget">Forget</button></div>`,
+      back: SC.journal });
+    const fb = document.querySelector('#pForget'); if (fb) fb.onclick = () => { s.remembered = false; saveCast(); SC.journal(); };
   }
 
   // ---------------------------------------------------------------- the HUD
   function buildHud() {
     let hud = $('#schoolHud'); if (hud) hud.remove();
     hud = h(`<div id="schoolHud"><div class="shTop"><div class="shClock"><b id="shTime"></b><small id="shDay"></small></div><div class="shSpot" id="shSpot"></div><button class="mini" id="shMenu">MENU</button></div>
-      <div class="shBtns"><button class="act big" id="shTalk"><b>TALK</b></button><button class="act" id="shPlay"><b>PLAY</b></button><button class="act sm" id="shJournal"><b>JOURNAL</b></button></div><div id="shWho"></div></div>`);
+      <div class="shBtns"><button class="act big" id="shTalk"><b>TALK</b></button><button class="act" id="shPlay"><b>PLAY</b></button><button class="act sm" id="shJournal"><b>JOURNAL</b></button><button class="act sm" id="shPhone"><b>📱</b><em class="phBadge"></em></button></div><div id="shWho"></div><div id="shHp"></div></div>`);
     $('#game').appendChild(hud);
     if (!$('#schoolBubbles')) $('#game').appendChild(h('<div id="schoolBubbles"></div>'));
     hud.querySelector('#shTalk').onclick = () => SC.talkTo(SC.near);
     hud.querySelector('#shJournal').onclick = () => SC.journal();
+    hud.querySelector('#shPhone').onclick = () => GK.phone.open();
+    GK.phone.updateBadge();
     hud.querySelector('#shPlay').onclick = () => { const ST = GK.settings; SC.stop(); GK.mode = 'school-match'; GK.start({ mode: ST.mode, minutes: ST.minutes, difficulty: ST.difficulty }); };
-    hud.querySelector('#shMenu').onclick = () => { GK.paused = true; const card = GK.hud.modal(`<h2>School</h2><div class="col"><button class="btn" id="smRes">Resume</button><button class="btn ghost" id="smChar">Your character</button><button class="btn ghost" id="smAI">AI settings</button><button class="btn ghost" id="smQuit">Back to the title</button></div>`); card.querySelector('#smRes').onclick = () => { GK.hud.close(); GK.paused = false; }; card.querySelector('#smChar').onclick = () => GK.hud.customize(() => { GK.hud.close(); GK.paused = false; SC.me.look = null; }); card.querySelector('#smAI').onclick = () => GK.hud.aiSettings(() => { GK.hud.close(); GK.paused = false; }); card.querySelector('#smQuit').onclick = () => { GK.hud.close(); GK.paused = false; SC.stop(); GK.hud.title(); }; };
+    hud.querySelector('#shMenu').onclick = () => { GK.paused = true; const card = GK.hud.modal(`<h2>School</h2><div class="col"><button class="btn" id="smRes">Resume</button><button class="btn ghost" id="smChar">Your character</button><button class="btn ghost" id="smLog">📜 Chat log</button><button class="btn ghost" id="smMus">Music</button><button class="btn ghost" id="smSave">💾 Save & backup</button><button class="btn ghost" id="smAI">AI settings</button><button class="btn ghost" id="smQuit">Back to the title</button></div>`); card.querySelector('#smRes').onclick = () => { GK.hud.close(); GK.paused = false; }; card.querySelector('#smChar').onclick = () => GK.hud.customize(() => { GK.hud.close(); GK.paused = false; SC.me.look = null; }); card.querySelector('#smAI').onclick = () => GK.hud.aiSettings(() => { GK.hud.close(); GK.paused = false; }); card.querySelector('#smLog').onclick = () => GK.chat.openLog(true); card.querySelector('#smMus').onclick = () => GK.hud.music(() => { GK.hud.close(); GK.paused = false; }); card.querySelector('#smSave').onclick = () => GK.hud.saves(() => { GK.hud.close(); GK.paused = false; }); card.querySelector('#smQuit').onclick = () => { GK.hud.close(); GK.paused = false; SC.stop(); GK.hud.title(); }; };
   }
   function hudFrame() {
     const t = $('#shTime'); if (!t) return;
     t.textContent = clockStr(SC.t); $('#shDay').textContent = `Day ${SC.day} · ${PERIOD_NAME[PERIOD(SC.t)]}`; $('#shSpot').textContent = SC.spot || '';
     $('#shTalk').classList.toggle('off', !SC.near);
     $('#shWho').textContent = SC.near ? `${nameOf(SC.near)} · ${SC.near.tone}` : '';
+    const hp = GK.fight.hp(); $('#shHp').textContent = hp < 100 ? `❤️ ${hp}` : '';
     $('#shPlay').style.display = /Gym/.test(SC.spot || '') ? '' : 'none';
   }
 
   // ---------------------------------------------------------------- rendering
   function myLook() {
     const L = GK.myLook();
-    return { skin: L.skin, hair: L.hair, hairStyle: L.hairStyle, eye: L.eye, glasses: L.glasses, band: L.band, outfit: L.gender === 'f' ? 'sailor' : 'gakuran', h: L.gender === 'f' ? 162 : 178 };
+    return { skin: L.skin, hair: L.hair, hairStyle: L.hairStyle, eye: L.eye, glasses: L.glasses, band: L.band, outfit: L.gender === 'f' ? 'sailor' : 'gakuran', h: L.h || 178, bulk: GK.bulkOf(GK.fixRadar(GK.settings.radar).physical) };
   }
   function viewOf(face) { const c = Math.cos(face), s = Math.sin(face); if (Math.abs(c) > 0.72) return { view: 'side', flip: c > 0 }; return { view: s > 0 ? 'front' : 'back', flip: false }; }
   function render() {

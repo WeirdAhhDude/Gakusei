@@ -204,7 +204,23 @@
     }
     cache.set(key, c); return c;
   }
+  // PHYSICAL: a bulkier chest — the torso is widened at the sides (the number and collar stay crisp in the middle)
+  function widen(base, bk) {
+    if (!bk) return base;
+    const H = base.height, [c, x] = mk(base.width + bk * 2, H), cp = (sx, w, dx) => x.drawImage(base, sx, 0, w, H, dx, 0, w, H);
+    cp(0, 4, 0);                                            // left edge
+    for (let i = 0; i < bk; i++) cp(3, 1, 4 + i);           // the chest gets wider (left)
+    cp(4, 8, 4 + bk);                                        // the middle (collar, number) untouched
+    for (let i = 0; i < bk; i++) cp(12, 1, 12 + bk + i);    // wider (right)
+    cp(12, 4, 12 + bk * 2);                                  // right edge
+    return c;
+  }
   function torso(L, view, h) {
+    const bk = view === 'side' ? 0 : (L.bulk || 0);
+    if (bk) { const key = 'tb|' + [L.outfit, L.jersey, L.trim, L.num, L.n, L.skin, view, h, bk].join('|'); let c = cache.get(key); if (!c) { c = widen(torso0(L, view, h), bk); cache.set(key, c); } return c; }
+    return torso0(L, view, h);
+  }
+  function torso0(L, view, h) {
     if (L.outfit === 'gakuran' || L.outfit === 'sailor') return torsoUni(L, view, h);
     const key = 't|' + [L.jersey, L.trim, L.num, L.n, L.skin, view, h].join('|');
     let c = cache.get(key); if (c) return c;
@@ -241,13 +257,17 @@
     const fur = L.skin, fur2 = sh(L.skin, 1.04), furD = sh(L.skin, 0.8);
     const uni = L.outfit === 'gakuran' || L.outfit === 'sailor', girl = L.outfit === 'sailor';
     const sleeve = uni ? UNI : fur, sleeveD = uni ? UNI_D : furD;
-    const tall = GK.clamp(Math.round((L.h - 182) / 5), -2, 4);
+    // height: 1m60 … 2m17 stretches the legs and torso (the head stays the same pixels; the whole body is also scaled a
+    // touch when it's drawn, so tall people look tall and small ones small)
+    const tall = GK.clamp(Math.round(((L.h || 182) - 182) / 5), -5, 7);
     const legLen = 9 + Math.ceil(tall / 2), torsoH = 9 + Math.floor(tall / 2);
+    const bk = side ? 0 : (L.bulk || 0); // PHYSICAL: wider shoulders, thicker arms
+    const armW = 2 + ((L.bulk || 0) >= 2 ? 1 : 0), legW = 3 + ((L.bulk || 0) >= 3 ? 1 : 0);
     const cx = S.FX, FY = S.FY;
     const run = pose === 'run' || pose === 'dribble';
     const stride = run ? st.stride : 0;
     const ph = st.phase || 0, s1 = Math.sin(ph), c1 = Math.cos(ph);
-    const crouch = pose === 'defend' ? 2 : pose === 'screen' || pose === 'hold' || pose === 'feint' ? 1 : pose === 'stagger' ? 1 : 0;
+    const crouch = pose === 'defend' || pose === 'tired' ? 2 : pose === 'screen' || pose === 'hold' || pose === 'feint' ? 1 : pose === 'stagger' ? 1 : 0;
     const bob = run ? Math.round(Math.abs(s1) * 1.2 * stride) : 0;
     const air = pose === 'jump' || pose === 'shoot';
     const hipY = FY - legLen + crouch - (air ? 1 : 0) - bob;
@@ -272,14 +292,14 @@
     const shoe = uni ? (girl ? '#5a3a22' : '#151517') : L.shoe || '#22222a', sock = uni ? (girl ? (L.sock || '#1d2029') : UNI) : L.sock || '#f4f4f0';
     const legC = uni && !girl ? UNI : fur, legD = uni && !girl ? UNI_D : furD;
     const leg = (hx0, f, near) => {
-      pline(x, hx0, hipY + 1, f.x, f.y - 3, 3, near ? legC : legD);
+      pline(x, hx0, hipY + 1, f.x, f.y - 3, legW, near ? legC : legD);
       if (girl) pline(x, hx0 + (f.x - hx0) * 0.5, (hipY + f.y) / 2, f.x, f.y - 3, 3, near ? sock : sh(sock, 0.8)); // knee socks
       px(x, f.x - 1, f.y - 3, 3, 1, sock);
       px(x, f.x - 2 + (side ? -1 : 0), f.y - 2, 4 + (side ? 1 : 0), 2, near ? shoe : sh(shoe, 0.8)); px(x, f.x - 2 + (side ? -1 : 0), f.y - 1, 4 + (side ? 1 : 0), 1, sh(shoe, 1.5));
     };
 
     // ---- arms: hand targets relative to the shoulders, by pose (this is the whole "animation system")
-    const shL = { x: cx - (side ? 0 : 5), y: torsoTop + 2 }, shR = { x: cx + (side ? 0 : 5), y: torsoTop + 2 };
+    const shL = { x: cx - (side ? 0 : 5 + bk), y: torsoTop + 2 }, shR = { x: cx + (side ? 0 : 5 + bk), y: torsoTop + 2 };
     const aim = st.aim || 0, ax = Math.cos(aim), ay = Math.sin(aim);
     const bnc = st.bounce || 0;
     let hl, hr; // hand offsets
@@ -301,11 +321,12 @@
       case 'reach': hl = { x: side ? -2 : -1, y: 7 }; hr = { x: ax * 9, y: 3 + ay * 5 }; if (side) hr = { x: -9, y: 3 }; break;
       case 'celebrate': { const pump = Math.abs(Math.sin(t * 9)) * 2; hl = { x: -1, y: 7 }; hr = { x: 1, y: -15 + pump }; break; }
       case 'stagger': hl = { x: -5 + Math.sin(t * 26) * 2, y: Math.cos(t * 21) * 3 }; hr = { x: 5 + Math.cos(t * 24) * 2, y: -1 + Math.sin(t * 19) * 3 }; break;
+      case 'tired': { const k = torsoH + 4; hl = side ? { x: -3, y: k } : { x: 1, y: k }; hr = side ? { x: -2, y: k } : { x: -1, y: k }; break; } // hands on the knees, gasping
       default: hl = { x: -1, y: 8 + sway }; hr = { x: 1, y: 8 - sway };
     }
     const hand = (sh0, h0, near) => {
       const hx = sh0.x + h0.x, hy = sh0.y + h0.y;
-      pline(x, sh0.x, sh0.y, hx, hy, 2, near ? sleeve : sleeveD);
+      pline(x, sh0.x, sh0.y, hx, hy, armW, near ? sleeve : sleeveD);
       px(x, hx - 1, hy - 1, 2, 2, near ? fur2 : sh(fur2, 0.85));
       return { x: hx, y: hy };
     };
@@ -321,7 +342,7 @@
     // legs and shorts
     if (side) { leg(cx + 1, rf, false); leg(cx, lf, true); }
     else { leg(cx - 2, lf, true); leg(cx + 2, rf, true); }
-    const sw = side ? 6 : 10, sx0 = cx - (side ? 3 : 5);
+    const sw = side ? 6 : 10 + bk * 2, sx0 = cx - (side ? 3 : 5 + bk);
     if (girl) { // a pleated skirt, flaring out
       for (let k = 0; k < 6; k++) { const w = sw + Math.round(k * 0.8), x0 = cx - Math.floor(w / 2); px(x, x0 - 1, shortsTop + k, w + 2, 1, UNI_O); px(x, x0, shortsTop + k, w, 1, UNI); for (let q = x0 + 1; q < x0 + w; q += 2) px(x, q, shortsTop + k, 1, 1, k > 1 ? UNI_D : UNI); }
       px(x, cx - Math.floor((sw + 4) / 2), shortsTop + 5, sw + 4, 1, UNI_L);
@@ -332,10 +353,11 @@
       if (!side) { px(x, sx0, shortsTop + 1, 1, 4, L.trim); px(x, sx0 + sw - 1, shortsTop + 1, 1, 4, L.trim); px(x, cx, shortsTop + 3, 1, 2, sh(L.shorts, 0.6)); }
     }
     // torso + head
-    x.drawImage(tor, cx - 8, torsoTop - 1);
+    x.drawImage(tor, cx - 8 - bk, torsoTop - 1);
     const hy0 = headNeck - HH + 1;
     x.drawImage(hd, cx - 9, hy0 + (pose === 'stagger' ? Math.round(Math.sin(t * 30)) : 0));
     res.top = hy0 + (hd._top || 7) - 1 - FY; // head top, relative to the feet
+    res.waist = shortsTop + 2 - FY;
     // near/front arms
     if (side) { const a = hand(shL, hl, true); ballHand = a; }
     else if (!back || armsUp) {
@@ -351,6 +373,20 @@
     return res;
   };
   S.lookKey = (l) => (l.key = [l.skin, l.hair, l.hairStyle, l.band, l.eye, l.glasses || ''].join(','));
+
+  // ---------------------------------------------------------------- a big BUST for the dialogs (head + chest, front)
+  // drawn small and shown huge (pixelated) — the same art as on the court, just up close
+  S.bust = function (L0, outfit) {
+    const L = Object.assign({}, L0); if (outfit) L.outfit = outfit; if (!L.key) S.lookKey(L);
+    const key = 'bust|' + L.key + '|' + (L.outfit || 'jersey') + '|' + (L.jersey || '') + (L.n || '') + '|' + (L.bulk || 0) + '|' + (L.h || 182);
+    let c = cache.get(key); if (c) return c;
+    const [tmp] = mk(S.CW, S.CH);
+    const res = S.compose(tmp, Object.assign({}, L, { h: 182 }), { view: 'front', pose: 'idle', t: 0.4, phase: 0, stride: 0 });
+    const top = S.FY + res.top - 2, bottom = Math.min(S.CH, S.FY + res.waist + 5), W = 28;
+    let x; [c, x] = mk(W, bottom - top);
+    x.drawImage(tmp, S.FX - W / 2, top, W, bottom - top, 0, 0, W, bottom - top);
+    cache.set(key, c); return c;
+  };
 
   // ---------------------------------------------------------------- a portrait head for the HUD chips
   S.headIcon = function (L) { return head(L, 'front'); };

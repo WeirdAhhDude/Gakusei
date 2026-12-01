@@ -1,5 +1,57 @@
 # Changelog
 
+## 0.5.0: Mirehollow dialogs, playstyles, a 5-stat radar, harsher breath
+
+- **Dialogs, Mirehollow's way**
+  - Big portraits at the bottom, bubbles over heads with older lines fading upward, a free-text chat bar and quick buttons.
+  - Group chats: tap a portrait to talk to one person.
+  - A chat log of everything.
+  - Used by duels (now up to 3 defenders at once), the coach, team talk (a group chat where nobody is forced to answer), students and the phone.
+- **Game-aware AI**
+  - Prompts carry the score, the clock, every player's look and stats, and the last plays, so teammates know "the blue-haired guy" and that you just blocked him.
+  - Context rules and the gaijin main story, both in AI settings.
+  - Fixed: the coach's line no longer gets cut off; his decision waits until he's finished talking.
+- **Radar**
+  - 5 stats (PHYSICAL added), 10–100 with no budget, on a smooth curve that grows toward the top. Big buffs, shooting most.
+  - Handle gives agility (no sliding). Defence gives a gradual defensive magnet.
+  - Physical drives screens, contact, rebounds and a bulkier look.
+- **Heights** from 1m60 to 2m17, with longer or shorter bodies and more steal reach for the tall.
+- **Breath**
+  - A low 2nd breath slows everyone and shortens bursts, and the 1st breath refills slower with it.
+  - 1st breath at 0: gasping until 30%. 2nd breath at 0: you faint.
+  - Timeouts and breaks give +30% 2nd breath.
+- **Controls**
+  - A PASS button aimed with the joystick.
+  - DASH = swing the stick to the other side; the same swing while holding SHOOT = a fadeaway.
+  - Steal tap goes for the handler by itself; the hold lunges further.
+  - The crossover's untouchable window has a cooldown (5 s → 1 s with handle).
+  - Cooldown countdowns on the buttons.
+  - A green O / red X over the ball handler (can you strip him now?).
+- **Playstyles (20)** drive the AI. **Traits** only trigger the Zone. NPC opinions decide who gets passes. The Copycat copies the best opponent over the game.
+- **QTEs**
+  - Group duels, plus a 10% roll when a help defender joins.
+  - Sliders get a TAP button, a 0.5 s delay, and a miss only after more than 3 passes.
+  - Light pads is a single round.
+- **Info screen** for any character:
+  - portrait import (transparent PNGs, size and offset)
+  - traits, playstyle and radar
+  - their own Zone song
+- **Music**
+  - Game, Zone and World sections.
+  - Import your own songs.
+  - The match song keeps running under the Zone song and fades back in.
+  - Reverb in dialogs instead of turning the music down.
+- **School**
+  - Group talks, Mirehollow fights (❤️ dodge box, knockouts) and reputation.
+  - Phone with number swapping and incoming texts.
+  - The joystick appears anywhere you touch.
+  - An art pass.
+- **Saving:** Mirehollow's backups, with export/import, restore points and an auto-backup file (pick Google Drive for a cloud save).
+- **Visuals**
+  - Zone aura and trail in each player's eye colour.
+  - A bigger court and much bigger backboards.
+  - A steal swipe.
+
 ## 0.4.0: the school, AI talk, duels v2, new controls
 
 - **The school** (title → SCHOOL)

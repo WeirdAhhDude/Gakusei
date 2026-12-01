@@ -7,7 +7,7 @@
 (function (GK) {
   const C = GK.COURT;
   // P px per metre on the floor, ZS px per metre of height, CS how much bigger players are drawn
-  const V = (GK.view = { P: 18, ZS: 19, U0: -4.4, U1: 19.4, V0: -9.4, V1: 43 });
+  const V = (GK.view = { P: 21, ZS: 22, U0: -4.4, U1: 19.4, V0: -9.4, V1: 43 });
   const gym = (GK.gym = {});
 
   gym.build = function (home, away) {
@@ -167,7 +167,7 @@
       x.fillStyle = '#5a626c'; x.fillRect(Math.round(top.x - 2), Math.round(top.y), 1, Math.round(b.y - 8 - top.y));
       x.fillStyle = '#3a4048'; x.fillRect(Math.round(top.x - 2), Math.round(Math.min(top.y, arm.y)), 4, Math.max(2, Math.round(Math.abs(arm.y - top.y))));
     } else if (part === 'board') {
-      const tl = proj(bx, hy - 0.9, 3.95), br = proj(bx, hy + 0.9, 2.9);
+      const tl = proj(bx, hy - 1.25, 4.2), br = proj(bx, hy + 1.25, 2.78); // a big board (easier to read on a phone)
       const x0 = Math.round(Math.min(tl.x, br.x)), x1 = Math.round(Math.max(tl.x, br.x)), y0 = Math.round(tl.y), y1 = Math.round(br.y);
       const front = proj(hx, hy, 0).y < proj(bx, hy, 0).y ? false : true; // the board faces you when the hoop is up top
       x.fillStyle = 'rgba(0,0,0,0.25)'; x.fillRect(x0 + 2, y0 + 2, x1 - x0, y1 - y0);
@@ -175,10 +175,11 @@
       x.fillStyle = front ? 'rgba(170,210,235,0.75)' : 'rgba(120,130,140,0.9)'; x.fillRect(x0 + 1, y0 + 1, x1 - x0 - 2, y1 - y0 - 2);
       if (front) {
         x.fillStyle = 'rgba(255,255,255,0.35)'; x.fillRect(x0 + 2, y0 + 2, 3, y1 - y0 - 4); // a glint
-        const s0 = proj(bx, hy - 0.3, 3.5), s1 = proj(bx, hy + 0.3, 3.05);
-        x.strokeStyle = '#d8323a'; x.lineWidth = 1; x.strokeRect(Math.round(Math.min(s0.x, s1.x)) + 0.5, Math.round(s0.y) + 0.5, Math.round(Math.abs(s1.x - s0.x)), Math.round(s1.y - s0.y));
+        const s0 = proj(bx, hy - 0.4, 3.62), s1 = proj(bx, hy + 0.4, 3.05);
+        x.strokeStyle = '#d8323a'; x.lineWidth = 2; x.strokeRect(Math.round(Math.min(s0.x, s1.x)) + 1, Math.round(s0.y) + 1, Math.round(Math.abs(s1.x - s0.x)), Math.round(s1.y - s0.y));
       }
-      x.fillStyle = '#20242c'; x.fillRect(x0, y0, x1 - x0, 1); x.fillRect(x0, y1 - 1, x1 - x0, 1); x.fillRect(x0, y0, 1, y1 - y0); x.fillRect(x1 - 1, y0, 1, y1 - y0);
+      x.fillStyle = '#20242c'; x.fillRect(x0, y0, x1 - x0, 2); x.fillRect(x0, y1 - 2, x1 - x0, 2); x.fillRect(x0, y0, 2, y1 - y0); x.fillRect(x1 - 2, y0, 2, y1 - y0);
+      x.fillStyle = '#b8232f'; x.fillRect(x0, y1, x1 - x0, 2); // the padded bottom edge
       // back half of the rim
       const r = proj(hx, hy, C.rimZ), rx = Math.round(C.rimR * P * 2), ry = Math.max(2, Math.round(rx * 0.5));
       x.strokeStyle = '#b84a10'; x.lineWidth = 1; x.beginPath(); x.ellipse(Math.round(r.x) + 0.5, Math.round(r.y) + 0.5, rx, ry, 0, Math.PI, Math.PI * 2); x.stroke();

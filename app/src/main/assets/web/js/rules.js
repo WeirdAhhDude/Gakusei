@@ -73,28 +73,39 @@
           if (d.in.stance) c *= 1.15;
           if (d.staggerT > 0) c *= 0.3;
           c *= 1 + 0.3 * d.zoneK;
+          if (GK.isPS(d, 'anchor') && C.inKey(p.x, p.y, side)) c *= 1.6;      // nothing gets past him in the paint
+          if (GK.isPS(d, 'stay')) c *= 1.15;
           pen += Math.max(0.015, c);
         }
       }
+      // a great shooter shrugs off a hand in the face; a fadeaway creates space; the unpredictable scorer loves it contested
+      pen /= 0.7 + 0.3 * GK.sk(p.rating(C.isThree(p.x, p.y, side) ? 'three' : 'mid'));
+      if (p.fade) pen *= 0.6;
+      if (GK.isPS(p, 'wild')) pen *= 0.55;
       return { dist: best, jumping, who, pen: Math.min(0.32, pen) };
     }
     shotOutcome(p, kind, d) {
       const m = this.m, side = p.attackSide, r = (k) => p.rating(k);
       const value = kind === 'ft' ? 1 : C.isThree(p.x, p.y, side) && kind === 'jumper' ? 3 : 2;
+      // shooting follows the stat curve: each point near the top is worth more (a maxed shooter barely misses open looks)
+      const g = (k) => GK.sk(r(k)) - 1;
+      const deep = GK.isPS(p, 'deep'), dd = deep ? Math.min(d, 6.9 + Math.max(0, d - 10) ) : d; // the deep shooter: no range penalty out to 10 m
       let prob;
-      if (kind === 'ft') prob = 0.4 + r('ft') / 200;
-      else if (kind === 'dunk') prob = 0.82 + (r('dunk') - 60) / 250;
-      else if (kind === 'layup') prob = 0.64 + (r('finish') - 60) / 160;
-      else if (d < 3) prob = 0.56 + (r('mid') - 60) / 180;
-      else if (value === 2) prob = 0.5 - (d - 3) * 0.012 + (r('mid') - 60) / 170;
-      else if (d < 8.2) prob = 0.4 - (d - 6.75) * 0.03 + (r('three') - 60) / 160;
-      else prob = Math.max(0.02, 0.24 - (d - 8.2) * 0.04 + (r('three') - 60) / 250);
+      if (kind === 'ft') prob = 0.66 + g('ft') * 0.17;
+      else if (kind === 'dunk') prob = 0.84 + g('dunk') * 0.08;
+      else if (kind === 'layup') prob = 0.62 + g('finish') * 0.17;
+      else if (d < 3) prob = 0.54 + g('mid') * 0.19;
+      else if (value === 2) prob = 0.48 - (d - 3) * 0.012 + g('mid') * 0.21;
+      else if (dd < 8.2) prob = 0.37 - (dd - 6.75) * 0.03 + g('three') * 0.21;
+      else prob = Math.max(0.02, 0.22 - (dd - 8.2) * 0.04 + g('three') * 0.14);
       let contest = { dist: 9, jumping: false, pen: 0 };
       if (kind !== 'ft') {
         contest = this.contestOf(p);
         prob -= contest.pen * (kind === 'dunk' ? 0.6 : 1);
         if (contest.pen < 0.01 && contest.dist > 2.6) prob += 0.04; // wide open
-        if (kind === 'jumper' && (p.gatherRun || p.steps > 0) && d > 3) prob -= 0.05; // off-balance on the move
+        if (kind === 'jumper' && (p.gatherRun || p.steps > 0) && d > 3 && !GK.isPS(p, 'wild')) prob -= 0.05; // off-balance on the move
+        if (p.fade) prob += GK.isPS(p, 'wild') ? 0.06 : -0.04; // a fadeaway: harder to hit, harder to block (his specialty)
+        if (GK.isPS(p, 'catchShoot') || GK.isPS(p, 'corner')) { if (p.st && m.lastPass && m.lastPass.to === p && m.time - m.lastPass.t < 1.6 && contest.pen < 0.08) prob += 0.07; } // rhythm on the catch
       }
       if (p.stamina < 30) prob -= 0.05; if (p.stamina < 10) prob -= 0.08;
       if (p.cramp) prob -= 0.1;
@@ -111,10 +122,10 @@
       // pressure: close game, last seconds
       const diff = Math.abs(m.teams[0].score - m.teams[1].score);
       if (m.clock < 12 && diff <= 3) prob += (p.brain.composure - 0.5) * 0.12;
-      prob = GK.clamp(prob, 0.02, kind === 'dunk' ? 0.97 : kind === 'jumper' ? 0.88 : 0.93);
+      prob = GK.clamp(prob, 0.02, kind === 'dunk' ? 0.98 : kind === 'jumper' ? 0.86 + 0.1 * Math.min(1, GK.sk01(r(value === 3 ? 'three' : 'mid'))) : 0.95);
       const made = Math.random() < prob;
       const air = !made && kind === 'jumper' && (contest.dist < 0.6 || q < 0.12 || d > 9) && Math.random() < 0.35;
-      if (GK.debug) GK.debug.push({ shot: kind, d: +d.toFixed(1), value, prob: +prob.toFixed(2), contest: +contest.dist.toFixed(1), q: +q.toFixed(2), made, mode: m.teamSize });
+      if (GK.debug) GK.debug.push({ shot: kind, who: p.id, d: +d.toFixed(1), value, prob: +prob.toFixed(2), contest: +contest.dist.toFixed(1), pen: +contest.pen.toFixed(2), q: +q.toFixed(2), made, mode: m.teamSize, fade: !!p.fade });
       return { made, air, value, prob, contest: contest.dist, quality: q, perfect: green };
     }
     onShot(p, f) {
@@ -255,13 +266,14 @@
           } else if (!f.rolled.has(p) && hd < 0.38 + (p.in.stance ? 0.25 : 0) + (p.z > 0.1 ? 0.1 : 0)) {
             f.rolled.add(p);
             // soft passes hang in the air; a better defender than the passer reads them
-            const chance = 0.03 + p.rating('steal') / 520 + (p.in.stance ? 0.1 : 0) + (p.z > 0.1 ? 0.08 : 0) + (f.lob ? -0.04 : 0) - (f.T < 0.45 ? 0.04 : 0) + (f.speed ? GK.clamp((10 - f.speed) * 0.014, -0.05, 0.08) : 0) + (p.rating('steal') - f.from.rating('pass')) / 400;
+            const chance = 0.03 + p.rating('steal') / 520 + (p.in.stance ? 0.1 : 0) + (p.z > 0.1 ? 0.08 : 0) + (f.lob ? -0.04 : 0) - (f.T < 0.45 ? 0.04 : 0) + (f.speed ? GK.clamp((10 - f.speed) * 0.014, -0.05, 0.08) : 0) + (p.rating('steal') - f.from.rating('pass')) / 400 + (GK.isPS(p, 'general') ? 0.1 : 0) - (GK.isPS(f.from, 'phantom') ? 0.08 : 0);
             if (Math.random() < chance) { this.intercept(p, f); return; }
           }
           continue;
         }
         // loose ball / rebound: the closest, most active hands win
-        const sc = 3 - hd + p.rating('rebound') / 100 + (p.z > 0.1 ? 0.4 : 0) + (p.catchT > 0 ? 0.6 : 0) + Math.random() * 0.5;
+        const crash = GK.isPS(p, 'hustler') || GK.isPS(p, 'energy') || GK.isPS(p, 'runner') || GK.isPS(p, 'wall') ? 0.35 : 0;
+        const sc = 3 - hd + GK.sk(p.rating('rebound')) * 0.55 + (p.str - 1) * 0.35 + crash + (p.z > 0.1 ? 0.4 : 0) + (p.catchT > 0 ? 0.6 : 0) + Math.random() * 0.5;
         if (sc > bestScore) { bestScore = sc; best = p; }
       }
       if (!best) return;
@@ -351,7 +363,7 @@
         return;
       }
       // missed the ball, hit the arm: reach-in foul?
-      if (bodyIn && Math.random() < (0.12 + p.brain.aggression * 0.18) * GK.settings.refStrict) { this.foul(p, h, 'reach-in'); return; }
+      if (bodyIn && Math.random() < (0.12 + p.brain.aggression * 0.18) * GK.settings.refStrict * (GK.isPS(p, 'stay') ? 0.4 : 1)) { this.foul(p, h, 'reach-in'); return; }
       p.offT = 0.45; p.stealMissed();
     }
     // the ball taken off a player in the air (or tipped right off his fingertips): freeze, shake, black bars
@@ -556,7 +568,7 @@
     grantTimeout(i) {
       const m = this.m, t = m.teams[i];
       t.timeouts--; m.phase = 'timeout'; this.opp(t).run = 0;
-      m.players.forEach((p) => { p.b1 = 100; p.b2 = Math.min(p.zoneT > 0 ? 150 : 100, p.b2 + 4); }); // a breather
+      m.teams.forEach((t) => t.roster.forEach((p) => { p.b1 = 100; p.gasp = false; p.b2 = Math.min(p.zoneT > 0 ? 150 : 100, p.b2 + 30); })); // a real breather: +30% second breath
       this.log(`Timeout ${t.def.name}`);
       GK.emit('timeout', t);
     }
@@ -570,6 +582,7 @@
       GK.emit('sfx', 'buzzer');
       if (m.teams[0].score === m.teams[1].score) {
         m.period++; m.clock = 60; m.teams.forEach((t) => (t.fouls = Math.min(t.fouls, 4)));
+        m.teams.forEach((t) => t.roster.forEach((p) => { p.b1 = 100; p.gasp = false; p.b2 = Math.min(100, p.b2 + 30); })); // the break before overtime
         GK.emit('banner', { text: 'OVERTIME', sub: 'Next basket matters', kind: 'big' }); this.log('Overtime');
         this.dead(1.6, { type: 'tip' });
         return;

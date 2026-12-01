@@ -51,14 +51,23 @@
       $('#adrBar').classList.toggle('zone', u.zoneT > 0);
       $('#adrBar').classList.toggle('max', !!u.adrenLock && !(u.zoneT > 0));
       // once it's maxed, show how close you are to your trigger(s)
-      const sty = u.d.styles || [], T = u.trig, prog = { ace: () => `ACE ${u.team.score ? Math.round(u.st.pts / u.team.score * 100) : 0}%`, defender: () => `DEF ${Math.min(3, T.defender)}/3`, playmaker: () => `PLAY ${Math.min(3, T.playmaker)}/3`, emperor: () => `EMP ${T.emperor && T.emperor.poss === m.possId ? T.emperor.drops.size : 0}/2` };
+      const sty = u.d.traits || [], T = u.trig, prog = { ace: () => `ACE ${u.team.score ? Math.round(u.st.pts / u.team.score * 100) : 0}%`, defender: () => `DEF ${Math.min(3, T.defender)}/3`, playmaker: () => `PLAY ${Math.min(3, T.playmaker)}/3`, emperor: () => `EMP ${T.emperor && T.emperor.poss === m.possId ? T.emperor.drops.size : 0}/2` };
       $('#adrLabel').textContent = u.zoneT > 0 ? (u.zoneK < 1 ? 'ZONE (fading)' : 'ZONE') : u.adrenLock ? 'MAX · ' + (sty.map((k) => prog[k] && prog[k]()).join(' · ') || 'no style') : 'ADRENALINE';
       $('#b2Label').textContent = u.cramp ? '2ND — CRAMP' : u.injT > 0 ? '2ND — HURT' : '2ND BREATH';
     }
     // buttons
     const role = GK.input.role();
     setBtn('#btnMain', role.main, u && u.benched); setBtn('#btnSec', role.sec, u && (u.benched || (u.hasBall && !u.dribbling))); setBtn('#btnGuard', role.guard, u && u.benched);
-    $('#btnRush').classList.toggle('off', !u || u.rushCd > 0 || u.b1 < 6 || u.benched);
+    $('#btnRush').classList.toggle('off', !u || u.b1 < 6 || u.benched || !!u.gasp);
+    // cooldowns: the button goes dark and a white number counts down
+    if (u) {
+      cdSet('#btnRush', u.rushCd);
+      const dribCd = role.sec === 'DRIBBLE' ? Math.max(0, u.invCdFor() - (m.time - u.invAt)) : 0;
+      cdSet('#btnSec', role.sec === 'STEAL' ? u.stealCd : dribCd, role.sec === 'DRIBBLE');
+      $('#btnPass').classList.toggle('gone', !!(!u.hasBall || u.benched));
+      $('#btnPass').classList.toggle('down', !!GK.input.passHold);
+      if (GK.input.target) $('#btnPass').style.setProperty('--tc', GK.input.target.d.dot || '#fff');
+    }
     $('#btnMain').classList.toggle('hot', !!(u && u.state === 'gather'));
     $('#btnMain').classList.toggle('pass', role.main === 'PASS');
     if (role.main === 'PASS' && GK.input.target) $('#btnMain').style.setProperty('--tc', GK.input.target.d.dot || '#fff');
@@ -74,6 +83,11 @@
     $('#warn3').classList.toggle('on', !!(u && ((u.keyT > 1.8 && u.onOffense) || clearIt)));
     $('#warn3').textContent = clearIt ? 'CLEAR IT — take it behind the arc ↑' : '3 SECONDS — get out of the lane!';
   };
+  function cdSet(sel, t, soft) {
+    const b = $(sel); let i = b.querySelector('.cd'); if (!i) { i = document.createElement('i'); i.className = 'cd'; b.appendChild(i); }
+    const on = t > 0.05; b.classList.toggle('oncd', on); b.classList.toggle('soft', on && !!soft);
+    const txt = on ? (t < 9.95 ? t.toFixed(1) : String(Math.ceil(t))) : ''; if (i.textContent !== txt) i.textContent = txt;
+  }
   function setBtn(sel, label, off) { const b = $(sel); if (b.dataset.l !== label) { b.dataset.l = label; b.querySelector('b').textContent = label; } b.classList.toggle('off', !!off); }
   function renderChips(m) {
     const u = m.user, row = $('#passRow'), mates = u.team.onCourt.filter((p) => !p.user);
@@ -140,30 +154,32 @@
   H.back = function () { if ($('#modal').classList.contains('on')) { const r = $('#modal [data-back]'); if (r) r.click(); return true; } H.pause(); return true; };
   GK.ui = { back: H.back, toast: H.toast };
 
-  // ---- Ⓐ team talk: the game freezes, you say something, they react (keyword patterns for now; AI later)
+  // ---- Ⓐ team talk: the game freezes and it's a group chat (Mirehollow-style): your teammates' portraits, whoever has
+  // something to say says it (nobody is forced to answer), and they decide whether to listen
   H.talk = function () {
-    const m = GK.match; if (!m || m.phase === 'over') return;
+    const m = GK.match; if (!m || m.phase === 'over' || GK.chat.active) return;
+    const team = m.user.team.onCourt.filter((p) => !p.user && !p.benched); if (!team.length) return;
     GK.paused = true;
-    const card = H.modal(`<h2>Team talk</h2><p class="muted">The game is frozen. Say something to your team — they decide whether to listen.</p>
-      <div class="chat" id="talkLog"></div>
-      <div class="sugg">${['CMON DEFENSE!', 'Move the ball!', 'Give me the ball.', 'Slow down, use the clock.', 'Push it!', 'Feed Tanaka inside.', 'Box out!', 'Good job, keep going!'].map((s) => `<button class="sg">${s}</button>`).join('')}</div>
-      <div class="row"><input id="talkIn" maxlength="140" placeholder="Say something… e.g. CMON DEFENSE"><button class="btn" id="talkGo">Say</button></div>
-      <div class="row end"><button class="btn ghost" data-back id="talkBack">Back to the game ▶</button></div>`, 'talk');
-    const log = card.querySelector('#talkLog');
-    const say = async (text) => {
-      if (!text.trim()) return;
-      log.appendChild(h(`<div class="ln me"><b>You</b> ${esc(text)}</div>`));
-      card.querySelector('#talkIn').value = '';
-      const r = (await GK.ai.teamTalkAI(text).catch(() => null)) || GK.ai.teamTalk(text);
-      r.lines.forEach((l, i) => setTimeout(() => { log.appendChild(h(`<div class="ln"><b>${esc(nm(l.p))}</b> ${esc(l.line)}</div>`)); log.scrollTop = log.scrollHeight; }, 250 + i * 320));
-      setTimeout(() => { log.appendChild(h(`<div class="ln sys">${r.applied ? '✔ The team goes with it: ' + esc(r.applied) : r.ignored ? '✖ Most of them ignore you.' : '…'}</div>`)); log.scrollTop = log.scrollHeight; }, 300 + r.lines.length * 320);
-      card.querySelector('#talkIn').value = '';
-    };
-    card.querySelector('#talkGo').onclick = () => say(card.querySelector('#talkIn').value);
-    card.querySelector('#talkIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') say(e.target.value); e.stopPropagation(); });
-    card.querySelectorAll('.sg').forEach((b) => (b.onclick = () => say(b.textContent)));
-    card.querySelector('#talkBack').onclick = () => { H.close(); GK.paused = false; };
-    setTimeout(() => card.querySelector('#talkIn').focus(), 50);
+    const SUG = ['CMON DEFENSE!', 'Move the ball!', 'Give me the ball.', 'Slow down, use the clock.', 'Push it!', 'Box out!', 'Good job, keep going!'];
+    GK.chat.open({
+      members: team.map((p) => GK.qte.member(p)), title: 'TEAM TALK', freeze: false, listen: true,
+      logTitle: `Team talk · ${m.teams[0].score}-${m.teams[1].score}, ${GK.fmtClock(m.clock)}`,
+      placeholder: 'Talk to the team… (tap a portrait to talk to one)',
+      quick: [{ label: 'Back to the game ▶', cls: 'go', fn: (c) => c.close() }].concat(SUG.map((t) => ({ label: t, fn: (c) => c.send(t) }))),
+      onClose: () => { GK.paused = false; },
+      onSend: async (text, to, ctl) => {
+        let r = await GK.ai.teamTalkAI(text, to, ctl.c.lines).catch(() => null);
+        if (!r) { // offline: the keyword patterns — and only some of them bother to answer
+          if (!text) return { lines: Math.random() < 0.5 ? [{ who: GK.pick(team).id, say: GK.pick(['…', 'Focus.', 'Let\'s go.', '*catches breath*']) }] : [] };
+          r = GK.ai.teamTalk(text);
+          let ls = r.lines.filter((l) => !to || l.p.id === to); ls = ls.filter((l, i) => i === 0 || Math.random() < 0.45);
+          r.lines = ls;
+        }
+        const lines = r.lines.map((l) => ({ who: l.p.id, say: l.line }));
+        if (r.applied) lines.push({ who: 'narrator', say: '✔ The team goes with it: ' + r.applied }); else if (r.ignored) lines.push({ who: 'narrator', say: '✖ Most of them ignore you.' });
+        return { lines };
+      },
+    });
   };
 
   // ---- the timeout huddle: game review, substitutions, tactics
@@ -251,7 +267,8 @@
       <div class="col"><button class="btn" data-back id="pRes">Resume ▶</button>
       <button class="btn ghost" id="pTO" ${m.teams[0].timeouts <= 0 ? 'disabled' : ''}>Call timeout (${m.teams[0].timeouts} left)</button>
       <button class="btn ghost" id="pLog">Match log</button>
-      <button class="btn ghost" id="pPl">Players (radar)</button>
+      <button class="btn ghost" id="pPl">Players (info & radar)</button>
+      <button class="btn ghost" id="pCL">📜 Chat log</button>
       <button class="btn ghost" id="pMu">Matchups</button>
       <button class="btn ghost" id="pCo">${m.user.benched ? 'Ask to go back in' : 'Ask the coach for a rest'}</button>
       <label class="tog"><input type="checkbox" id="pSnd" ${S.sound ? 'checked' : ''}> Sound</label>
@@ -260,6 +277,7 @@
     card.querySelector('#pTO').onclick = () => { H.close(); GK.paused = false; m.ref.requestTimeout(0); };
     card.querySelector('#pLog').onclick = () => H.logView(m, () => { H.close(); GK.paused = false; });
     card.querySelector('#pPl').onclick = () => H.players(m, () => { H.close(); GK.paused = false; });
+    card.querySelector('#pCL').onclick = () => GK.chat.openLog(true);
     card.querySelector('#pMu').onclick = () => H.matchups(m, () => { H.close(); GK.paused = false; });
     card.querySelector('#pCo').onclick = () => { H.close(); GK.paused = false; H.coach(); };
     card.querySelector('#pSnd').onchange = (e) => { S.sound = e.target.checked; GK.saveSettings(); };
@@ -298,90 +316,38 @@
     card.querySelector('#fAgain').onclick = () => { H.close(); GK.start(m.settings); };
   };
 
-  // ---- the 4-stat radar chart
-  const RAD = [['shoot', 'SHOOT'], ['speed', 'SPEED'], ['defence', 'DEFENCE'], ['handle', 'HANDLE']];
+  // ---- the radar chart (5 stats)
   H.drawRadar = function (cv, rad, col) {
-    const x = cv.getContext('2d'), W = cv.width, Hh = cv.height, cx = W / 2, cy = Hh / 2, R = Math.min(W, Hh) / 2 - 27;
+    const RAD = GK.RADAR, n = RAD.length;
+    const x = cv.getContext('2d'), W = cv.width, Hh = cv.height, cx = W / 2, cy = Hh / 2 + 4, R = Math.min(W, Hh) / 2 - 28;
     x.clearRect(0, 0, W, Hh);
-    const pt = (i, f) => { const a = -Math.PI / 2 + i * Math.PI / 2; return [cx + Math.cos(a) * R * f, cy + Math.sin(a) * R * f]; };
+    const pt = (i, f) => { const a = -Math.PI / 2 + i * Math.PI * 2 / n; return [cx + Math.cos(a) * R * f, cy + Math.sin(a) * R * f]; };
     x.strokeStyle = 'rgba(0,0,0,0.15)'; x.lineWidth = 1;
-    for (const f of [0.25, 0.5, 0.75, 1]) { x.beginPath(); for (let i = 0; i < 4; i++) { const [px, py] = pt(i, f); i ? x.lineTo(px, py) : x.moveTo(px, py); } x.closePath(); x.stroke(); }
-    for (let i = 0; i < 4; i++) { const [px, py] = pt(i, 1); x.beginPath(); x.moveTo(cx, cy); x.lineTo(px, py); x.stroke(); }
-    x.beginPath(); RAD.forEach(([k], i) => { const [px, py] = pt(i, GK.clamp(rad[k] / 100, 0.05, 1)); i ? x.lineTo(px, py) : x.moveTo(px, py); }); x.closePath();
+    for (const f of [0.25, 0.5, 0.75, 1]) { x.beginPath(); for (let i = 0; i < n; i++) { const [px, py] = pt(i, f); i ? x.lineTo(px, py) : x.moveTo(px, py); } x.closePath(); x.stroke(); }
+    for (let i = 0; i < n; i++) { const [px, py] = pt(i, 1); x.beginPath(); x.moveTo(cx, cy); x.lineTo(px, py); x.stroke(); }
+    x.beginPath(); RAD.forEach(([k], i) => { const [px, py] = pt(i, GK.clamp((rad[k] || 0) / 100, 0.05, 1)); i ? x.lineTo(px, py) : x.moveTo(px, py); }); x.closePath();
     x.fillStyle = col + '66'; x.fill(); x.strokeStyle = col; x.lineWidth = 2; x.stroke();
-    x.fillStyle = '#1c1a20'; x.font = 'bold 9px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillStyle = '#1c1a20'; x.font = 'bold 8.5px sans-serif'; x.textBaseline = 'middle';
     RAD.forEach(([k, l], i) => {
-      let [px, py] = pt(i, 1.17);
-      x.textAlign = i === 1 ? 'right' : i === 3 ? 'left' : 'center';
-      if (i === 1) px = W - 1; if (i === 3) px = 1;
-      const val = rad._show ? rad._show[k] : rad[k];
-      if (i === 1 || i === 3) { x.fillText(l, px, py - 6); x.fillText(String(val), px, py + 5); } else x.fillText(l + ' ' + val, px, py);
+      let [px, py] = pt(i, 1.2); const a = -Math.PI / 2 + i * Math.PI * 2 / n;
+      x.textAlign = Math.cos(a) > 0.3 ? 'right' : Math.cos(a) < -0.3 ? 'left' : 'center';
+      if (Math.cos(a) > 0.3) px = Math.min(W - 1, px + 12); if (Math.cos(a) < -0.3) px = Math.max(1, px - 12);
+      x.fillText(l, px, py - 5); x.fillText(String(rad[k] != null ? rad[k] : '–'), px, py + 5);
     });
   };
   const BUDGET = 290, RMIN = 40, RMAX = 95;
   H.defaultRadar = () => ({ shoot: 72, speed: 72, defence: 74, handle: 72 });
   H.players = function (m, back) {
     const teamCol = (p) => (p.team.i === 0 ? '#b8232f' : '#1d2b5a');
-    const card = H.modal(`<h2>Players</h2><div class="pgrid2"></div><div class="row end"><button class="btn" data-back id="plB">Back</button></div>`, 'wide');
+    const card = H.modal(`<h2>Players</h2><p class="muted small">Tap anyone for their info: traits, playstyle, portrait, Zone song.</p><div class="pgrid2"></div><div class="row end"><button class="btn" data-back id="plB">Back</button></div>`, 'wide');
     const g = card.querySelector('.pgrid2');
     m.players.forEach((p) => {
-      const el = h(`<div class="pcard"><b>#${p.d.num} ${esc(nm(p))}</b><small>${(p.d.styles || []).map((k) => GK.STYLES[k].label).join(' · ') || '—'}</small></div>`);
-      const c = document.createElement('canvas'); c.width = 260; c.height = 260; c.style.width = '130px'; c.style.height = '130px';
+      const el = h(`<div class="pcard"><b>#${p.d.num} ${esc(nm(p))}</b><small>${esc((GK.PLAYSTYLES[p.d.playstyle] || {}).label || '—')}</small><small>${(p.d.traits || []).map((k) => GK.TRAITS[k].label.replace('The ', '')).join(' · ') || 'no traits'}</small></div>`);
+      const c = document.createElement('canvas'); c.width = 280; c.height = 280; c.style.width = '140px'; c.style.height = '140px';
       el.insertBefore(c, el.children[1]); g.appendChild(el);
-      const x = c.getContext('2d'); x.setTransform(2, 0, 0, 2, 0, 0); const fake = { getContext: () => x, width: 130, height: 130 }; H.drawRadar(fake, p.radar, teamCol(p));
+      el.onclick = () => GK.info.ofPlayer(p, () => H.players(m, back));
+      const x = c.getContext('2d'); x.setTransform(2, 0, 0, 2, 0, 0); const fake = { getContext: () => x, width: 140, height: 140 }; H.drawRadar(fake, p.radar, teamCol(p));
     });
     card.querySelector('#plB').onclick = back;
-  };
-  function radarEditor(box) {
-    const S = GK.settings; S.radar = S.radar || H.defaultRadar();
-    const c = document.createElement('canvas'); c.width = 280; c.height = 280; c.style.width = '140px'; c.style.height = '140px';
-    const x = c.getContext('2d'); x.setTransform(2, 0, 0, 2, 0, 0); const fake = { getContext: () => x, width: 140, height: 140 };
-    box.innerHTML = '<div class="redit"><div class="rleft"></div><div class="rrows"></div></div><div class="muted small rleftover"></div>';
-    box.querySelector('.rleft').appendChild(c);
-    const rows = box.querySelector('.rrows'), left = box.querySelector('.rleftover');
-    const draw = () => {
-      const R = S.radar, used = R.shoot + R.speed + R.defence + R.handle;
-      H.drawRadar(fake, R, '#b8232f');
-      rows.innerHTML = '';
-      RAD.forEach(([k, l]) => {
-        const r = h(`<div class="rrow"><span>${l}</span><button class="rb">−</button><b>${R[k]}</b><button class="rb">+</button></div>`);
-        const [minus, plus] = r.querySelectorAll('.rb');
-        minus.onclick = () => { if (R[k] - 2 >= RMIN) { R[k] -= 2; GK.saveSettings(); draw(); } };
-        plus.onclick = () => { if (R[k] + 2 <= RMAX && used + 2 <= BUDGET) { R[k] += 2; GK.saveSettings(); draw(); } };
-        rows.appendChild(r);
-      });
-      left.textContent = `${BUDGET - used} points left · Shoot: shot & pass accuracy · Speed: feet, rush, jump · Defence: steal / defend / block windows · Handle: crossovers, rush with the ball, pass speed. Each one also makes its moves cheaper on your breath.`;
-    };
-    draw();
-  }
-
-  // ---- title / setup
-  H.title = function () {
-    const S = GK.settings;
-    $('#hud').classList.add('hidden');
-    const card = H.modal(`<div class="sL"><div class="title"><div class="logo">学生 <span>GAKUSEI</span></div><div class="muted">Basketball prototype · ${GK.TEAMS.home.jp} vs ${GK.TEAMS.away.jp}</div></div>
-      <button class="btn big" id="tGo">Tip off ▶</button>
-      <label class="tog"><input type="checkbox" id="tSnd" ${S.sound ? 'checked' : ''}> Sound</label></div>
-      <div class="sR"><h3>Mode</h3><div class="row wrap" id="tMode">${[1, 2, 3, 4, 5].map((n) => `<button class="chip2 ${S.mode === n ? 'sel' : ''}" data-v="${n}">${n}v${n}</button>`).join('')}</div>
-      <div class="muted small">1v1–3v3 are half court (FIBA 3x3 style: 12 s, clear the ball behind the arc after a stop).</div>
-      <h3>Game length</h3><div class="row wrap" id="tMin">${[1, 2, 3, 5].map((n) => `<button class="chip2 ${S.minutes === n ? 'sel' : ''}" data-v="${n}">${n} min</button>`).join('')}</div>
-      <h3>Your player <small class="muted">(Defender · Playmaker)</small></h3><div id="tRadar"></div>
-      <h3>Opponents</h3><div class="row wrap" id="tDiff">${['easy', 'normal', 'hard'].map((n) => `<button class="chip2 ${S.difficulty === n ? 'sel' : ''}" data-v="${n}">${n}</button>`).join('')}</div>
-      <details><summary>Controls</summary><div class="help">
-        <p><b>Joystick</b> (bottom-left): move. Push it all the way to <b>sprint</b> — it eats stamina fast.</p>
-        <p><b>SHOOT</b> (like 2K): hold it — a bar fills next to you. <b>Let go in the green.</b> Running at the rim = a <b>layup</b> (faster bar). Defenders standing in your <b>white cone</b> (toward the rim) make it harder — it turns red.</p>
-        <p><b>Pump fake</b>: hold SHOOT past a second — you keep the ball up (HOLD). Then: tap SHOOT again to shoot, walk to take your <b>2 steps</b> (a third is a <b>travel</b>), or tap a teammate's name to pass right away.</p>
-        <p><b>Pass</b>: tap a teammate's <b>name</b> (bottom) — his colour dot lights up and SHOOT becomes <b>PASS</b>. Hold longer = harder & further (the white tick is just right). Too soft = short / picked off. A bullet from close can bounce off weak hands. Tap the name again to cancel.</p>
-        <p><b>DRIBBLE</b>: hold = dribble in place (aim), release = a quick move you can bend with the stick. Done sharply, it wrong-foots defenders (ankles!).</p>
-        <p><b>JUMP</b> / <b>STEAL</b>: hold and drag to aim the 90° cone, release to act. Jumping at a pump fake gets you wrong-footed.</p>
-        <p><b>RUSH</b>: a burst you can steer. Running into a defender in front of you slows you down — rush through him instead. On defense, RUSH right after your man bursts and you follow his line (a step back), then you're back in your stance.</p>
-        <p><b>DEFEND</b>: hold for a stance (arms out). Standing still = set (draw charges). On offense it's a <b>SCREEN</b> — move into him and it's a foul.</p>
-        <p><b>📣</b>: calls (Ball!, Screen me!, D up!…) — teammates may or may not listen. <b>Ⓐ</b>: team talk (the game freezes). <b>Timeout</b>: huddle, subs, tactics.</p>
-        <p>Keyboard: WASD + Shift, J shoot/pass/jump, K dribble/steal, L rush, Space defend, 1-4 pick a teammate, Q calls, T talk, P pause.</p></div></details></div>`, 'setup wide');
-    const chips = (id, key, conv) => card.querySelectorAll(`#${id} .chip2`).forEach((b) => (b.onclick = () => { S[key] = conv(b.dataset.v); GK.saveSettings(); card.querySelectorAll(`#${id} .chip2`).forEach((x) => x.classList.toggle('sel', x === b)); }));
-    chips('tMode', 'mode', Number); chips('tMin', 'minutes', Number); chips('tDiff', 'difficulty', String);
-    radarEditor(card.querySelector('#tRadar'));
-    card.querySelector('#tSnd').onchange = (e) => { S.sound = e.target.checked; GK.saveSettings(); };
-    card.querySelector('#tGo').onclick = () => { H.close(); GK.audio && GK.audio.unlock(); GK.start({ mode: S.mode, minutes: S.minutes, difficulty: S.difficulty }); };
   };
 })(window.GK);

@@ -20,7 +20,7 @@
     const u = m.user, hb = u && u.hasBall;
     const defense = u && m.poss >= 0 && m.poss !== u.team.i && !hb;
     return {
-      main: hb ? (I.target && !(u.state === 'gather' && u.held) ? 'PASS' : 'SHOOT') : 'JUMP',
+      main: hb ? 'SHOOT' : 'JUMP',
       sec: hb ? 'DRIBBLE' : defense || !m.ball.holder ? 'STEAL' : 'BALL!',
       guard: hb ? 'SHIELD' : defense ? 'DEFEND' : 'SCREEN',
     };
@@ -29,7 +29,7 @@
   I.window = function (u) {
     const lay = u.meterTf < 0.6, rt = lay ? u.rating('finish') : C().isThree(u.x, u.y, u.attackSide) ? u.rating('three') : u.rating('mid');
     const pen = GK.match.ref.contestOf(u).pen;
-    return { c: 0.86, w: GK.clamp((lay ? 0.12 : 0.085) + (rt - 60) / 900 - pen * 0.12 + 0.05 * u.zoneK, 0.04, 0.17) };
+    return { c: 0.86, w: GK.clamp((lay ? 0.11 : 0.07) + 0.1 * GK.sk01(rt) - pen * 0.12 + 0.05 * u.zoneK, 0.04, 0.2) };
   };
   const C = () => GK.COURT;
   I.releaseQ = function (u) {
@@ -46,49 +46,42 @@
   const U = () => (GK.match && !GK.match.user.benched && !GK.paused ? GK.match.user : null);
   const stickAng = (u) => { const s = I.stick.mag > 0.2 ? I.stick : I.kb().mag ? I.kb() : null; if (!s) return u.face; const w = R().s2w(s.x, s.y); return Math.atan2(w.y, w.x); };
   const stickDir = () => { const s = I.stick.mag > 0.25 ? I.stick : I.kb().mag ? I.kb() : null; if (!s) return null; const w = R().s2w(s.x, s.y); return Math.atan2(w.y, w.x); };
-  // the pass markers: one per teammate, in his colour, fanned out beside SHOOT
-  I.mates = () => { const m = GK.match; return m ? m.user.team.onCourt.filter((p) => !p.user && !p.benched).slice(0, 4) : []; };
-  I.markerAng = (i) => Math.PI * (1 - i * 0.22) - 0.1; // left → up-left
-  function showMarkers(on) {
-    const box = $('#passMarkers'); if (!box) return;
-    if (!on) { box.classList.remove('on'); box.innerHTML = ''; return; }
-    const ms = I.mates(), b = $('#btnMain').getBoundingClientRect(), cx = b.left + b.width / 2, cy = b.top + b.height / 2;
-    box.innerHTML = ms.map((p, i) => { const a = I.markerAng(i), x = cx + Math.cos(a) * 92, y = cy + Math.sin(a) * 92; return `<div class="pm" data-i="${i}" style="left:${x}px;top:${y}px;--dot:${p.d.dot || '#fff'}"><b>${i + 1}</b><span>${GK.esc(p.name.split(' ').pop())}</span></div>`; }).join('');
-    box.classList.add('on');
-  }
-  I.slideMain = function (dx, dy) { // finger offset from the SHOOT button
-    const u = U(); if (!u || !u.hasBall || I.mainRole !== 'shot' && I.mainRole !== 'pass') return;
-    const d = Math.hypot(dx, dy), ms = I.mates();
-    let pick = null;
-    if (d > 26) { const a = Math.atan2(dy, dx); let best = 0.5; ms.forEach((p, i) => { const e = Math.abs(GK.angDiff(a, I.markerAng(i))); if (e < best) { best = e; pick = p; } }); }
-    if (pick) { if (I.target !== pick) { I.target = pick; GK.emit('sfx', 'tick'); } I.mainRole = 'pass'; I.mode = 'pass'; I.passHold = true; }
-    else if (I.mainRole === 'pass' && d < 18) { I.mainRole = 'shot'; I.mode = 'shot'; I.target = null; I.passHold = false; }
-    document.querySelectorAll('#passMarkers .pm').forEach((el) => el.classList.toggle('sel', !!pick && ms[+el.dataset.i] === pick));
+  I.mates = () => { const m = GK.match; return m ? m.user.team.onCourt.filter((p) => !p.user && !p.benched) : []; };
+  // PASS: hold it and point the joystick at the teammate you want (he lights up in his colour, a line shows the pass);
+  // hold longer = harder & further; let go to throw. A quick tap = a pass at just the right power to whoever you aim at.
+  I.aimMate = function (u) {
+    const ms = I.mates(); if (!ms.length) return null;
+    const a = stickDir();
+    let best = null, bv = 1e9;
+    for (const p of ms) {
+      const d = Math.hypot(p.x - u.x, p.y - u.y), pa = Math.atan2(p.y - u.y, p.x - u.x);
+      const off = a == null ? Math.abs(GK.angDiff(u.face, pa)) * 0.6 : Math.abs(GK.angDiff(a, pa));
+      const v = off * 2.2 + d * 0.04 - (a == null && I.target === p ? 0.6 : 0);
+      if (v < bv) { bv = v; best = p; }
+    }
+    return best;
+  };
+  I.passDown = function () {
+    const u = U(); if (!u || !u.hasBall) return;
+    I.passHold = true; I.mode = 'pass'; I.passT0 = now(); I.target = I.aimMate(u);
+  };
+  I.passUp = function () {
+    const u = U(); const held = now() - I.passT0; I.passHold = false;
+    if (!u || !u.hasBall) { I.mode = 'shot'; return; }
+    const t = I.aimMate(u) || I.target; I.mode = 'shot';
+    if (t) u.passTo(t, false, held < 0.16 ? null : I.power());
+    I.target = null;
   };
   I.mainDown = function () {
     const u = U(); if (!u) return;
-    if (u.hasBall) { I.passT0 = now(); I.target = null; I.passHold = false; showMarkers(true); }
     if (!u.hasBall) { I.mainRole = 'jump'; u.jump(stickDir()); return; } // you fly where the left stick points (centred = straight up)
-    // a teammate picked: SHOOT is a pass (hold for power) — unless you pump-faked, then it's your shot again
-    if (I.target && !I.target.benched && !(u.state === 'gather' && u.held)) {
-      I.mainRole = 'pass'; I.mode = 'pass'; I.passHold = true; I.passT0 = now();
-      if (u.state !== 'gather') u.gather();
-      return;
-    }
     I.mainRole = 'shot'; I.mode = 'shot'; I.holdMain = true;
     if (u.state === 'gather' && u.held) { u.held = false; u.meterT = 0; return; } // from the pump fake: a fresh release
     u.gather();
   };
   I.mainUp = function () {
-    showMarkers(false);
-    const u = U(); I.holdMain = false; if (!u) { I.passHold = false; return; }
+    const u = U(); I.holdMain = false; if (!u) return;
     if (I.mainRole === 'jump') return;
-    if (I.mainRole === 'pass') {
-      I.passHold = false;
-      const t = I.target; if (!t || !u.hasBall) return;
-      u.passTo(t, false, I.power()); I.target = null; I.mode = 'shot'; I.mainRole = null;
-      return;
-    }
     if (u.state === 'gather' && u.hasBall && !u.held) {
       const r = I.releaseQ(u);
       if (u.shoot(r.q)) GK.emit('release', { p: u, label: r.label, q: r.q });
@@ -106,23 +99,30 @@
     // ---- floating joystick
     zone.addEventListener('pointerdown', (e) => {
       if (I.stick.id != null) return;
-      I.stick.id = e.pointerId; I.stick.ox = e.clientX; I.stick.oy = e.clientY; flick.low = now(); flick.hi = false;
+      I.stick.id = e.pointerId; I.stick.ox = e.clientX; I.stick.oy = e.clientY; hist.length = 0;
       base.style.left = e.clientX + 'px'; base.style.top = e.clientY + 'px'; base.classList.add('on');
       zone.setPointerCapture(e.pointerId); move(e); e.preventDefault();
     });
-    const flick = { low: now(), hi: false, lastT: -9, lastA: 0 };
+    // DASH: swing the stick quickly from one side to the other — left then right = a dash to the RIGHT (the way you end up)
+    const hist = []; let lastDash = -9;
+    I.swing = function (a, mag) {
+      const t = now();
+      hist.push({ t, a, mag }); while (hist.length && t - hist[0].t > 0.24) hist.shift();
+      if (mag < 0.72 || t - lastDash < 0.3) return;
+      const from = hist.find((h0) => h0.mag > 0.55 && Math.abs(GK.angDiff(h0.a, a)) > 2.3);
+      if (!from) return;
+      lastDash = t; hist.length = 0;
+      const u = U(); if (!u) return;
+      const wa = R().s2wAng(a);
+      if (u.state === 'gather' && u.hasBall && I.holdMain) { u.fadeaway(wa); I.mainUp(); return; } // holding SHOOT: a fadeaway jumper
+      u.dash(wa);
+    };
     const move = (e) => {
       if (e.pointerId !== I.stick.id) return;
       let dx = e.clientX - I.stick.ox, dy = e.clientY - I.stick.oy; const L = Math.hypot(dx, dy);
       if (L > RAD) { dx = dx / L * RAD; dy = dy / L * RAD; }
       I.stick.x = dx / RAD; I.stick.y = dy / RAD; I.stick.mag = Math.min(1, L / RAD);
-      // a flick = centre → edge in a blink; two flicks the same way = DASH
-      const t = now();
-      if (I.stick.mag < 0.35) { flick.low = t; flick.hi = false; }
-      else if (I.stick.mag > 0.85 && !flick.hi) {
-        flick.hi = true;
-        if (t - flick.low < 0.17) { const a = Math.atan2(dy, dx); if (t - flick.lastT < 0.42 && Math.abs(GK.angDiff(a, flick.lastA)) < 0.8) { const u = U(); if (u) u.dash(R().s2wAng(a)); flick.lastT = -9; } else { flick.lastT = t; flick.lastA = a; } }
-      }
+      if (I.stick.mag > 0.2) I.swing(Math.atan2(dy, dx), I.stick.mag);
       knob.style.transform = `translate(${dx}px, ${dy}px)`;
       base.classList.toggle('sprint', I.stick.mag > 0.92);
     };
@@ -138,14 +138,16 @@
       const up = (e) => { if (e.pointerId !== id) return; id = null; el.classList.remove('down'); onUp(aimed); };
       el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
     };
-    aimBtn($('#btnMain'), I.mainDown, () => {}, I.mainUp, I.slideMain);
+    aimBtn($('#btnMain'), I.mainDown, () => {}, I.mainUp);
+    const pb = $('#btnPass');
+    if (pb) { pb.addEventListener('pointerdown', (e) => { e.preventDefault(); pb.setPointerCapture(e.pointerId); pb.classList.add('down'); I.passDown(); }); const pu = () => { pb.classList.remove('down'); if (I.passHold) I.passUp(); }; pb.addEventListener('pointerup', pu); pb.addEventListener('pointercancel', pu); }
     // SECONDARY: DRIBBLE (hold = dribble in place, release = quick move you can bend) / STEAL (aim + release) / BALL! (call for it)
     aimBtn($('#btnSec'),
       () => { const u = U(); if (!u) return; const role = I.role().sec; I.secRole = role; I.secT0 = now(); if (role === 'DRIBBLE') { u.dribbleHold(true); u.cone = { kind: 'dribble', a: stickAng(u), r: 1.6 }; } else if (role === 'STEAL') u.cone = { kind: 'steal', a: stickAng(u), r: 1.3, grow: true }; else GK.ai.call('ball'); },
       (a) => { const u = U(); if (u && u.cone) u.cone.a = a; },
       (aimed) => { const u = U(); if (!u) return; const a = u.cone ? u.cone.a : null; u.cone = null; const held = now() - (I.secT0 || 0);
         if (I.secRole === 'DRIBBLE') u.dribbleMove(aimed || I.stick.mag > 0.3 ? a : null);
-        else if (I.secRole === 'STEAL') { if (held < 0.18 && !aimed) u.steal(null, 0); else u.steal(a, GK.clamp((held - 0.18) / 0.8, 0, 1)); } });
+        else if (I.secRole === 'STEAL') { if (held < 0.26 && !aimed) u.steal(null, 0); else u.steal(a, GK.clamp((held - 0.22) / 0.8, 0, 1)); } });
     $('#btnRush').addEventListener('pointerdown', (e) => { e.preventDefault(); const u = U(); if (u) u.rush(); });
     const g = $('#btnGuard');
     g.addEventListener('pointerdown', (e) => { e.preventDefault(); I.holdGuard = true; g.classList.add('down'); g.setPointerCapture(e.pointerId); });
@@ -161,7 +163,11 @@
       if (k === 'j') I.mainDown();
       if (k === 'k') { const role = I.role().sec; I.secRole = role; if (role === 'DRIBBLE') { u.dribbleHold(true); u.cone = { kind: 'dribble', a: stickAng(u), r: 1.6 }; } else if (role === 'STEAL') u.cone = { kind: 'steal', a: stickAng(u), r: 1.3 }; else GK.ai.call('ball'); }
       if (k === 'l') u.rush();
-      if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { const t = now(); if (I.lastKey === k && t - I.lastKeyT < 0.3) { const kb = I.kb(); if (kb.mag) u.dash(R().s2wAng(Math.atan2(kb.y, kb.x))); } I.lastKey = k; I.lastKeyT = t; }
+      // keyboard dash: tap a direction, then the opposite one quickly (A then D = dash right)
+      const OPP = { a: 'd', d: 'a', w: 's', s: 'w', arrowleft: 'arrowright', arrowright: 'arrowleft', arrowup: 'arrowdown', arrowdown: 'arrowup' };
+      const DV = { a: [-1, 0], d: [1, 0], w: [0, -1], s: [0, 1], arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] };
+      if (OPP[k]) { const t = now(); if (I.lastKey === OPP[k] && t - I.lastKeyT < 0.28) { const a = R().s2wAng(Math.atan2(DV[k][1], DV[k][0])); if (u.state === 'gather' && u.hasBall && I.holdMain) { u.fadeaway(a); I.mainUp(); } else u.dash(a); } I.lastKey = k; I.lastKeyT = t; }
+      if (k === 'h') I.passDown();
       if (k === ' ') { I.holdGuard = true; e.preventDefault(); }
       if (k === 'q') GK.hud && GK.hud.toggleCalls();
       if (k === 't') GK.hud && GK.hud.talk();
@@ -171,6 +177,7 @@
       const k = e.key.toLowerCase(); I.keys[k] = false;
       const u = U(); if (!u) return;
       if (k === 'j') I.mainUp();
+      if (k === 'h' && I.passHold) I.passUp();
       if (k === 'k' && u.cone) { const a = u.cone.a; u.cone = null; if (I.secRole === 'DRIBBLE') u.dribbleMove(a); else if (I.secRole === 'STEAL') u.steal(a); }
       if (k === ' ') I.holdGuard = false;
     });
@@ -188,7 +195,7 @@
     const kb = I.kb();
     let sx = I.stick.x, sy = I.stick.y, mag = I.stick.mag, sprint = mag > 0.92;
     if (kb.mag) { sx = kb.x; sy = kb.y; mag = I.keys.shift ? 1 : 0.8; sprint = !!I.keys.shift; }
-    if (I.passHold && u.hasBall) { mag = 0; sprint = false; } // you plant your feet to throw it
+    if (I.passHold && u.hasBall) { I.target = I.aimMate(u) || I.target; mag = 0; sprint = false; } // the stick aims the pass; your feet stay put
     const w = R().s2w(sx, sy);
     u.in.mx = w.x; u.in.my = w.y; u.in.mag = mag; u.in.sprint = sprint;
     u.in.stance = (I.holdGuard || u.autoStanceT > 0) && m.phase === 'live';
@@ -196,6 +203,6 @@
     if (u.cone && mag > 0.3 && !I.aimDragged) u.cone.a = Math.atan2(w.y, w.x);
     if (u.cone && u.cone.grow) u.cone.r = 1.3 * (1 + 0.55 * GK.clamp((now() - (I.secT0 || 0) - 0.18) / 0.8, 0, 1)) * (u.rushT > 0 ? 1.55 : 1);
     if (I.target && (I.target.benched || I.target.team !== u.team)) I.target = null;
-    if (!u.hasBall && I.mode === 'pass') { I.mode = 'shot'; I.passHold = false; }
+    if (!u.hasBall && I.mode === 'pass') { I.mode = 'shot'; I.passHold = false; I.target = null; }
   };
 })(window.GK);

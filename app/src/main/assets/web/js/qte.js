@@ -15,28 +15,35 @@
   const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
   const nm = (p) => (p.user ? 'You' : p.name.replace(/ #\d+$/, ''));
   const after = (ms, f) => setTimeout(f, ms);
-  const portrait = (p) => GK.talk.portraitURL(p.look, p.d);
+  const portrait = (p) => GK.pinfo(p.id).portrait || GK.chat.portrait({ look: p.look }).src;
   const shake = (n = 1) => { const el = $('#qte'); el.classList.remove('shk', 'shk2'); void el.offsetWidth; el.classList.add(n > 1 ? 'shk2' : 'shk'); };
   const flash = (col) => { const f = $('#qte .qflash'); if (!f) return; f.style.background = col; f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); };
   const live = (m) => m && !m.autoplay && !GK.simulating && m.phase === 'live' && !Q.active && !(GK.talk && GK.talk.open);
-  const sk01 = (v) => GK.clamp((GK.sk(v) - 0.67) / 1.37, 0, 1); // a stat as 0 (poor) … 1 (elite)
+  const sk01 = (v) => GK.clamp(GK.sk01(v), 0, 1); // a stat as 0 (poor) … 1 (elite)
 
   // ---------------------------------------------------------------- when does a duel happen?
+  // 1 vs 1: you dribbling into a set defender, or you in your stance on a dribbler (10%).
+  // A DOUBLE TEAM: two or three of them on you at once — and if a second defender joins while you're already being guarded
+  // (no duel fired), that's another 10% roll, with everyone in it.
+  const onYou = (m, u) => m.players.filter((o) => o.team !== u.team && !o.benched && o.state !== 'down' && GK.dist(o, u) < 1.6 && (o.in.stance || GK.dist(o, u) < 1.15));
   Q.check = function (m, dt) {
     Q.cd = Math.max(0, Q.cd - dt);
     const u = m.user; if (!u || u.benched || !live(m)) return;
-    let opp = null, role = null;
-    if (u.hasBall && u.dribbling) { opp = m.players.find((o) => o.team !== u.team && !o.benched && o.in.stance && o.state === 'free' && GK.dist(o, u) < 1.4); role = 'attack'; }
-    else if (u.in.stance && !u.hasBall) { const hb = m.ball.holder; if (hb && hb.team !== u.team && hb.dribbling && GK.dist(u, hb) < 1.4) { opp = hb; role = 'defend'; } }
-    const key = opp ? opp.id : null;
+    let opps = [], role = null;
+    if (u.hasBall && u.dribbling) { opps = onYou(m, u).filter((o) => o.state === 'free'); role = 'attack'; }
+    else if (u.in.stance && !u.hasBall) { const hb = m.ball.holder; if (hb && hb.team !== u.team && hb.dribbling && GK.dist(u, hb) < 1.4) { opps = [hb]; role = 'defend'; } }
+    const key = opps.map((o) => o.id).sort().join('+') || null;
     if (key === Q.engaged) return;
+    const was = Q.engaged ? Q.engaged.split('+') : [];
     Q.engaged = key;
-    if (opp && Q.cd <= 0 && Math.random() < 0.1) Q.start(m, u, opp, role);
+    if (!opps.length || Q.cd > 0) return;
+    const joined = opps.length >= 2 && was.length >= 1 && opps.some((o) => !was.includes(o.id)); // a help defender just arrived
+    if (Math.random() < 0.1 || (joined && Math.random() < 0.1)) Q.start(m, u, opps.slice(0, 3), role);
   };
 
-  // ---------------------------------------------------------------- the duel dialog
+  // ---------------------------------------------------------------- the duel dialog (the Mirehollow chat: their portraits, GO)
   const CANNED = {
-    open: { attack: ['What you think you gonna do?', 'Try me.', 'You\'re not getting past me.', 'Too slow.', 'Come on then.', 'I\'ve seen your moves.'], defend: ['Out of my way.', 'You can\'t guard me.', 'Watch closely.', 'Step aside.', 'Pathetic.'] },
+    open: { attack: ['What you think you gonna do?', 'Try me.', 'You\'re not getting past me.', 'Too slow.', 'Come on then.', 'I\'ve seen your moves.'], defend: ['Out of my way.', 'You can\'t guard me.', 'Watch closely.', 'Step aside.', 'Pathetic.'], double: ['Two of us. Good luck.', 'Nowhere to go.', 'Trap him!', 'Pick it up. I dare you.'] },
     reply: {
       hothead: ['HAH? Say that again!', 'Shut up and play!', 'You talk too much.', 'I\'ll make you eat those words.'],
       cold: ['…', 'Whatever.', 'Are you done?', 'Boring.'],
@@ -44,92 +51,118 @@
       rookie: ['W-we\'ll see!', 'I won\'t lose!', 'Eh?!'],
       giant: ['…mm.', 'Okay.', 'Please don\'t.'],
       quiet: ['…', '*stares*', 'Mm.'],
-      bot: ['Heh.', 'Sure.', 'Bring it.', '…', 'Big words.'],
+      bot: ['Heh.', 'Sure.', 'Bring it.', '…', 'Big words.', 'Keep talking.', 'You done?'],
     },
   };
-  const persona = (p) => { const b = p.brain || {}; return `${p.d.pos} basketball player for ${p.team.def.name}; ${p.d.preset || 'average'} type; ego ${(b.ego || 0.5).toFixed(1)}, temper ${(b.temper || 0.5).toFixed(1)}, composure ${(b.composure || 0.5).toFixed(1)}; play styles: ${(p.d.styles || []).join(', ') || 'none'}`; };
-  Q.start = function (m, u, opp, role) {
+  const persona = (p) => { const b = p.brain || {}, ps = p.d.playstyle && GK.PLAYSTYLES[p.d.playstyle]; return `${p.d.pos} for ${p.team.def.name}, #${p.d.num}; ${GK.llm.looks(p)}; ${p.d.preset || 'average'} type (ego ${(b.ego || 0.5).toFixed(1)}, temper ${(b.temper || 0.5).toFixed(1)}, composure ${(b.composure || 0.5).toFixed(1)})${ps ? '; plays like "' + ps.label + '"' : ''}; traits: ${(p.d.traits || []).join(', ') || 'none'}`; };
+  Q.persona = persona;
+  Q.member = (p, extra) => { const pi = GK.pinfo(p.id); return Object.assign({ id: p.id, name: nm(p), look: p.look, outfit: null, portrait: pi.portrait, pScale: pi.pScale, pX: pi.pX, pY: pi.pY, col: p.team.i === 0 ? (p.d.dot || '#b8232f') : '#2a4ab8', sub: `#${p.d.num} · ${p.d.pos} · ${p.team.def.short}` }, extra || {}); };
+  const strength = (p, role) => GK.clamp(((role === 'attack' ? (GK.sk01(p.rating('perD')) + GK.sk01(p.rating('steal'))) : (GK.sk01(p.rating('handle')) + GK.sk01(p.rating('speed')))) / 2) * 1.15, 0, 1);
+  Q.start = function (m, u, opps, role) {
+    if (!Array.isArray(opps)) opps = [opps];
+    const opp = opps[0], group = opps.length > 1;
     Q.active = true; GK.freeze = true; Q.cd = 14; GK.cine('duel', opp);
-    GK.memo('DUEL', u, opp); GK.emit('sfx', 'whistle');
-    const s = GK.clamp(((role === 'attack' ? (sk01(opp.rating('perD')) + sk01(opp.rating('steal'))) : (sk01(opp.rating('handle')) + sk01(opp.rating('speed')))) / 2) * 1.15, 0, 1);
-    const hist = [];
-    const sc = `${m.teams[0].score}-${m.teams[1].score}`, clock = GK.fmtClock(m.clock);
-    const situation = `A one-on-one duel mid-game (${role === 'attack' ? 'you are guarding the player, who has the ball' : 'you have the ball and the player is guarding you'}). Score ${m.teams[1 - opp.team.i] === m.teams[0] ? sc : sc}, ${clock} left. The player may trash talk you.`;
-    const opening = Math.random() < 0.4 ? null : GK.pick(CANNED.open[role]);
-    const ctl = GK.talk.show({
-      name: nm(opp), sub: `#${opp.d.num} · ${opp.team.def.short} · ${'★'.repeat(1 + Math.round(s * 4))}`, look: opp.look, d: opp.d, freeze: false,
-      lines: opening ? [{ who: 'them', text: opening }] : [],
-      placeholder: 'Talk to him… or just hit GO',
-      onSend: async (text) => {
-        hist.push({ who: 'You', text });
-        if (GK.llm.on('aiDuels')) { const r = await GK.llm.say({ who: nm(opp), persona: persona(opp), situation, history: hist, maxWords: 18 }); if (r !== undefined) { if (r) hist.push({ who: nm(opp), text: r }); return r; } }
-        const pool = CANNED.reply[opp.d.lines || 'bot'] || CANNED.reply.bot; return Math.random() < 0.25 ? null : GK.pick(pool);
+    opps.forEach((o) => GK.memo('DUEL', u, o)); GK.emit('sfx', 'whistle');
+    // a double team is harder: the best of them, plus a bit for every extra body
+    const s = GK.clamp(Math.max(...opps.map((o) => strength(o, role))) + 0.14 * (opps.length - 1), 0, 1);
+    const stars = '★'.repeat(1 + Math.round(s * 4));
+    const situation = `${group ? `A DOUBLE TEAM mid-game: ${opps.map(nm).join(' and ')} are trapping the player, who has the ball` : role === 'attack' ? `A one-on-one duel mid-game: ${nm(opp)} is guarding the player, who has the ball` : `A one-on-one duel mid-game: the player is guarding ${nm(opp)}, who has the ball`}. Everything freezes for a second — a stare-down before the move. The player may trash talk.`;
+    const opening = [];
+    const talkers = GK.shuffle(opps.slice()).slice(0, group ? 2 : 1);
+    talkers.forEach((o) => { if (Math.random() < 0.65) opening.push({ who: o.id, say: GK.pick(group ? CANNED.open.double : CANNED.open[role]) }); });
+    const go = (c) => { c.close(); minigame(m, u, opps, role, s); };
+    GK.chat.open({
+      members: opps.map((o) => Q.member(o, { sub: `#${o.d.num} · ${o.d.pos} · ${stars}` })),
+      title: group ? `DOUBLE TEAM · ${opps.length} on you` : 'DUEL', freeze: false, opener: opening,
+      placeholder: group ? 'Talk to them… or just hit GO' : 'Talk to him… or just hit GO',
+      logTitle: `Duel with ${opps.map(nm).join(', ')} · ${m.teams[0].score}-${m.teams[1].score}`,
+      quick: [{ label: 'GO ▶', cls: 'go', fn: go }],
+      onSend: async (text, to, ctl) => {
+        if (GK.llm.on('aiDuels')) {
+          const r = await GK.llm.group({ members: opps.map((o) => ({ id: o.id, name: nm(o), persona: persona(o) })), setting: situation, context: GK.llm.matchContext(m), history: ctl.c ? ctl.c.lines.map((l) => ({ who: l.who === 'player' ? GK.llm.playerName() : nm(opps.find((o) => o.id === l.who) || opp), text: l.text })) : [], text, to, maxWords: 22 });
+          if (r) return r;
+        }
+        const who = (to && opps.find((o) => o.id === to)) || GK.pick(opps);
+        const pool = CANNED.reply[who.d.lines || 'bot'] || CANNED.reply.bot;
+        return { lines: Math.random() < 0.2 ? [] : [{ who: who.id, say: GK.pick(pool) }] };
       },
-      buttons: [{ label: 'GO ▶', cls: 'go', fn: (c) => { c.close(); minigame(m, u, opp, role, s); } }],
     });
-    if (opening) hist.push({ who: nm(opp), text: opening });
-    Q.ctl = ctl;
   };
-  function minigame(m, u, opp, role, s) {
-    const el = $('#qte');
+  function minigame(m, u, opps, role, s) {
+    const opp = opps[0], el = $('#qte');
     const tok = Q.tok = (Q.tok || 0) + 1;
     el.innerHTML = `<div class="qbg"></div><div class="qlines"></div><div class="qflash"></div>
-      <div class="qtop"><div class="qp me"><img src="${portrait(u)}"><b>${GK.esc(nm(u))}</b></div><div class="qvs">VS</div><div class="qp op"><img src="${portrait(opp)}"><b>${GK.esc(nm(opp))}</b><small>${'★'.repeat(1 + Math.round(s * 4))}</small></div></div>
+      <div class="qtop"><div class="qp me"><img src="${portrait(u)}"><b>${GK.esc(nm(u))}</b></div><div class="qvs">VS</div><div class="qp op">${opps.map((o) => `<img src="${portrait(o)}">`).join('')}<b>${GK.esc(opps.map(nm).join(' + '))}</b><small>${'★'.repeat(1 + Math.round(s * 4))}</small></div></div>
       <div class="qgame"></div>`;
-    el.className = 'on in fight';
+    el.className = 'on in fight' + (opps.length > 1 ? ' group' : '');
     const games = [memory, calc, pads, stroop, taps];
     const g = Q.force != null ? games[Q.force] : GK.pick(games), area = $('#qte .qgame');
     flash('rgba(255,255,255,0.8)'); shake(2); GK.emit('sfx', 'block');
     area.innerHTML = `<div class="qtitle">${g.title}</div><div class="qhint">${g.hint}</div><div class="qbars"><div class="qbar me"><i></i></div><div class="qbar op"><i></i></div></div><div class="qbox"></div>`;
-    after(550, () => { if (tok === Q.tok) g(area.querySelector('.qbox'), s, area, (win) => { if (tok === Q.tok) finish(m, u, opp, role, win); }); });
+    after(550, () => { if (tok === Q.tok) g(area.querySelector('.qbox'), s, area, (win) => { if (tok === Q.tok) finish(m, u, opps, role, win); }); });
   }
   // the result — the winner really gets what he won
-  function finish(m, u, opp, role, win) {
-    const el = $('#qte');
+  function finish(m, u, opps, role, win) {
+    const el = $('#qte'), opp = opps[0];
     el.classList.add(win ? 'won' : 'lost');
     el.appendChild(h(`<div class="qres ${win ? 'w' : 'l'}">${win ? 'YOU WIN THE DUEL' : 'YOU LOSE THE DUEL'}</div>`));
     flash(win ? 'rgba(120,255,160,0.6)' : 'rgba(255,80,60,0.6)'); shake(2); GK.emit('sfx', win ? 'steal' : 'block');
-    GK.memo(win ? 'DW' : 'DL', u, opp);
+    opps.forEach((o) => GK.memo(win ? 'DW' : 'DL', u, o));
     after(850, () => {
-      el.className = ''; el.innerHTML = ''; Q.active = false; GK.freeze = false; Q.engaged = opp.id;
-      const handler = role === 'attack' ? u : opp, defender = role === 'attack' ? opp : u;
-      const W = win ? u : opp, L = win ? opp : u;
-      stun(L);
-      if (W === defender && m.ball.holder === handler) { // the defender won: he takes it
-        defender.st.stl++; handler.st.tov++; GK.zoneEvent(handler, 'tov'); GK.zoneEvent(defender, 'steal');
-        m.ball.give(defender, 'steal'); m.ref.log(`${nm(defender)} takes it from ${nm(handler)} (duel)`);
-        GK.emit('banner', { text: 'STOLEN!', sub: `${nm(defender)} won the duel`, kind: 'big' });
-      } else { // the handler won: a burst out of it
-        W.boostT = Math.max(W.boostT, 0.5); W.invulnT = Math.max(W.invulnT, 0.5);
-        GK.emit('banner', { text: 'BLOWN BY', sub: `${nm(W)} won the duel`, kind: 'big' });
+      el.className = ''; el.innerHTML = ''; Q.active = false; GK.freeze = false; Q.engaged = opps.map((o) => o.id).sort().join('+');
+      const handler = role === 'attack' ? u : opp;
+      const defenders = role === 'attack' ? opps : [u];
+      if (!win) {
+        stun(u);
+        if (role === 'attack' && m.ball.holder === u) { // they won: the best of them takes it
+          const d = opps.slice().sort((a, b) => b.rating('steal') - a.rating('steal'))[0];
+          d.st.stl++; u.st.tov++; GK.zoneEvent(u, 'tov'); GK.zoneEvent(d, 'steal');
+          m.ball.give(d, 'steal'); m.ref.log(`${nm(d)} takes it from ${nm(u)} (duel)`);
+          GK.emit('banner', { text: 'STOLEN!', sub: `${nm(d)} won the duel`, kind: 'big' });
+          d.addAdren(10); d.breath2(2);
+        } else { opp.boostT = Math.max(opp.boostT, 0.5); opp.invulnT = Math.max(opp.invulnT, 0.5); GK.emit('banner', { text: 'BLOWN BY', sub: `${nm(opp)} won the duel`, kind: 'big' }); opp.addAdren(10); }
+        u.breath2(-2);
+      } else {
+        if (role === 'attack') { defenders.forEach(stun); u.boostT = Math.max(u.boostT, 0.5); u.invulnT = Math.max(u.invulnT, 0.5); GK.emit('banner', { text: opps.length > 1 ? 'SPLIT THE TRAP' : 'BLOWN BY', sub: 'You won the duel', kind: 'big' }); }
+        else if (m.ball.holder === opp) { stun(opp); u.st.stl++; opp.st.tov++; GK.zoneEvent(opp, 'tov'); GK.zoneEvent(u, 'steal'); m.ball.give(u, 'steal'); m.ref.log(`${nm(u)} takes it from ${nm(opp)} (duel)`); GK.emit('banner', { text: 'STOLEN!', sub: 'You won the duel', kind: 'big' }); }
+        u.addAdren(10); u.breath2(2);
       }
-      W.addAdren(10); W.breath2(2); L.breath2(-2);
-      GK.emit('kick', 1.4); GK.cine(W.hasBall ? 'steal' : 'perfect', W);
+      GK.emit('kick', 1.4); GK.cine(m.ball.holder && m.ball.holder.team === u.team ? 'steal' : 'perfect', win ? u : opp);
     });
   }
   const stun = (p) => { p.stagger(0.8, 0); p.offT = Math.max(p.offT, 0.9); p.vx *= 0.1; p.vy *= 0.1; };
 
   // ---------------------------------------------------------------- the timing slider
-  // diff 0..1: faster sweep, smaller zone. cb(hit: boolean)
-  Q.slider = function ({ title, sub, diff, col }, cb) {
+  // diff 0..1: faster sweep, smaller zone. A TAP button (or the screen). It waits half a second before it starts moving,
+  // and only counts as a miss once the bar has swept past the zone more than three times. cb(hit: boolean)
+  Q.slider = function ({ title, sub, diff, col, who }, cb) {
     Q.active = true; GK.freeze = true;
     const el = $('#qte'), tok = Q.tok = (Q.tok || 0) + 1;
     const zw = GK.clamp(0.24 - diff * 0.14, 0.07, 0.24), z0 = GK.rand(0.15, 0.85 - zw), speed = 1.1 + diff * 1.4;
-    el.innerHTML = `<div class="qbg sl"></div><div class="qflash"></div><div class="qsl"><div class="qslT">${GK.esc(title)}</div><div class="qslS">${GK.esc(sub || 'TAP when the bar is in the zone')}</div>
-      <div class="qslBar"><i class="z" style="left:${z0 * 100}%;width:${zw * 100}%;--c:${col || '#7cff8a'}"></i><b class="k"></b></div></div>`;
+    const faces = (who || []).map((p) => `<img src="${portrait(p)}" class="${p.team && GK.match && p.team === GK.match.user.team ? 'mate' : ''}">`).join('');
+    el.innerHTML = `<div class="qbg sl"></div><div class="qflash"></div><div class="qsl">${faces ? `<div class="qslWho">${faces}</div>` : ''}<div class="qslT">${GK.esc(title)}</div><div class="qslS">${GK.esc(sub || 'TAP when the bar is in the zone')}</div>
+      <div class="qslBar"><i class="z" style="left:${z0 * 100}%;width:${zw * 100}%;--c:${col || '#7cff8a'}"></i><b class="k"></b></div><div class="qslReady">READY…</div><button class="qslTap">TAP</button></div>`;
     el.className = 'on in slider';
-    const knob = el.querySelector('.k'), t0 = performance.now(), limit = 2 / speed + 0.1;
-    let done = false;
-    const pos = () => { const t = (performance.now() - t0) / 1000, ph = (t * speed) % 2; return ph < 1 ? ph : 2 - ph; };
+    const knob = el.querySelector('.k'), t0 = performance.now() + 500;
+    let done = false, inZ = false, passes = 0;
+    const pos = () => { const t = Math.max(0, (performance.now() - t0) / 1000), ph = (t * speed) % 2; return ph < 1 ? ph : 2 - ph; };
     const end = (hit) => {
       if (done || tok !== Q.tok) return; done = true;
       el.classList.add(hit ? 'won' : 'lost'); flash(hit ? 'rgba(120,255,160,0.55)' : 'rgba(255,80,60,0.55)'); shake(2);
       GK.emit('sfx', hit ? 'steal' : 'block');
       after(380, () => { el.className = ''; el.innerHTML = ''; Q.active = false; GK.freeze = false; cb(hit); });
     };
-    const tick = () => { if (done) return; const p = pos(); knob.style.left = (p * 100) + '%'; if ((performance.now() - t0) / 1000 > limit) end(false); else requestAnimationFrame(tick); };
+    const tick = () => {
+      if (done) return;
+      const p = pos(), z = p >= z0 && p <= z0 + zw; knob.style.left = (p * 100) + '%';
+      if (performance.now() >= t0) el.querySelector('.qslReady').classList.add('go');
+      if (inZ && !z) { passes++; if (passes > 3) { end(false); return; } }
+      inZ = z; requestAnimationFrame(tick);
+    };
     requestAnimationFrame(tick);
-    el.onpointerdown = (e) => { e.preventDefault(); const p = pos(); end(p >= z0 && p <= z0 + zw); };
+    const fire = (e) => { e.preventDefault(); e.stopPropagation(); if (performance.now() < t0) return; const p = pos(); end(p >= z0 && p <= z0 + zw); };
+    el.querySelector('.qslTap').onpointerdown = fire;
+    el.onpointerdown = fire;
   };
   const npcHits = (v) => Math.random() < 0.3 + sk01(v) * 0.45;
 
@@ -140,7 +173,7 @@
     if (Math.random() > chance) return false;
     const youSteal = p.user, other = youSteal ? hb : p;
     const diff = youSteal ? sk01(hb.rating('handle')) : sk01(p.rating('steal'));
-    Q.slider({ title: youSteal ? 'STEAL!' : 'PROTECT IT!', sub: youSteal ? `${nm(hb)} is open — time it` : `${nm(p)} reaches — time your handle`, diff, col: youSteal ? '#7cff8a' : '#5ab8ff' }, (hit) => {
+    Q.slider({ title: youSteal ? 'STEAL!' : 'PROTECT IT!', sub: youSteal ? `${nm(hb)} is open — time it` : `${nm(p)} reaches — time your handle`, diff, col: youSteal ? '#7cff8a' : '#5ab8ff', who: [other] }, (hit) => {
       const oHit = npcHits(youSteal ? hb.rating('handle') : p.rating('steal'));
       const stealHit = youSteal ? hit : oHit, handHit = youSteal ? oHit : hit;
       let out = stealHit && handHit ? (Math.random() < GK.sk(p.rating('steal')) / (GK.sk(p.rating('steal')) + GK.sk(hb.rating('handle'))) ? 'steal' : 'stun') : stealHit ? 'steal' : handHit ? 'stun' : 'push';
@@ -157,7 +190,7 @@
     if (!opp.length) return false;
     const mates = m.players.filter((o) => o.team === u.team && !o.user && !o.benched && Math.hypot(o.x - ball.x, o.y - ball.y) < 2.5);
     const diff = GK.clamp(0.15 + opp.length * 0.18 + opp.reduce((a, o) => a + sk01(o.rating('rebound')), 0) / opp.length * 0.35 - mates.length * 0.15, 0, 1);
-    Q.slider({ title: 'REBOUND!', sub: `${opp.length} on you${mates.length ? `, ${mates.length} helping` : ''} — time the jump`, diff, col: '#ffd84a' }, (hit) => {
+    Q.slider({ title: 'REBOUND!', sub: `${opp.map(nm).join(', ')} ${opp.length > 1 ? 'are' : 'is'} on you${mates.length ? ` · ${mates.map(nm).join(', ')} helping` : ''} — time the jump`, diff, col: '#ffd84a', who: opp.concat(mates) }, (hit) => {
       if (ball.holder) return;
       const who = hit ? u : opp.sort((a, b) => b.rating('rebound') - a.rating('rebound'))[0];
       ball.give(who, 'rebound'); GK.emit('sfx', 'catch');
@@ -171,7 +204,7 @@
     f.qteDone = true;
     const youBlock = d.user, s = f.shooter;
     const diff = youBlock ? sk01(s.rating(f.shotKind === 'jumper' ? 'three' : 'finish')) : sk01(d.rating('block'));
-    Q.slider({ title: youBlock ? 'BLOCK!' : 'RISE UP!', sub: youBlock ? `swat ${nm(s)}'s shot` : `${nm(d)} is in the air — get it off`, diff, col: youBlock ? '#ff8a6a' : '#7cff8a' }, (hit) => {
+    Q.slider({ title: youBlock ? 'BLOCK!' : 'RISE UP!', sub: youBlock ? `swat ${nm(s)}'s shot` : `${nm(d)} is in the air — get it off`, diff, col: youBlock ? '#ff8a6a' : '#7cff8a', who: [youBlock ? s : d] }, (hit) => {
       if (f.done || f.blocked) return;
       const blockerWins = youBlock ? hit : !hit;
       f.rolled.add(d);
@@ -233,14 +266,14 @@
     const COLS = ['#ff5a5a', '#5ab8ff', '#7cff6a', '#ffd84a'];
     box.innerHTML = `<div class="qround"></div><div class="pgrid">${COLS.map((c, i) => `<button class="pad" data-i="${i}" style="--c:${c}"></button>`).join('')}</div>`;
     const padEls = [...box.querySelectorAll('.pad')], rnd = box.querySelector('.qround');
-    const oppFails = s < 0.35 ? 1 : s < 0.7 ? 2 : 3; // the round where HE loses track
+    const oppFails = 1; // one round: repeat the pattern and you win
     const flashT = 230 - s * 100;
     let seq = [], round = 0, pos = 0, input = false, idle = null;
     const lit = (i, ms) => { padEls[i].classList.add('lit'); GK.emit('sfx', 'tick'); after(ms, () => padEls[i].classList.remove('lit')); };
     const nextRound = () => {
       round++; if (round > oppFails) { rnd.textContent = `${'…'} he lost track!`; meBar(area, 1); return after(400, () => done(true)); }
       rnd.textContent = `Round ${round}`; area.querySelector('.qbar.op i').style.width = (round - 1) / oppFails * 100 + '%';
-      seq = seq.length ? seq.concat([GK.randi(0, 3)]) : Array.from({ length: 3 + Math.round(s * 2) }, () => GK.randi(0, 3));
+      seq = Array.from({ length: 4 + Math.round(s * 3) }, () => GK.randi(0, 3));
       input = false; pos = 0;
       seq.forEach((v, k) => after(380 + k * (flashT + 55), () => lit(v, flashT)));
       after(380 + seq.length * (flashT + 55), () => { input = true; arm(); });

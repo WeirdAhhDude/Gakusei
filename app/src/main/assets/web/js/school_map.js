@@ -161,6 +161,7 @@
 
   // ---------------------------------------------------------------- drawing (prerendered once per floor)
   const rnd = GK.seeded(42);
+  const hash = (a, b) => { let h0 = (a * 374761393 + b * 668265263) | 0; h0 = (h0 ^ (h0 >>> 13)) * 1274126177 | 0; return ((h0 ^ (h0 >>> 16)) >>> 0) / 4294967296; };
   const TCOL = { [T.grass]: '#5f8f3e', [T.path]: '#c8b89a', [T.tile]: '#cfc6b4', [T.wood]: '#c8945a', [T.hall]: '#d6cebc', [T.bath]: '#dfe8ee', [T.gym]: '#d29a5e', [T.water]: '#3a8ad8', [T.deck]: '#d8d4cc', [T.track]: '#c85a3a', [T.field]: '#4f8f3a', [T.concrete]: '#a4a4a0', [T.stairs]: '#bcb4a4', [T.mat]: '#c8c08a', [T.sand]: '#d8c088', [T.void]: '#20232a', [T.roofEdge]: '#7a7a78' };
   function drawFloor(m) {
     const [c, x] = GK.sprites.mk(W * PS, H * PS);
@@ -169,10 +170,32 @@
       const t = at(tx, ty), X = tx * PS, Y = ty * PS;
       if (t === T.wall || t === T.fence) continue;
       x.fillStyle = TCOL[t] || '#888'; x.fillRect(X, Y, PS, PS);
+      const n0 = hash(tx, ty), n1 = hash(tx + 31, ty * 7);
       switch (t) {
-        case T.grass: case T.field: for (let k = 0; k < 5; k++) { x.fillStyle = rnd() < 0.5 ? 'rgba(30,70,20,0.25)' : 'rgba(150,200,90,0.25)'; x.fillRect(X + Math.floor(rnd() * 15), Y + Math.floor(rnd() * 15), 1, 2); } break;
-        case T.wood: case T.gym: x.fillStyle = 'rgba(90,50,20,0.25)'; x.fillRect(X, Y + ((tx * 7) % 4) * 4, PS, 1); x.fillRect(X + ((ty * 5) % 16), Y, 1, PS); break;
-        case T.hall: x.fillStyle = 'rgba(0,0,0,0.06)'; x.fillRect(X, Y, PS, 1); x.fillRect(X, Y, 1, PS); x.fillStyle = 'rgba(255,255,255,0.12)'; x.fillRect(X + 2, Y + 2, 6, 1); break;
+        case T.grass: case T.field: {
+          // patches of lighter/darker green, blades, and now and then a little flower
+          x.fillStyle = n0 < 0.33 ? 'rgba(40,80,20,0.16)' : n0 > 0.7 ? 'rgba(170,210,100,0.14)' : 'rgba(0,0,0,0)'; x.fillRect(X, Y, PS, PS);
+          for (let k = 0; k < 9; k++) { const bx = X + Math.floor(rnd() * 15), by = Y + Math.floor(rnd() * 14); x.fillStyle = rnd() < 0.55 ? 'rgba(25,60,15,0.35)' : 'rgba(160,215,95,0.35)'; x.fillRect(bx, by, 1, 2); }
+          if (t === T.grass && n1 > 0.93) { const fc = ['#ffffff', '#ffe27a', '#f8a8c8', '#c8a8ff'][Math.floor(n0 * 4)]; x.fillStyle = fc; x.fillRect(X + 5 + Math.floor(n0 * 6), Y + 6 + Math.floor(n1 * 4), 2, 2); x.fillStyle = '#e8b830'; x.fillRect(X + 5 + Math.floor(n0 * 6), Y + 6 + Math.floor(n1 * 4), 1, 1); }
+          break;
+        }
+        case T.path: { // paving slabs
+          const off = (ty % 2) * 8; x.fillStyle = 'rgba(90,70,40,0.28)'; x.fillRect(X, Y + PS - 1, PS, 1); x.fillRect(X + ((off + 0) % PS), Y, 1, PS);
+          x.fillStyle = n0 > 0.5 ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)'; x.fillRect(X + 1, Y, PS - 2, PS - 1);
+          if (n1 > 0.85) { x.fillStyle = 'rgba(80,70,60,0.35)'; x.fillRect(X + Math.floor(n0 * 12) + 2, Y + Math.floor(n1 * 10) + 2, 1, 1); }
+          break;
+        }
+        case T.wood: case T.gym: { // planks: 4 px boards, staggered joints, tone per board
+          for (let k = 0; k < 4; k++) { const bn = hash(tx * 3 + k, ty * 13 + k); x.fillStyle = bn > 0.6 ? 'rgba(255,230,190,0.10)' : bn < 0.3 ? 'rgba(70,35,10,0.10)' : 'rgba(0,0,0,0)'; x.fillRect(X, Y + k * 4, PS, 4); x.fillStyle = 'rgba(80,40,15,0.32)'; x.fillRect(X, Y + k * 4 + 3, PS, 1); if ((tx + k * 3 + ty) % 4 === 0) x.fillRect(X + Math.floor(bn * 14), Y + k * 4, 1, 3); }
+          x.fillStyle = 'rgba(255,255,255,0.07)'; x.fillRect(X + 2, Y + 1, 5, 1);
+          break;
+        }
+        case T.hall: { // polished floor: a soft tile grid and window light
+          x.fillStyle = 'rgba(0,0,0,0.07)'; x.fillRect(X, Y, PS, 1); x.fillRect(X, Y, 1, PS);
+          x.fillStyle = 'rgba(255,255,255,0.16)'; if ((tx + ty) % 2) x.fillRect(X + 1, Y + 1, PS - 2, PS - 2);
+          x.fillStyle = 'rgba(255,255,255,0.18)'; x.fillRect(X + 3, Y + 3, 5, 1); x.fillRect(X + 3, Y + 4, 2, 1);
+          break;
+        }
         case T.tile: case T.deck: x.fillStyle = 'rgba(0,0,0,0.1)'; x.fillRect(X, Y, PS, 1); x.fillRect(X, Y, 1, PS); x.fillRect(X + 8, Y, 1, PS); x.fillRect(X, Y + 8, PS, 1); break;
         case T.bath: x.fillStyle = 'rgba(80,110,130,0.18)'; for (let k = 0; k < PS; k += 4) { x.fillRect(X + k, Y, 1, PS); x.fillRect(X, Y + k, PS, 1); } break;
         case T.water: x.fillStyle = 'rgba(255,255,255,0.18)'; x.fillRect(X + ((tx * 3 + ty) % 12), Y + 4, 4, 1); x.fillStyle = 'rgba(0,40,100,0.2)'; x.fillRect(X, Y + 12, PS, 2); break;
@@ -190,11 +213,29 @@
       const X = tx * PS, Y = ty * PS, below = ty + 1 < H ? at(tx, ty + 1) : T.void;
       if (t === T.fence) { x.fillStyle = '#3a4a3a'; x.fillRect(X, Y + 4, PS, 2); x.fillRect(X, Y + 10, PS, 1); for (let k = 0; k < PS; k += 4) x.fillRect(X + k, Y + 2, 1, 12); continue; }
       x.fillStyle = '#ebe5da'; x.fillRect(X, Y, PS, PS);
+      x.fillStyle = '#f6f2ea'; x.fillRect(X, Y + 1, PS, 2); // the lit top edge
       x.fillStyle = '#c9c0b2'; x.fillRect(X, Y + PS - 4, PS, 4);
-      if (below !== T.wall && below !== T.void) { x.fillStyle = '#a89e90'; x.fillRect(X, Y + PS - 4, PS, 4); }
+      if (below !== T.wall && below !== T.void) { x.fillStyle = '#b2a796'; x.fillRect(X, Y + PS - 6, PS, 6); x.fillStyle = '#8e8474'; x.fillRect(X, Y + PS - 2, PS, 2); x.fillStyle = 'rgba(255,255,255,0.15)'; x.fillRect(X, Y + PS - 6, PS, 1); }
       x.fillStyle = 'rgba(40,30,20,0.35)'; x.fillRect(X, Y, PS, 1);
       const outside = (ty === B.y0 || ty === B.y1 - 1 || tx === B.x0 || tx === B.x1 - 1) && tx >= B.x0 && tx < B.x1 && ty >= B.y0 && ty < B.y1;
-      if (outside && (tx + ty) % 3 === 0 && (ty === B.y0 || ty === B.y1 - 1)) { x.fillStyle = '#7ab0d8'; x.fillRect(X + 3, Y + 3, PS - 6, 6); x.fillStyle = '#c8e4f4'; x.fillRect(X + 3, Y + 3, PS - 6, 2); }
+      if (outside && (tx + ty) % 3 === 0 && (ty === B.y0 || ty === B.y1 - 1)) { // windows: frame, glass, a reflection, curtains
+        x.fillStyle = '#7a7268'; x.fillRect(X + 2, Y + 2, PS - 4, 9); x.fillStyle = '#6aa0c8'; x.fillRect(X + 3, Y + 3, PS - 6, 7); x.fillStyle = '#c8e4f4'; x.fillRect(X + 3, Y + 3, PS - 6, 2); x.fillStyle = 'rgba(255,255,255,0.5)'; x.fillRect(X + 4, Y + 5, 1, 3);
+        x.fillStyle = '#e8e0c8'; x.fillRect(X + 3, Y + 3, 2, 7); x.fillRect(X + PS - 5, Y + 3, 2, 7); x.fillStyle = '#7a7268'; x.fillRect(X + PS / 2, Y + 3, 1, 7);
+      }
+    }
+    // soft shadows: walls throw a shadow onto the floor just below them, and darken the edges beside them
+    for (let ty = 1; ty < H; ty++) for (let tx = 0; tx < W; tx++) {
+      const t = at(tx, ty); if (t === T.wall || t === T.fence || t === T.void) continue;
+      const X = tx * PS, Y = ty * PS;
+      if (at(tx, ty - 1) === T.wall) { x.fillStyle = 'rgba(20,10,0,0.22)'; x.fillRect(X, Y, PS, 3); x.fillStyle = 'rgba(20,10,0,0.1)'; x.fillRect(X, Y + 3, PS, 3); }
+      if (tx > 0 && at(tx - 1, ty) === T.wall) { x.fillStyle = 'rgba(20,10,0,0.14)'; x.fillRect(X, Y, 2, PS); }
+      if (tx < W - 1 && at(tx + 1, ty) === T.wall) { x.fillStyle = 'rgba(20,10,0,0.1)'; x.fillRect(X + PS - 2, Y, 2, PS); }
+      if (t === T.grass) { // a darker lip where the lawn meets a path
+        const edge = (a) => a === T.path || a === T.tile || a === T.concrete || a === T.track;
+        x.fillStyle = 'rgba(30,60,15,0.4)';
+        if (edge(at(tx, ty - 1))) x.fillRect(X, Y, PS, 1); if (ty + 1 < H && edge(at(tx, ty + 1))) x.fillRect(X, Y + PS - 1, PS, 1);
+        if (tx > 0 && edge(at(tx - 1, ty))) x.fillRect(X, Y, 1, PS); if (tx + 1 < W && edge(at(tx + 1, ty))) x.fillRect(X + PS - 1, Y, 1, PS);
+      }
     }
     // furniture
     for (const o of m.obj) drawObj(x, o, m);
@@ -203,7 +244,7 @@
     for (const sp of m.spots) if (sp.type !== 'area' && sp.type !== 'hall') { x.fillStyle = 'rgba(0,0,0,0.35)'; x.fillText(sp.name.toUpperCase(), ((sp.x0 + sp.x1) / 2) * PS, (sp.y0 + 1.5) * PS); }
     return c;
   }
-  const rr = (x, X, Y, w, h, col, edge) => { x.fillStyle = edge || 'rgba(0,0,0,0.45)'; x.fillRect(Math.round(X) - 1, Math.round(Y) - 1, Math.round(w) + 2, Math.round(h) + 2); x.fillStyle = col; x.fillRect(Math.round(X), Math.round(Y), Math.round(w), Math.round(h)); };
+  const rr = (x, X, Y, w, h, col, edge) => { x.fillStyle = 'rgba(0,0,0,0.16)'; x.fillRect(Math.round(X) + 1, Math.round(Y) + 2, Math.round(w) + 2, Math.round(h) + 2); x.fillStyle = edge || 'rgba(0,0,0,0.45)'; x.fillRect(Math.round(X) - 1, Math.round(Y) - 1, Math.round(w) + 2, Math.round(h) + 2); x.fillStyle = col; x.fillRect(Math.round(X), Math.round(Y), Math.round(w), Math.round(h)); };
   function drawObj(x, o, m) {
     const X = o.x * PS, Y = o.y * PS, w = o.w * PS, h = o.h * PS;
     switch (o.type) {
@@ -261,10 +302,14 @@
   SM.drawTree = function (x, o, sx, sy) { // a live tree: trunk + canopy (pink sakura or green)
     x.fillStyle = 'rgba(0,0,0,0.2)'; x.beginPath(); x.ellipse(sx + 8, sy + 14, 14, 6, 0, 0, 7); x.fill();
     x.fillStyle = '#6a4a2a'; x.fillRect(sx + 6, sy - 4, 5, 18);
-    const c1 = o.pink ? '#f0a8c0' : '#3f8a3a', c2 = o.pink ? '#f8c8d8' : '#5aa84a', c3 = o.pink ? '#d8809a' : '#2f6a2a';
-    x.fillStyle = c3; x.beginPath(); x.arc(sx + 8, sy - 12, 16, 0, 7); x.fill();
-    x.fillStyle = c1; x.beginPath(); x.arc(sx + 6, sy - 14, 13, 0, 7); x.fill();
-    x.fillStyle = c2; x.beginPath(); x.arc(sx + 2, sy - 18, 6, 0, 7); x.fill(); x.beginPath(); x.arc(sx + 13, sy - 10, 4, 0, 7); x.fill();
+    const c1 = o.pink ? '#f0a8c0' : '#3f8a3a', c2 = o.pink ? '#f8c8d8' : '#5aa84a', c3 = o.pink ? '#d8809a' : '#2f6a2a', c0 = o.pink ? '#a85a70' : '#1f4a1f';
+    x.fillStyle = '#4a321c'; x.fillRect(sx + 6, sy - 4, 1, 18); x.fillStyle = '#8a6a44'; x.fillRect(sx + 9, sy - 2, 1, 14);
+    const blobs = [[8, -12, 16], [-2, -10, 9], [18, -9, 9], [8, -24, 10], [0, -20, 8], [16, -20, 8]];
+    x.fillStyle = c0; for (const [bx, by, r] of blobs) { x.beginPath(); x.arc(sx + bx, sy + by, r + 1, 0, 7); x.fill(); }
+    x.fillStyle = c3; for (const [bx, by, r] of blobs) { x.beginPath(); x.arc(sx + bx, sy + by, r, 0, 7); x.fill(); }
+    x.fillStyle = c1; for (const [bx, by, r] of blobs) { x.beginPath(); x.arc(sx + bx - 2, sy + by - 2, r * 0.72, 0, 7); x.fill(); }
+    x.fillStyle = c2; x.beginPath(); x.arc(sx + 2, sy - 22, 5, 0, 7); x.fill(); x.beginPath(); x.arc(sx + 12, sy - 15, 4, 0, 7); x.fill(); x.beginPath(); x.arc(sx - 3, sy - 12, 3, 0, 7); x.fill();
+    if (o.pink) { x.fillStyle = '#fff0f4'; for (let k = 0; k < 6; k++) x.fillRect(sx - 4 + ((k * 7 + o.x * 3) % 22), sy - 26 + ((k * 5 + o.y * 3) % 20), 1, 1); }
   };
 
   // ---------------------------------------------------------------- public helpers

@@ -8,18 +8,18 @@
   const nm = (p) => (p.user ? 'You' : p.name.replace(/ #\d+$/, ''));
 
   // ---------------------------------------------------------------- your look (saved on this device)
-  GK.defaultLook = () => ({ name: 'You', gender: 'm', skin: '#e8b48a', hair: '#1c1a1e', hairStyle: 'spiky', eye: '#d84a3a', glasses: false, band: '#b8232f' });
+  GK.defaultLook = () => ({ name: 'You', gender: 'm', skin: '#e8b48a', hair: '#1c1a1e', hairStyle: 'spiky', eye: '#d84a3a', glasses: false, band: '#b8232f', h: 184, playstyle: 'offBall', traits: ['defender', 'playmaker'] });
   GK.myLook = () => Object.assign(GK.defaultLook(), GK.settings.look || {});
   const SKINS = ['#f8dcc0', '#f4d2b2', '#f0c8a0', '#e8b48a', '#e0a878', '#d0966a', '#b87a52', '#8a5a3a', '#6a4028'];
   const HAIRS = ['#151215', '#2a1e18', '#4a3020', '#6a4228', '#8a5a30', '#c89a50', '#e8c860', '#f08a30', '#d81f2a', '#b83a6a', '#2a3048', '#2a6ae8', '#3aa86a', '#e8e8ec', '#f4f4f8', '#8a8a90'];
   const EYES = ['#2a1c14', '#4a3a2a', '#5a8ad8', '#4ab8ff', '#6a9a5a', '#e8a030', '#d84a3a', '#9a5ad8', '#e8e8f0'];
   const BANDS = [null, '#b8232f', '#f4f4f4', '#1a1a22', '#e8b830', '#2a6ae8'];
   function preview(L, outfit, view, scale = 4) {
-    const look = Object.assign({ jersey: GK.TEAMS.home.jersey, trim: GK.TEAMS.home.trim, shorts: GK.TEAMS.home.shorts, num: GK.TEAMS.home.num, n: 7, h: L.gender === 'f' ? 166 : 182, shoe: '#26262e', sock: '#f4f4f0' }, L, { outfit });
+    const look = Object.assign({ jersey: GK.TEAMS.home.jersey, trim: GK.TEAMS.home.trim, shorts: GK.TEAMS.home.shorts, num: GK.TEAMS.home.num, n: 7, shoe: '#26262e', sock: '#f4f4f0' }, L, { outfit, h: L.h || 184, bulk: GK.bulkOf(GK.fixRadar(GK.settings.radar).physical) });
     S.lookKey(look);
     const c = S.mk(S.CW, S.CH)[0]; S.compose(c, look, { view: view || 'front', pose: 'idle', t: 1, phase: 0, stride: 0 });
-    const out = document.createElement('canvas'); out.width = 34 * scale; out.height = 46 * scale; out.className = 'pv';
-    const x = out.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(c, 11, 18, 34, 46, 0, 0, 34 * scale, 46 * scale);
+    const out = document.createElement('canvas'); out.width = 40 * scale; out.height = 58 * scale; out.className = 'pv';
+    const x = out.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(c, 8, 6, 40, 58, 0, 0, 40 * scale, 58 * scale);
     return out;
   }
   H.customize = function (back) {
@@ -33,7 +33,9 @@
       <div class="crow"><span>Eyes</span><div class="sw" id="cEye"></div></div>
       <div class="crow"><span>Headband</span><div class="sw" id="cBand"></div></div>
       <label class="crow"><span>Glasses</span><input type="checkbox" id="cGl" ${L.glasses ? 'checked' : ''}></label>
-      <h3>Your radar <small class="muted">(no limit — go wild)</small></h3><div id="cRadar"></div>
+      <label class="crow"><span>Height</span><input type="range" id="cH" min="160" max="217" step="1" value="${L.h || 184}"><b id="cHv">${((L.h || 184) / 100).toFixed(2)} m</b></label>
+      <h3>Your radar <small class="muted">(100 everywhere if you want)</small></h3><div id="cRadar"></div>
+      <h3>Traits & playstyle</h3><button class="btn ghost" id="cInfo">Traits, playstyle, portrait, Zone song…</button>
       <div class="row end"><button class="btn" data-back id="cOk">Done</button></div>`, 'wide custom');
     const draw = () => {
       const pv = card.querySelector('.cprev'); pv.innerHTML = '';
@@ -50,45 +52,68 @@
     card.querySelectorAll('#cGen .chip2').forEach((b) => (b.onclick = () => { L.gender = b.dataset.v; draw(); }));
     card.querySelector('#cGl').onchange = (e) => { L.glasses = e.target.checked; draw(); };
     card.querySelector('#cName').oninput = (e) => { L.name = e.target.value || 'You'; GK.settings.look = L; GK.saveSettings(); };
-    H.radarEditor(card.querySelector('#cRadar'));
+    card.querySelector('#cH').oninput = (e) => { L.h = +e.target.value; card.querySelector('#cHv').textContent = (L.h / 100).toFixed(2) + ' m'; draw(); };
+    card.querySelector('#cInfo').onclick = () => {
+      const R = GK.fixRadar(GK.settings.radar);
+      GK.info.open({ id: 'you', name: L.name, sub: `Kōyō Gakuen · #7 · ${((L.h || 184) / 100).toFixed(2)} m`, look: Object.assign({}, L, { outfit: null, jersey: GK.TEAMS.home.jersey, trim: GK.TEAMS.home.trim, shorts: GK.TEAMS.home.shorts, num: GK.TEAMS.home.num, n: 7 }), traits: L.traits, playstyle: L.playstyle, radar: R, editable: true,
+        onChange: (o) => { L.traits = o.traits; L.playstyle = o.playstyle; GK.settings.look = L; GK.saveSettings(); }, back: () => H.customize(back) });
+    };
+    H.radarEditor(card.querySelector('#cRadar'), draw);
     card.querySelector('#cOk').onclick = back;
     draw();
   };
 
-  // ---------------------------------------------------------------- the radar, no budget, no ceiling
-  H.radarEditor = function (box) {
-    const ST = GK.settings; ST.radar = ST.radar || { shoot: 72, speed: 72, defence: 74, handle: 72 };
-    const c = document.createElement('canvas'); c.width = 280; c.height = 280; c.style.width = '140px'; c.style.height = '140px';
-    const x = c.getContext('2d'); x.setTransform(2, 0, 0, 2, 0, 0); const fake = { getContext: () => x, width: 140, height: 140 };
-    box.innerHTML = '<div class="redit"><div class="rleft"></div><div class="rrows"></div></div><div class="muted small">60 is normal, 100 is elite, past that it gets ridiculous (on purpose). Shoot: shot & pass accuracy · Speed: feet, rush, jump · Defence: steal / defend / block windows, steal cooldown · Handle: crossovers, rush with the ball, pass speed & catching. Each also makes its moves cheaper on your breath.</div>';
+  // ---------------------------------------------------------------- the radar: no budget — every stat can go to 100 (not past it)
+  H.radarEditor = function (box, onChange) {
+    const ST = GK.settings; ST.radar = GK.fixRadar(ST.radar);
+    const c = document.createElement('canvas'); c.width = 300; c.height = 300; c.style.width = '150px'; c.style.height = '150px';
+    const x = c.getContext('2d'); x.setTransform(2, 0, 0, 2, 0, 0); const fake = { getContext: () => x, width: 150, height: 150 };
+    box.innerHTML = '<div class="redit"><div class="rleft"></div><div class="rrows"></div></div><div class="muted small">60 is normal. The higher you go, the more each point is worth — near 100 it gets ridiculous (on purpose), and 98 vs 100 is barely different. <b>Shoot</b>: shots & pass accuracy · <b>Speed</b>: feet, rush, jump · <b>Defence</b>: steal/defend/block windows, steal cooldown, the defensive magnet · <b>Handle</b>: crossovers, agility (no sliding), invulnerability cooldown, catching · <b>Physical</b>: screens, contact, rebounds, how bulky you look.</div>';
     box.querySelector('.rleft').appendChild(c);
     const rows = box.querySelector('.rrows');
     const draw = () => {
-      const R = ST.radar; H.drawRadar(fake, { shoot: Math.min(100, R.shoot), speed: Math.min(100, R.speed), defence: Math.min(100, R.defence), handle: Math.min(100, R.handle), _show: R }, '#b8232f');
+      const R = ST.radar; H.drawRadar(fake, R, '#b8232f');
       rows.innerHTML = '';
-      [['shoot', 'SHOOT'], ['speed', 'SPEED'], ['defence', 'DEFENCE'], ['handle', 'HANDLE']].forEach(([k, l]) => {
-        const r = h(`<div class="rrow"><span>${l}</span><button class="rb">−</button><b>${R[k]}</b><button class="rb">+</button></div>`);
-        const [minus, plus] = r.querySelectorAll('.rb');
-        const step = (d) => { R[k] = GK.clamp(R[k] + d, 10, 300); GK.saveSettings(); draw(); };
-        minus.onclick = () => step(-5); plus.onclick = () => step(5);
+      GK.RADAR.forEach(([k, l]) => {
+        const r = h(`<div class="rrow"><span>${l}</span><button class="rb">−</button><b>${R[k]}</b><button class="rb">+</button><button class="rb mx">MAX</button></div>`);
+        const [minus, plus, mx] = r.querySelectorAll('.rb');
+        const step = (d) => { R[k] = GK.clamp(R[k] + d, 10, 100); GK.saveSettings(); draw(); onChange && onChange(); };
+        minus.onclick = () => step(-5); plus.onclick = () => step(5); mx.onclick = () => step(100);
         rows.appendChild(r);
       });
     };
     draw();
   };
 
-  // ---------------------------------------------------------------- music: pick your Zone song
+  // ---------------------------------------------------------------- music: sections, your Zone song, imports
   H.music = function (back) {
-    const songs = GK.music.allSongs(), cur = GK.music.zoneSong();
-    const card = H.modal(`<h2>Music</h2><p class="muted">Match songs play shuffled. Your <b>Zone song</b> fades in the moment you enter the Zone (the match music fades out at the same time), and back out when it ends.</p>
-      <div class="slist">${songs.map((f) => `<div class="srow" data-f="${esc(f)}"><button class="sp">▶</button><span>${esc(GK.music.nameOf(f))}</span><label><input type="radio" name="zs" ${f === cur ? 'checked' : ''}> Zone song</label></div>`).join('') || '<p class="muted">No songs in web/music/ yet.</p>'}</div>
-      <div class="row end"><button class="btn" data-back id="mOk">Done</button></div>`);
-    card.querySelectorAll('.srow').forEach((r) => {
-      const f = r.dataset.f;
-      r.querySelector('.sp').onclick = (e) => { const on = GK.music.preview(f); card.querySelectorAll('.sp').forEach((b) => (b.textContent = '▶')); e.target.textContent = on ? '■' : '▶'; };
-      r.querySelector('input').onchange = () => { GK.settings.zoneSong = f; GK.saveSettings(); };
-    });
-    card.querySelector('#mOk').onclick = () => { GK.music.stopPreview(); back(); };
+    const M = GK.music;
+    const card = H.modal(`<h2>Music</h2><p class="muted small">Each song can play in any section: <b>G</b> = during games, <b>Z</b> = in the Zone, <b>W</b> = the world (school, menus). Your Zone song is the one that fades in when YOU enter the Zone (characters can have their own in their info). Import your own songs from the phone.</p>
+      <div class="slist"></div>
+      <div class="row"><label class="btn ghost">＋ Import a song<input type="file" accept="audio/*" id="mImp" hidden></label><span class="muted small" id="mMsg"></span></div>
+      <div class="row end"><button class="btn" data-back id="mOk">Done</button></div>`, 'wide');
+    const list = card.querySelector('.slist');
+    const draw = () => {
+      const cur = M.zoneSong();
+      list.innerHTML = M.library().map((s) => `<div class="srow2" data-id="${esc(s.id)}"><button class="sp">${M.pvf === s.id ? '■' : '▶'}</button><span class="sn">${esc(s.name)}${s.builtin ? '' : ' <small class="muted">(imported)</small>'}</span>
+        <span class="secs">${['game', 'zone', 'world'].map((k) => `<button class="sec ${s.sections.includes(k) ? 'on' : ''}" data-k="${k}">${k[0].toUpperCase()}</button>`).join('')}</span>
+        <label class="zs"><input type="radio" name="zs" ${s.id === cur ? 'checked' : ''} ${s.sections.includes('zone') ? '' : 'disabled'}> mine</label>${s.builtin ? '' : '<button class="sdel">✕</button>'}</div>`).join('');
+      list.querySelectorAll('.srow2').forEach((r) => {
+        const id = r.dataset.id, song = M.library().find((x) => x.id === id);
+        r.querySelector('.sp').onclick = async () => { await M.preview(id); draw(); };
+        r.querySelectorAll('.sec').forEach((b) => (b.onclick = () => { const k = b.dataset.k, sec = song.sections.includes(k) ? song.sections.filter((x) => x !== k) : song.sections.concat([k]); M.setSections(id, sec); draw(); }));
+        r.querySelector('.zs input').onchange = () => { GK.settings.zoneSong = id; GK.saveSettings(); };
+        const del = r.querySelector('.sdel'); if (del) del.onclick = async () => { await M.remove(id); draw(); };
+      });
+    };
+    card.querySelector('#mImp').onchange = async (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      card.querySelector('#mMsg').textContent = 'Importing…';
+      try { await M.importFile(f, ['game']); card.querySelector('#mMsg').textContent = '✔ ' + f.name; } catch (err) { card.querySelector('#mMsg').textContent = 'Could not import that file.'; }
+      draw();
+    };
+    card.querySelector('#mOk').onclick = () => { M.stopPreview(); back(); };
+    draw();
   };
 
   // ---------------------------------------------------------------- AI settings (OpenRouter)
@@ -102,7 +127,15 @@
       <label class="crow"><span>Creativity</span><input type="range" min="0" max="1.4" step="0.1" id="aTemp" value="${ST.temperature}"><b id="aTv">${ST.temperature}</b></label>
       <div class="crow"><span>Thinking</span><div class="row"><button class="chip2" data-v="off">Off (fast, cheap)</button><button class="chip2" data-v="low">Low</button></div></div>
       <h3>Use the AI for</h3>
-      ${[['aiDuels', 'Duel trash talk'], ['aiCoach', 'Talking to the coach'], ['aiStudents', 'Talking to students'], ['aiRemember', 'Remember → writes their character sheet'], ['aiTalk', 'Ⓐ team talk']].map(([k, l]) => `<label class="tog"><input type="checkbox" data-k="${k}" ${ST[k] !== false ? 'checked' : ''}> ${l}</label>`).join('')}
+      ${[['aiDuels', 'Duel trash talk'], ['aiCoach', 'Talking to the coach'], ['aiStudents', 'Talking to students'], ['aiRemember', 'Remember → writes their character sheet'], ['aiTalk', 'Ⓐ team talk'], ['aiPhone', '📱 Texting']].map(([k, l]) => `<label class="tog"><input type="checkbox" data-k="${k}" ${ST[k] !== false ? 'checked' : ''}> ${l}</label>`).join('')}
+      <h3>Main story</h3>
+      <label class="tog"><input type="checkbox" id="aStory" ${ST.story !== false ? 'checked' : ''}> You're a gaijin who just moved to Japan (your reputation starts low)</label>
+      <textarea id="aStoryT" rows="4" placeholder="${esc(GK.llm.STORY)}">${esc(ST.storyText || '')}</textarea>
+      <p class="muted small">Leave it empty to use the default premise (shown faded). Reputation right now: <b>${Math.round(GK.rep.score())}</b> — ${esc(GK.rep.tier(GK.rep.score()))}. <button class="btn small ghost" id="aRepReset">Reset reputation</button></p>
+      <h3>Context rules</h3>
+      <textarea id="aRules" rows="4" placeholder="Your own rules for every character, e.g. 'Everyone speaks casually. Swearing is fine. Mori secretly hates RED.'">${esc(ST.customRules || '')}</textarea>
+      <p class="muted small">Added to every conversation and they override the defaults (like Mirehollow's rules).</p>
+      <div class="crow"><span>Text speed</span><div class="row" id="aSpd">${['slow', 'normal', 'fast', 'instant'].map((k) => `<button class="chip2 ${(ST.textSpeed || 'normal') === k ? 'sel' : ''}" data-s="${k}">${k}</button>`).join('')}</div></div>
       <p class="muted small">This session: ${GK.llm.stats.calls} calls · ${GK.llm.stats.tokens} tokens${GK.llm.lastError ? ' · last error: ' + esc(GK.llm.lastError) : ''}</p>
       <div class="row end"><button class="btn" data-back id="aOk">Done</button></div>`);
     card.querySelector('#aKey').oninput = (e) => { ST.apiKey = e.target.value.trim(); GK.saveSettings(); };
@@ -110,8 +143,43 @@
     card.querySelector('#aTemp').oninput = (e) => { ST.temperature = +e.target.value; card.querySelector('#aTv').textContent = ST.temperature; GK.saveSettings(); };
     card.querySelectorAll('.chip2[data-v]').forEach((b) => { b.classList.toggle('sel', (ST.thinking || 'off') === b.dataset.v); b.onclick = () => { ST.thinking = b.dataset.v; GK.saveSettings(); card.querySelectorAll('.chip2[data-v]').forEach((x) => x.classList.toggle('sel', x === b)); }; });
     card.querySelectorAll('input[data-k]').forEach((i) => (i.onchange = () => { ST[i.dataset.k] = i.checked; GK.saveSettings(); }));
+    card.querySelector('#aStory').onchange = (e) => { ST.story = e.target.checked; GK.saveSettings(); };
+    card.querySelector('#aStoryT').oninput = (e) => { ST.storyText = e.target.value; GK.saveSettings(); };
+    card.querySelector('#aRules').oninput = (e) => { ST.customRules = e.target.value; GK.saveSettings(); };
+    card.querySelectorAll('#aStoryT, #aRules').forEach((t) => t.addEventListener('keydown', (e) => e.stopPropagation()));
+    card.querySelector('#aRepReset').onclick = () => { GK.store.del('rep'); GK.rep.state(); H.toast('Reputation reset'); H.aiSettings(back); };
+    card.querySelectorAll('#aSpd .chip2').forEach((b) => (b.onclick = () => { ST.textSpeed = b.dataset.s; GK.saveSettings(); card.querySelectorAll('#aSpd .chip2').forEach((x) => x.classList.toggle('sel', x === b)); }));
     card.querySelector('#aList').onclick = async () => { card.querySelector('#aMsg').textContent = 'Loading…'; const ids = await GK.llm.listModels(); card.querySelector('#aModels').innerHTML = ids.map((i) => `<option value="${esc(i)}">`).join(''); card.querySelector('#aMsg').textContent = ids.length ? ids.length + ' models' : 'Could not load the list'; };
     card.querySelector('#aOk').onclick = back;
+  };
+
+  // ---------------------------------------------------------------- saving & backups (like Mirehollow)
+  H.saves = function (back) {
+    const B = GK.backup, native = GK.isNative();
+    const card = H.modal(`<h2>Save & backup</h2>
+      ${native ? `<p class="small">Auto-backup file: <b id="abName">—</b> <span class="muted" id="abLast"></span></p>
+      <div class="row wrap"><button class="btn small" id="abPick">Choose auto-backup file…</button><button class="btn small ghost" id="abNow">Back up now</button><button class="btn small ghost" id="abLoad">Load from it</button></div>
+      <p class="muted small">The game rewrites this one file every few minutes and when you leave the app. In the file picker, choose <b>Google Drive</b> (or another cloud app) and that's your cloud save.</p>` : '<p class="muted small">Auto-backup files need the Android app; restore points and export/import work here too.</p>'}
+      <div class="row wrap"><button class="btn small ghost" id="bPts">⏪ Restore points</button><button class="btn small ghost" id="bExp">Export backup</button><label class="btn small ghost">Import backup<input type="file" id="bImp" accept=".json,application/json,text/plain,*/*" hidden></label></div>
+      <p class="muted small">A backup holds everything: your character, radar, settings (never your API key), career, trust, reputation, the school, remembered people, chats, texts, portraits. Imported songs aren't included (they're big) — keep the files.</p>
+      <div class="row end"><button class="btn" data-back id="bOk">Done</button></div>`, 'wide');
+    const refresh = () => { const n = card.querySelector('#abName'); if (!n) return; n.textContent = B.autoName() || 'none'; const l = GK.store.get('lastAutoBackup', null); card.querySelector('#abLast').textContent = l ? `${l.ok ? 'last saved' : 'FAILED'} ${new Date(l.t).toLocaleString()}` : ''; };
+    if (native) { refresh(); GK.on('autobackup', refresh); card.querySelector('#abPick').onclick = () => B.chooseAuto(); card.querySelector('#abNow').onclick = () => { B._lastAuto = 0; B.autoSave(true); H.toast('💾 Backing up…'); }; card.querySelector('#abLoad').onclick = async () => { try { importText(await B.readAuto()); } catch (e) { H.toast('Could not read the auto-backup file.'); } }; }
+    const importText = async (text) => {
+      const warn = B.compare(text);
+      if (!confirm((warn ? warn + '\n\n' : '') + 'Replace everything on this phone with this backup? (What you have now is saved as a restore point first.)')) return;
+      try { await B.snapshot('before import'); await B.import(text); H.toast('✔ Backup loaded'); setTimeout(() => location.reload(), 600); } catch (e) { H.toast('That does not look like a Gakusei backup.'); }
+    };
+    card.querySelector('#bExp').onclick = async () => { const n = await B.export(); H.toast(native ? `Choose where to save it (${n} portrait${n === 1 ? '' : 's'} included)` : 'Backup downloaded', 3); };
+    card.querySelector('#bImp').onchange = (e) => { const f = e.target.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = () => importText(String(rd.result)); rd.readAsText(f); };
+    card.querySelector('#bPts').onclick = () => {
+      const pts = B.points();
+      const c2 = H.modal(`<h2>Restore points</h2><p class="muted small">Snapshots kept inside the app (the last 8): daily, and before every import.</p><div class="col">${pts.map((p) => `<button class="btn ghost" data-k="${p.key}">${new Date(p.t).toLocaleString()} · ${esc(p.reason)} · ${p.games} games · ${p.cast} people</button>`).join('') || '<p class="muted">None yet.</p>'}</div><div class="row end"><button class="btn ghost" id="rpNow">Make one now</button><button class="btn" data-back id="rpB">Back</button></div>`, 'wide');
+      c2.querySelectorAll('[data-k]').forEach((b) => (b.onclick = async () => { if (!confirm('Go back to this restore point? (What you have now becomes a restore point too.)')) return; await B.snapshot('before restoring'); await B.restore(b.dataset.k); H.toast('✔ Restored'); setTimeout(() => location.reload(), 600); }));
+      c2.querySelector('#rpNow').onclick = async () => { await B.snapshot('by hand'); H.toast('Restore point saved'); H.saves(back); };
+      c2.querySelector('#rpB').onclick = () => H.saves(back);
+    };
+    card.querySelector('#bOk').onclick = back;
   };
 
   // ---------------------------------------------------------------- matchups: who marks whom
@@ -140,49 +208,50 @@
   const COACH = { name: 'Coach Hayami', look: { skin: '#e0a878', hair: '#8a8a90', hairStyle: 'neat', eye: '#2a1c14', glasses: true, jersey: '#1d2b5a', trim: '#e8b830', shorts: '#1d2b5a', num: '#e8b830', n: '', h: 176 } };
   S.lookKey(COACH.look);
   H.coach = function () {
-    const m = GK.match, u = m && m.user; if (!m || !u || m.phase === 'over' || m.autoplay) return;
+    const m = GK.match, u = m && m.user; if (!m || !u || m.phase === 'over' || m.autoplay || GK.chat.active) return;
     const wantsOut = !u.benched;
     const offline = () => wantsOut ? (u.b2 < 70 || u.b1 < 25 || u.injT > 0 || u.cramp || u.st.pf >= 4 || Math.random() < 0.2) : (u.b2 > 40 || Math.random() < 0.4);
-    const apply = (yes, ctl) => {
-      setTimeout(() => {
-        ctl.close();
-        if (!yes) return;
-        if (wantsOut) m.benchUser('rest'); else { m.userBenchT = 0; m.unbenchUser(); }
-      }, 1100);
-    };
-    const hist = [];
-    const ask = async (text, ctl) => {
-      hist.push({ who: 'Player', text });
-      if (GK.llm.on('aiCoach')) {
-        const sys = `${GK.llm.world}\nYou are Coach Hayami, the strict but fair head coach of Kōyō Gakuen's basketball team, mid-game. The player is ${wantsOut ? 'asking to be subbed out to rest' : 'asking to go back in'}. Facts: their 1st breath ${Math.round(u.b1)}%, 2nd breath ${Math.round(u.b2)}%, ${u.st.pts} pts, ${u.st.pf} fouls${u.injT > 0 ? ', a tweaked ankle' : ''}; score ${m.teams[0].score}-${m.teams[1].score}, ${GK.fmtClock(m.clock)} left. Decide like a real coach (you can refuse). Reply JSON {"say": short line, "decision": "yes"|"no"|"undecided"}.`;
-        const r = await GK.llm.json(sys, hist.map((x) => `${x.who}: ${x.text}`).join('\n'), { maxTokens: 140 });
-        if (r) { if (r.say) hist.push({ who: 'Coach', text: r.say }); if (r.decision === 'yes' || r.decision === 'no') apply(r.decision === 'yes', ctl); return r.say || null; }
-      }
-      const yes = /tired|rest|bench|sub|breath|ankle|hurt|cramp|break|back in|put me|ready|let me|play/i.test(text) ? offline() : null;
-      if (yes == null) return GK.pick(['Spit it out.', 'Focus on the game.', '…what?']);
-      apply(yes, ctl);
-      return wantsOut ? (yes ? GK.pick(['Fine. Sit. Breathe.', 'Okay — get water, you\'re going back in soon.', 'Sit down. Watch from here.']) : GK.pick(['No. Toughen up, we need you out there.', 'Not now. Push through it.', 'You\'re fine. Get back out there.'])) : (yes ? GK.pick(['Alright. Go — show me something.', 'Okay, go check in.']) : GK.pick(['Not yet. You\'re still gassed.', 'Sit. I\'ll tell you when.']));
-    };
-    GK.talk.show({
-      name: COACH.name, sub: 'Kōyō Gakuen · head coach', look: COACH.look,
-      lines: [{ who: 'them', text: wantsOut ? 'What is it? You want out?' : 'You want back in already?' }],
+    // the decision only lands once he's finished talking: then you get the button (nothing gets cut off)
+    const decide = (yes) => GK.chat.ctl.setQuick([{ label: yes ? (wantsOut ? 'Sit down 🪑' : 'Check in ▶') : 'Okay…', cls: 'go', fn: (c) => { c.close(); if (!yes) return; if (wantsOut) m.benchUser('rest'); else { m.userBenchT = 0; m.unbenchUser(); } } }]);
+    const facts = `The player (${GK.llm.playerName()}) is ${wantsOut ? 'asking to be subbed out to rest' : 'on the bench, asking to go back in'}. Their 1st breath ${Math.round(u.b1)}%, 2nd breath ${Math.round(u.b2)}%${u.injT > 0 ? ', a tweaked ankle' : ''}${u.cramp ? ', a cramp' : ''}.`;
+    const coach = { id: 'coach', name: COACH.name, look: COACH.look, sub: 'Kōyō Gakuen · head coach', col: '#e8b830' };
+    GK.chat.open({
+      members: [coach], title: 'THE BENCH', logTitle: `${COACH.name} · ${m.teams[0].score}-${m.teams[1].score}, ${GK.fmtClock(m.clock)}`,
+      opener: [{ who: 'coach', say: wantsOut ? 'What is it? You want out?' : 'You want back in already?' }],
       placeholder: wantsOut ? 'e.g. I need a breather, my legs are gone' : 'e.g. I\'m good, put me back in',
-      onSend: ask,
-      buttons: [{ label: wantsOut ? 'I need a rest' : 'Put me back in', cls: 'go', fn: async (ctl) => { const t = wantsOut ? 'Coach, I need a rest.' : 'Coach, put me back in.'; ctl.say('you', t); ctl.typing(true); const r = await ask(t, ctl); ctl.typing(false); ctl.say('them', r || '…'); } }, { label: 'Never mind', cls: 'alt', fn: (ctl) => ctl.close() }],
+      quick: [{ label: wantsOut ? 'I need a rest' : 'Put me back in', cls: 'go', fn: (c) => c.send(wantsOut ? 'Coach, I need a rest.' : 'Coach, put me back in.') }, { label: 'Never mind', cls: 'alt', fn: (c) => c.close() }],
+      onSend: async (text, to, ctl) => {
+        if (GK.llm.on('aiCoach')) {
+          const r = await GK.llm.group({ members: [{ id: 'coach', name: COACH.name, persona: 'the strict but fair head coach of Kōyō Gakuen\'s basketball team; few words, demanding, notices effort; he has his own opinion of the player' }], setting: 'Mid-game, at the bench. ' + facts + ' Decide like a real coach (you can refuse, or not decide yet).', context: GK.llm.matchContext(m), history: ctl.c.lines.map((l) => ({ who: l.who === 'player' ? GK.llm.playerName() : COACH.name, text: l.text })), text, maxWords: 30, keys: ', "decision": "yes"|"no"|"undecided"' });
+          if (r) { const d = r.data && r.data.decision; return { lines: r.lines.length ? r.lines : [{ who: 'coach', say: '…' }], after: d === 'yes' || d === 'no' ? () => decide(d === 'yes') : null }; }
+        }
+        const yes = /tired|rest|bench|sub|breath|ankle|hurt|cramp|break|back in|put me|ready|let me|play/i.test(text) ? offline() : null;
+        if (yes == null) return { lines: [{ who: 'coach', say: GK.pick(['Spit it out.', 'Focus on the game.', '…what?']) }] };
+        const say = wantsOut ? (yes ? GK.pick(['Fine. Sit. Breathe.', 'Okay — get water, you\'re going back in soon.', 'Sit down. Watch from here.']) : GK.pick(['No. Toughen up, we need you out there.', 'Not now. Push through it.', 'You\'re fine. Get back out there.'])) : (yes ? GK.pick(['Alright. Go — show me something.', 'Okay, go check in.']) : GK.pick(['Not yet. You\'re still gassed.', 'Sit. I\'ll tell you when.']));
+        return { lines: [{ who: 'coach', say }], after: () => decide(yes) };
+      },
     });
   };
+  H.COACH = COACH;
 
   // ---------------------------------------------------------------- Ⓐ team talk through the AI (falls back to patterns)
-  GK.ai.teamTalkAI = async function (text) {
+  GK.ai.teamTalkAI = async function (text, to, lines) {
     const m = GK.match, u = m.user, team = u.team.onCourt.filter((p) => !p.user && !p.benched);
     if (!GK.llm.on('aiTalk')) return null;
-    const sys = `${GK.llm.world}\nMid-game huddle moment. The player (on Kōyō Gakuen) said something to the team. Teammates: ${team.map((p) => `${p.id}: ${p.name} (${p.d.pos}, ${p.d.preset}, trust in player ${(p.d.trust + (p.trustDelta || 0)).toFixed(2)}, mood ${(p.d.mood || 0).toFixed(1)})`).join('; ')}. Score ${m.teams[0].score}-${m.teams[1].score}. Pick which tactic (if any) this maps to from: ${GK.ai.TALK_LABELS.map((l, i) => i + '=' + l).join(', ')}. Each teammate decides in character whether to listen. Reply JSON {"tactic": index or null, "replies": [{"id": id, "say": short line or null, "listens": true/false}]}.`;
-    const r = await GK.llm.json(sys, text, { maxTokens: 260 });
-    if (!r || !Array.isArray(r.replies)) return null;
-    const lines = r.replies.map((x) => ({ p: team.find((p) => p.id === x.id), line: x.say })).filter((l) => l.p && l.line);
-    const yes = r.replies.filter((x) => x.listens).length, ok = r.tactic != null && GK.ai.TALK_LABELS[r.tactic] && yes >= Math.ceil(team.length / 2);
-    if (ok) GK.ai.applyTalk(r.tactic);
-    return { lines, applied: ok ? GK.ai.TALK_LABELS[r.tactic] : null, ignored: r.tactic != null && !ok };
+    const pn = GK.llm.playerName();
+    const r = await GK.llm.group({
+      members: team.map((p) => ({ id: p.id, name: p.name, persona: `${GK.qte.persona(p)}; trust in ${pn}: ${(p.d.trust + (p.trustDelta || 0)).toFixed(2)} (0 = none, 1 = total), mood ${(p.d.mood || 0).toFixed(1)}` })),
+      setting: `A quick team talk mid-game — the game is frozen. ${pn} (the player, on Kōyō Gakuen) talks to the teammates on the court.`,
+      context: GK.llm.matchContext(m), history: (lines || []).map((l) => ({ who: l.who === 'player' ? pn : (team.find((p) => p.id === l.who) || {}).name || l.who, text: l.text })), text, to, maxWords: 24,
+      extra: `If the player asks for a change of plan, map it to one of these tactics: ${GK.ai.TALK_LABELS.map((l, i) => i + '=' + l).join(', ')}. Each teammate decides in character whether to go along with it.`,
+      keys: ', "tactic": index or null, "listens": {"id": true|false}',
+    });
+    if (!r) return null;
+    const out = r.lines.map((x) => ({ p: team.find((p) => p.id === x.who), line: x.say })).filter((l) => l.p);
+    const d = r.data || {}, L = d.listens || {}, yes = team.filter((p) => L[p.id] !== false).length;
+    const ok = d.tactic != null && GK.ai.TALK_LABELS[d.tactic] && yes >= Math.ceil(team.length / 2);
+    if (ok) GK.ai.applyTalk(d.tactic);
+    return { lines: out, applied: ok ? GK.ai.TALK_LABELS[d.tactic] : null, ignored: d.tactic != null && !ok };
   };
 })(window.GK);
 // ---------------------------------------------------------------- the title
@@ -199,7 +268,7 @@
       <div class="row wrap" id="tMin">${[1, 2, 3, 5].map((n) => `<button class="chip2 ${ST.minutes === n ? 'sel' : ''}" data-v="${n}">${n} min</button>`).join('')}</div>
       <div class="row wrap" id="tDiff">${['easy', 'normal', 'hard'].map((n) => `<button class="chip2 ${ST.difficulty === n ? 'sel' : ''}" data-v="${n}">${n}</button>`).join('')}</div>
       <div class="muted small">1v1–3v3 are half court (FIBA 3x3 style: 12 s, clear the ball behind the arc).</div></div>
-      <div class="tgrid"><button class="btn ghost" id="tChar">Your character</button><button class="btn ghost" id="tMus">Music</button><button class="btn ghost" id="tAI">AI ${GK.llm.hasKey() ? '●' : '○'}</button><button class="btn ghost" id="tHelp">Controls</button></div>
+      <div class="tgrid"><button class="btn ghost" id="tChar">Your character</button><button class="btn ghost" id="tMus">Music</button><button class="btn ghost" id="tAI">AI ${GK.llm.hasKey() ? '●' : '○'}</button><button class="btn ghost" id="tHelp">Controls</button><button class="btn ghost" id="tPhone">📱 Phone <em class="phBadge"></em></button><button class="btn ghost" id="tLog">📜 Chat log</button><button class="btn ghost" id="tSave">💾 Save & backup</button><button class="btn ghost" id="tRep">⭐ Rep ${Math.round(GK.rep.score())}</button></div>
       <label class="tog"><input type="checkbox" id="tSnd" ${ST.sound ? 'checked' : ''}> Sound</label>`, 'title2');
     const chips = (id, key, conv) => card.querySelectorAll(`#${id} .chip2`).forEach((b) => (b.onclick = () => { ST[key] = conv(b.dataset.v); GK.saveSettings(); card.querySelectorAll(`#${id} .chip2`).forEach((x) => x.classList.toggle('sel', x === b)); }));
     chips('tMode', 'mode', Number); chips('tMin', 'minutes', Number); chips('tDiff', 'difficulty', String);
@@ -210,12 +279,19 @@
     card.querySelector('#tMus').onclick = () => H.music(H.title);
     card.querySelector('#tAI').onclick = () => H.aiSettings(H.title);
     card.querySelector('#tHelp').onclick = () => H.help(H.title);
+    card.querySelector('#tPhone').onclick = () => GK.phone.open(H.title);
+    card.querySelector('#tLog').onclick = () => GK.chat.openLog(true);
+    card.querySelector('#tSave').onclick = () => H.saves(H.title);
+    card.querySelector('#tRep').onclick = () => { const st = GK.rep.state(); const c2 = H.modal(`<h2>Reputation</h2><p><b>${Math.round(st.score)}</b> / 100 — ${esc(GK.rep.tier(st.score))}</p>${GK.settings.story !== false ? '<p class="muted small">You\'re the gaijin transfer student. People make up their minds about you from what you do — it\'s slow to earn and quick to lose.</p>' : ''}<p class="small">${GK.rep.knownFor().length ? 'Known as: ' + esc(GK.rep.knownFor().join(', ')) : 'Nobody knows much about you yet.'}</p><div class="log">${st.deeds.slice().reverse().map((d) => `<div><b>${d.n > 0 ? '+' : ''}${d.n}</b> ${esc(d.why)}</div>`).join('') || '<p class="muted">Nothing yet.</p>'}</div><div class="row end"><button class="btn" data-back id="rpOk">Back</button></div>`, 'wide'); c2.querySelector('#rpOk').onclick = H.title; };
+    GK.phone.updateBadge();
+    GK.music.setMode('world');
   };
   H.help = function (back) {
     const card = H.modal(`<h2>Controls</h2><div class="help">
-      <p><b>Joystick</b>: move — all the way = sprint (eats your 1st breath). <b>Flick it twice</b> the same way = <b>DASH</b> (short, cheap cooldown, but chained dashes cost more and you're easy to strip).</p>
-      <p><b>SHOOT</b>: hold, let go in the green. Hold past ½ s = pump fake (HOLD): press again to shoot, walk = steps, tap a name = pass. <b>Pass</b>: hold SHOOT and <b>slide toward a teammate's coloured marker</b>, release — hold longer = harder pass (weak hands can't catch a bullet).</p>
-      <p><b>DRIBBLE</b>: hold = dribble in place, release = crossover you can bend. <b>STEAL</b>: tap = auto-aim at the ball, hold = longer reach + lunge. RUSH then STEAL = huge reach, but a miss leaves you stuck. Cooldown 5 s → 1 s with elite defence.</p>
+      <p><b>Joystick</b>: move — all the way = sprint (eats your 1st breath). <b>Swing it quickly to the other side</b> (left → right) = <b>DASH</b> that way (no real cooldown, but chained dashes cost more and you're easy to strip). Do it while holding SHOOT = a <b>fadeaway</b> jumper in that direction.</p>
+      <p><b>SHOOT</b>: hold, let go in the green. Hold past ½ s = pump fake (HOLD): press again to shoot, walk = steps. <b>PASS</b>: hold it and <b>point the joystick at a teammate</b> (he lights up), let go to throw — hold longer = harder (weak hands can't catch a bullet); a quick tap = just the right power. Tapping a name chip also passes.</p>
+      <p><b>DRIBBLE</b>: hold = dribble in place, release = crossover you can bend (its untouchable window has a cooldown: 5 s → 1 s with an elite handle). <b>STEAL</b>: tap = it goes for the ball handler by itself, hold = longer reach and a longer lunge. RUSH then STEAL = huge reach, but a miss leaves you stuck. Cooldown 5 s → 1 s with elite defence. Over the ball handler: <b>green O</b> = you can strip him now, <b>red X</b> = he's untouchable.</p>
+      <p><b>Breath</b>: a low 2nd breath slows you and shortens every burst. 1st breath at zero = you stop and gasp until it's back to 30%. 2nd breath at zero = you faint.</p>
       <p><b>JUMP</b>: where the stick points. RUSH then JUMP = higher with a bigger catch window (rebounds). <b>RUSH</b>: a steerable burst, 3 s cooldown. <b>DEFEND</b>: stance; on offense SCREEN (runners bounce off you); with the ball SHIELD (slow, back turned).</p>
       <p><b>BENCH</b> (top): ask the coach for a rest. <b>📣</b> calls, <b>Ⓐ</b> team talk, <b>Z</b> test Zone.</p></div>
       <div class="row end"><button class="btn" data-back id="hOk">Back</button></div>`);

@@ -69,6 +69,7 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setDatabaseEnabled(true);
         s.setAllowFileAccess(true);
+        s.setAllowFileAccessFromFileURLs(true); // lets WebAudio process the game's own songs (reverb in dialogs)
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setTextZoom(100);
         s.setSupportZoom(false);
@@ -87,17 +88,17 @@ public class MainActivity extends Activity {
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (fileCallback != null) fileCallback.onReceiveValue(null);
                 fileCallback = callback;
-                boolean image = false;
+                boolean image = false, audio = false;
                 String[] accept = params != null ? params.getAcceptTypes() : null;
                 if (accept != null && accept.length > 0) {
-                    image = true;
-                    for (String a : accept) if (a == null || !a.startsWith("image")) { image = false; break; }
+                    image = true; audio = true;
+                    for (String a : accept) { if (a == null || !a.startsWith("image")) image = false; if (a == null || !a.startsWith("audio")) audio = false; }
                 }
                 Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
                 intent.addCategory(Intent.CATEGORY_OPENABLE);
-                intent.setType(image ? "image/*" : "*/*");
+                intent.setType(image ? "image/*" : audio ? "audio/*" : "*/*");
                 try {
-                    startActivityForResult(Intent.createChooser(intent, image ? "Choose a portrait" : "Choose a Gakusei backup"), PICK_FILE);
+                    startActivityForResult(Intent.createChooser(intent, image ? "Choose a portrait" : audio ? "Choose a song" : "Choose a Gakusei backup"), PICK_FILE);
                 } catch (Exception e) {
                     fileCallback = null;
                     return false;
