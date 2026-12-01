@@ -11,7 +11,10 @@
 
   H.init = function () {
     $('#btnCall').onclick = () => H.toggleCalls();
-    $('#btnTalk').onclick = () => H.talk();
+    { const b = $('#btnTalk'); let held = null, fired = false; // tap: the closest player · hold: everyone on the floor
+      b.onpointerdown = (e) => { e.preventDefault(); fired = false; clearTimeout(held); held = setTimeout(() => { fired = true; GK.codes.courtTalk(); }, 550); };
+      b.onpointerup = (e) => { e.preventDefault(); clearTimeout(held); if (!fired) H.talk(); };
+      b.onpointerleave = () => clearTimeout(held); b.title = 'Talk (hold: everyone)'; }
     $('#btnBench').onclick = () => H.coach();
     $('#btnZone').onclick = () => { GK.zoneForce(); };
     $('#btnSP').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); const u = GK.match && GK.match.user; if (u) GK.sp.use(u); });
@@ -160,7 +163,15 @@
 
   // ---- Ⓐ team talk: the game freezes and it's a group chat (Mirehollow-style): your teammates' portraits, whoever has
   // something to say says it (nobody is forced to answer), and they decide whether to listen
-  H.talk = function () { return GK.codes.courtTalk(); }; // 0.6: everyone on the court (codes.js)
+  // Ⓐ (red): talk to whoever's closest — anyone standing near you two is in the conversation too
+  H.talk = function () {
+    const m = GK.match; if (!m || !m.user) return GK.codes.courtTalk();
+    const u = m.user, all = m.players.filter((p) => !p.user && !p.benched).sort((a, b) => GK.dist(a, u) - GK.dist(b, u));
+    const rp = m.mlife && m.mlife.replyTo && m.mlife.replyTo.until > m.time && !m.mlife.replyTo.p.benched ? m.mlife.replyTo.p : null; // answering someone who just talked to you
+    const t = rp || all[0]; if (!t) return;
+    const near = all.filter((p) => p === t || GK.dist(p, u) < 4.2 || GK.dist(p, t) < 2.4).slice(0, 5);
+    return GK.codes.courtTalk({ only: near, focus: t });
+  };
   H.teamTalkOld = function () {
     const m = GK.match; if (!m || m.phase === 'over' || GK.chat.active) return;
     const team = m.user.team.onCourt.filter((p) => !p.user && !p.benched); if (!team.length) return;

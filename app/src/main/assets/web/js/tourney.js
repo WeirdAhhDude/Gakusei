@@ -5,7 +5,7 @@
 (function (GK) {
   const T = (GK.tourney = {});
   const esc = GK.esc, H = () => GK.hud;
-  const POOL = ['home', 'seirin', 'kaijo', 'shutoku', 'too', 'yosen', 'rakuzan', 'shohoku', 'away'];
+  const POOL = ['home', 'seirin', 'kaijo', 'shutoku', 'too', 'yosen', 'rakuzan', 'shohoku', 'away', 'kirisaki', 'seiho', 'shinkyo'];
   const ROUND = ['Quarter-finals', 'Semi-finals', 'Final'];
   T.state = () => GK.store.raw.get('tourney', null);
   const save = (st) => { try { localStorage.setItem('gk_tourney', JSON.stringify(st)); } catch (e) { /* */ } };

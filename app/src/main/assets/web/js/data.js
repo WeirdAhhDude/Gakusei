@@ -96,7 +96,9 @@
   };
   GK.isPS = (p, id) => !!(p && p.d && p.d.playstyle === id);
   // PHYSICAL shows: from ~72 you start to look bulkier, 80s clearly, 90+ a lot
-  GK.bulkOf = (str) => (str >= 92 ? 3 : str >= 82 ? 2 : str >= 72 ? 1 : 0);
+  // how built someone looks: strength packed on a short frame looks huge; the same strength stretched over 2 m looks
+  // athletic; little strength on a tall frame looks skinny (−1 … 3)
+  GK.bulkOf = (str, h) => GK.clamp(Math.round((str - 62) / 11 - ((h || 185) - 185) / 15), -1, 3);
   // ---------------------------------------------------------------- the radar (5 stats, 0–100)
   // shoot (shots & pass accuracy), speed (feet, rush, vertical), defence (steal / defend / block windows, steal cooldown),
   // handle (dribble windows & distance, agility, pass speed, catching), physical (strength: screens, contact, boards, bulk)
@@ -104,6 +106,21 @@
   GK.radarOf = (r) => ({ shoot: Math.round((r.three + r.mid + r.finish + r.pass) / 4), speed: Math.round((r.speed + r.accel + r.jump) / 3), defence: Math.round((r.perD + r.steal + r.block + r.intD) / 4), handle: Math.round((r.handle * 2 + r.pass) / 3), physical: Math.round(r.strength * 0.7 + r.rebound * 0.3) });
   GK.fixRadar = (rad) => { const o = Object.assign({ shoot: 72, speed: 72, defence: 74, handle: 72, physical: 66 }, rad || {}); GK.RADAR.forEach(([k]) => (o[k] = GK.clamp(Math.round(o[k]), 10, 100))); return o; };
   GK.applyRadar = (r, rad0) => { const rad = GK.fixRadar(rad0); return Object.assign(r, { three: rad.shoot, mid: rad.shoot, ft: rad.shoot, finish: Math.round(rad.shoot * 0.6 + rad.speed * 0.4), pass: Math.round((rad.shoot + rad.handle) / 2), speed: rad.speed, accel: rad.speed, jump: rad.speed, perD: rad.defence, steal: rad.defence, block: Math.round(rad.defence * 0.8 + rad.physical * 0.2 - 6), intD: Math.round(rad.defence * 0.6 + rad.physical * 0.4), handle: rad.handle, strength: rad.physical, rebound: Math.round(rad.physical * 0.6 + rad.speed * 0.2 + rad.defence * 0.2) }); };
+  // ---------------------------------------------------------------- kits: every team has a light and a dark one
+  const lum = (h) => { const n = parseInt(String(h || '#888888').slice(1, 7), 16); return (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };
+  const hexD = (a, b) => { const x = parseInt(a.slice(1, 7), 16), y = parseInt(b.slice(1, 7), 16); return Math.hypot(((x >> 16) & 255) - ((y >> 16) & 255), ((x >> 8) & 255) - ((y >> 8) & 255), (x & 255) - (y & 255)) / 441; };
+  GK.lum = lum;
+  // the other kit: a light team gets a dark one in its colour, a dark/colourful team gets white with its colour as trim
+  GK.altKit = function (def) {
+    if (def.alt) return Object.assign({}, def, def.alt, { altKit: true });
+    const light = lum(def.jersey) > 0.6, accent = light ? (lum(def.trim) < 0.6 ? def.trim : GK.shade(def.jersey, 0.35)) : def.jersey;
+    const k = light ? { jersey: GK.shade(accent, lum(accent) > 0.35 ? 0.55 : 1), trim: def.jersey, shorts: GK.shade(accent, lum(accent) > 0.35 ? 0.5 : 0.92), num: '#f4f4f4' } : { jersey: '#f2f0ea', trim: accent, shorts: '#ecebe4', num: accent };
+    return Object.assign({}, def, k, { altKit: true, paint: def.paint });
+  };
+  GK.kitFor = function (away, home) {
+    const clash = hexD(away.jersey, home.jersey) < 0.28 || Math.abs(lum(away.jersey) - lum(home.jersey)) < 0.18 && hexD(away.jersey, home.jersey) < 0.45;
+    return clash ? GK.altKit(away) : away;
+  };
   // heights: 1m60 … 2m17, by position
   GK.HEIGHTS = { PG: [160, 186], G: [162, 189], SG: [170, 194], SF: [178, 201], F: [182, 204], PF: [186, 209], C: [193, 217] };
 

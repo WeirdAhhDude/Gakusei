@@ -21,7 +21,8 @@
     let awayAll = (opts.awayRoster || GK.rosterFor(awayKey, (opts.seed || 1) + 1)).map((d) => GK.withEdits(JSON.parse(JSON.stringify(d))));
     awayAll = awayAll.filter((d) => !d.user && d.id !== 'you'); // (you only ever play for your side)
     awayAll.forEach((d) => { if (homeAll.some((q) => q.id === d.id)) d.id = d.id + '_2'; }); // the same school on both sides (Seirin vs Seirin)
-    const homeDef = opts.homeDef || GK.TEAMS[homeKey] || GK.TEAMS.home, awayDef = opts.awayDef || (awayKey === 'random' ? GK.randomTeamDef(opts.seed) : GK.TEAMS[awayKey]) || GK.TEAMS.away;
+    const homeDef = opts.homeDef || GK.TEAMS[homeKey] || GK.TEAMS.home, awayDef0 = opts.awayDef || (awayKey === 'random' ? GK.randomTeamDef(opts.seed) : GK.TEAMS[awayKey]) || GK.TEAMS.away;
+    const awayDef = GK.kitFor(awayDef0, homeDef); // white vs white / black vs black: the visitors change into their other kit
     const dShift = opts.homeRoster || opts.awayRoster ? 0 : diff === 'easy' ? -7 : diff === 'hard' ? 6 : 0;
     awayAll.forEach((d) => { for (const k in d.r) if (k !== 'height') d.r[k] = GK.clamp(d.r[k] + dShift, 10, 97); d.brain.iq = GK.clamp(d.brain.iq + dShift / 60, 0.1, 0.95); });
     // starting lineups by position (similar positions if the exact one is missing; the injured sit unless there's no one else)
@@ -61,6 +62,7 @@
     m.benchUser = (why) => benchUser(m, why);
     m.unbenchUser = () => unbenchUser(m);
     GK.match = m;
+    GK.mlife && GK.mlife.init(m);
     GK.render.flip = m.teams[0].attack === 1;
     if (C.half) GK.ai.placeForCheck(m, m.next.team); else GK.ai.placeForTip(m);
     gymImg = GK.gym.build(homeDef, awayDef, opts.court === 'away' ? 'host' : opts.court, opts.court === 'away' ? awayDef : homeDef);
@@ -282,8 +284,10 @@
   };
   function step(m, dt) {
     if (m.phase === 'timeout' || m.phase === 'over') { updateFx(m, dt); return; }
+    if (m.spFreeze > 0 && !GK.simulating) { m.spFreeze -= dt; return; } // an SP cut-in: everything holds still
     GK.input && GK.input.apply(m, dt);
     GK.ai.update(m, dt);
+    GK.mlife && GK.mlife.tick(m, dt);
     m.possT = (m.possT || 0) + dt;
     const zoneOn = m.user && m.user.zoneT > 0;
     for (const p of m.players) p.update(zoneOn && !(p.zoneT > 0) ? dt * 0.85 : dt);
@@ -413,6 +417,9 @@
       if (p.stamina < 22 && p.speed > 3 && Math.random() < dt * 4) m.fx.push({ kind: 'sweat', x: p.x, y: p.y, z: p.height * 1.05, vx: GK.rand(-0.6, 0.6), vy: GK.rand(-0.3, 0.3), vz: GK.rand(0.5, 1.4), t: 0, life: 0.5 });
       if (p.zoneT > 0 && Math.random() < dt * 22) m.fx.push({ kind: 'spark', x: p.x + GK.rand(-0.3, 0.3), y: p.y + GK.rand(-0.2, 0.2), z: GK.rand(0, p.height), vx: 0, vy: 0, vz: GK.rand(0.6, 1.6), t: 0, life: 0.5 });
       if ((p.rushT > 0 && p.speed > 5)) { p.trail = p.trail || []; p.trail.push({ x: p.x, y: p.y, z: p.z, t: 0.25 }); }
+      // SP moves leave afterimages in the colour of the user's eyes (while it's active, and a moment after)
+      if (p.spOn || p.spOn2 || p.spArm || p.meteorT > 0 || p.spTrailT > 0) { if (p.spTrailT > 0) p.spTrailT -= dt; p.sptr = p.sptr || []; p.sptrT = (p.sptrT || 0) - dt; if (p.sptrT <= 0) { p.sptrT = 0.045; p.sptr.push({ x: p.x, y: p.y, z: p.z, t: 0.38 }); } }
+      if (p.sptr) { p.sptr.forEach((t) => (t.t -= dt)); p.sptr = p.sptr.filter((t) => t.t > 0).slice(-8); }
       if (p.zoneT > 0) { p.ztr = p.ztr || []; p.ztr.push({ x: p.x, y: p.y, z: p.z, t: 1.4 }); }
       if (p.ztr) { p.ztr.forEach((t) => (t.t -= dt)); p.ztr = p.ztr.filter((t) => t.t > 0).slice(-70); }
       if (p.trail) { p.trail.forEach((t) => (t.t -= dt)); p.trail = p.trail.filter((t) => t.t > 0).slice(-6); }
@@ -688,6 +695,7 @@
       ctx.save(); ctx.globalAlpha = 0.28 * t.t / 0.25; ctx.translate(Math.round(ts.x), Math.round(ts.y)); ctx.scale(fs, 1);
       ctx.drawImage(silhouette(img, p.zoneT > 0 ? GK.zoneCol(p) : '#ffffff'), -S.FX, -S.FY); ctx.restore();
     }
+    if (p.sptr && p.sptr.length) { const col = GK.zoneCol(p); for (const t of p.sptr) { const ts = proj(t.x, t.y, t.z); ctx.save(); ctx.globalAlpha = 0.45 * t.t / 0.38; ctx.translate(Math.round(ts.x), Math.round(ts.y)); ctx.scale(fs, 1); ctx.drawImage(silhouette(img, col), -S.FX, -S.FY); ctx.restore(); } }
     // the Zone: two neon streaks off the eyes, trailing where you've been
     if (p.ztr && p.ztr.length > 1) {
       const col = GK.zoneCol(p), eyeY = rig.top + 6;

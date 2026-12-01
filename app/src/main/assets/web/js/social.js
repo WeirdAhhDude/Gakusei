@@ -60,7 +60,7 @@
     return out;
   };
   function lookOfRoster(d) {
-    const L = { skin: d.skin, hair: d.hair, hairStyle: d.hairStyle, eye: d.eye, band: d.band, glasses: d.glasses, jersey: GK.TEAMS.home.jersey, trim: GK.TEAMS.home.trim, shorts: GK.TEAMS.home.shorts, num: GK.TEAMS.home.num, n: d.num, h: d.r.height, bulk: GK.bulkOf(d.r.strength) };
+    const L = { skin: d.skin, hair: d.hair, hairStyle: d.hairStyle, eye: d.eye, band: d.band, glasses: d.glasses, jersey: GK.TEAMS.home.jersey, trim: GK.TEAMS.home.trim, shorts: GK.TEAMS.home.shorts, num: GK.TEAMS.home.num, n: d.num, h: d.r.height, bulk: GK.bulkOf(d.r.strength, d.r.height) };
     GK.sprites.lookKey(L); return L;
   }
   PH.lookOfRoster = lookOfRoster;

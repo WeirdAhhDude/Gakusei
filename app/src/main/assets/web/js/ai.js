@@ -51,7 +51,7 @@
   // what someone thinks of you: in the story it's your bond with them (and your reputation); in quick play, trust
   const storyBond = (p) => { const P = GK.people, S = GK.story && GK.story.S; if (!P || !S || GK.mode !== 'story-match') return null; const st = P.st(p.id.replace(/_2$/, '')); return st ? st.bond : null; };
   A.opinion = (p, o) => {
-    if (o.user) { const b = storyBond(p); if (b != null) return GK.clamp(b / 45 + Math.min(0, GK.rep.score()) / 140, -1, 1); return GK.clamp((p.d.trust + (p.trustDelta || 0) - 0.5) * 2.2, -1, 1); }
+    if (o.user) { const b = storyBond(p); if (b != null) return GK.clamp(b / 45 + Math.min(0, GK.rep.score()) / 140, -1, 1); return GK.clamp(0.35 + (p.d.trust - 0.5) * 1.2 + (p.trustDelta || 0) * 2, -1, 1); } // quick play: a decent standing to start with
     return GK.clamp((pairHash(p.id, o.id) - 0.5) * 0.9 + (p.d.mood || 0) * 0.2, -1, 1);
   };
   // how much feelings get in the way of passing: the win-first, kind, team-first players barely care; the proud, selfish,
@@ -100,6 +100,7 @@
   A.teamState = (t) => (t.ai = t.ai || { offense: 'motion', defense: 'man', until: {}, screen: null, cutter: null, actT: 3 });
 
   // ---------------------------------------------------------------- dead-ball placements
+  A.assign0 = null;
   A.placeForInbound = function (m, team, spot, baseline) {
     A.assign(m);
     const other = m.teams[1 - team.i];
@@ -153,7 +154,7 @@
       if (p.benched) continue;
       if (p.user && !m.autoplay) continue;
       if (m.phase === 'ft' || m.phase === 'timeout' || m.phase === 'over') { p.in.mag = 0; p.in.stance = false; continue; }
-      if (m.phase === 'dead') { p.in.mag = 0; p.in.stance = false; continue; }
+      if (m.phase === 'dead') { if (!deadThink(m, p)) { p.in.mag = 0; p.in.stance = false; } else steer(p); continue; }
       p.ai = p.ai || { t: 0 };
       p.ai.t -= dt;
       if (p.ai.t <= 0) { p.ai.t = 0.14 + (1 - p.brain.iq) * 0.18 + Math.random() * 0.08; think(m, p); }
@@ -173,12 +174,24 @@
     p.faceTarget = g.face || null;
   }
 
+  // a dead ball that's about to become an inbound: everyone keeps moving (no freeze, no teleport)
+  function deadThink(m, p) {
+    if (GK.mlife && GK.mlife.goal(m, p)) return true;
+    const n = m.next; if (!n || !(n.type === 'inbound' || n.type === 'check') || n.set || p.state === 'down') return false;
+    p.ai = p.ai || { t: 0 };
+    const ball = n.team === p.team;
+    if (ball) { const s = spotFor(p.team, p.spotIdx); p.ai.goal = { x: GK.lerp(p.x, s.x, 0.6), y: GK.lerp(p.y, s.y, 0.6), sprint: false }; }
+    else { const man = p.man && !p.man.benched ? p.man : null, h = C.hoop(p.defendSide); p.ai.goal = { x: man ? GK.lerp(man.x, h.x, 0.4) : h.x, y: man ? GK.lerp(man.y, h.y, 0.4) : h.y, sprint: Math.abs(p.x - h.x) > 9 }; }
+    p.ai.goal.tol = 0.5;
+    return true;
+  }
   // ---------------------------------------------------------------- the brain tick
   function think(m, p) {
     const ball = m.ball, h = ball.holder, f = ball.flight;
     const ts = A.teamState(p.team);
     // free throws, tip-off, inbounds handled first
     if (m.phase === 'tip') return tipThink(m, p);
+    if (m.inbounder !== p && GK.mlife && GK.mlife.goal(m, p)) return;
     if (m.phase === 'inbound') return inboundThink(m, p);
     const shotUp = f && f.kind === 'shot' && !f.done;
     const loose = !h && (!f || f.kind === 'loose' || f.free || (f.kind === 'pass' && f.from.team !== p.team && Math.hypot(ball.x - p.x, ball.y - p.y) < 2.5));
@@ -201,6 +214,11 @@
     if (p === ib) {
       p.ai.goal = null;
       if (ball.holder !== p) return;
+      if (m.inboundWalk && m.inboundSpot) {
+        const sp = m.inboundSpot, d = Math.hypot(sp.x - p.x, sp.y - p.y);
+        if (d > 0.45) { p.ai.goal = { x: sp.x, y: sp.y, sprint: d > 6, tol: 0.3 }; return; }
+        m.inboundWalk = false; p.vx = p.vy = 0; p.face = Math.atan2(C.hoopY - sp.y, C.L / 2 - sp.x); m.inboundT = 0;
+      }
       if (m.inboundT < 0.7 + Math.random() * 0.6) return;
       // pass to the most open teammate (the user first if they asked for it)
       const opts = mates(p).map((o) => ({ o, sc: A.openness(o) - A.laneRisk(p, o) * 3 + (o.user && p.team.ai && p.team.ai.until.callBall ? 2 : 0) + (o.d.pos === 'PG' ? 0.4 : 0) - Math.hypot(o.x - p.x, o.y - p.y) * 0.05 }));
@@ -220,6 +238,7 @@
 
   // ---------------------------------------------------------------- offense: the ball handler
   function handlerThink(m, p, ts) {
+    if (GK.sp && GK.sp.has(p, 'direct') && !p._directDone && GK.sp.directTarget(p)) return; // the Direct Pass takes it from here
     const side = p.attackSide, hx = C.hoopX[side], dir = side === 1 ? -1 : 1, b = p.brain;
     const tac = GK.TACTICS.offense[ts.until.offense ? ts.offense2 : ts.offense] || GK.TACTICS.offense.motion;
     const dHoop = C.distHoop(p.x, p.y, side);
@@ -341,6 +360,7 @@
       if (risk > 0.5 && urgency < 1) continue;
       let v = A.shotValue(o) * (1 - risk * 0.9) - risk * 0.5 + (tac.passBias || 0) - d * 0.015 - b.greed * 0.22 + noise();
       if (o.user && ts.until.feedUser) v += 0.45;
+      if (o.user && GK.mode !== 'story-match' && A.openness(o) > 1.6) v += 0.12; // quick play: you're one of them — open, you get looked at
       v += GK.codes.passBias(p, o);                  // what they agreed to in a talk
       if (o.zoneT > 0) v += 0.2 + 0.4 * A.teamFirst(p) + 0.2 * A.opinion(p, o); // he's in the Zone: most will look for him — but it's still their call
       if (chasing(p, 'playmaker') && A.shotValue(o) > 0.9) v += 0.3;
@@ -678,7 +698,7 @@
         if (p.user) continue;
         const need = p.fouledOut || p.cramp || p.injT > 0 || (p.stamina < 15 && m.clock > 6);
         if (!need) continue;
-        const sub = t.bench.filter((b) => !b.fouledOut && !b.cramp && !(b.injT > 0) && b.stamina > 55).sort((a, b) => (a.d.pos === p.d.pos ? -1 : 0) - (b.d.pos === p.d.pos ? -1 : 0) || b.stamina - a.stamina)[0];
+        const sub = t.bench.filter((b) => !b.fouledOut && !b.cramp && !(b.injT > 0) && b.stamina > 55 && !(b.lateUntil && !b.arrived)).sort((a, b) => (a.d.pos === p.d.pos ? -1 : 0) - (b.d.pos === p.d.pos ? -1 : 0) || b.stamina - a.stamina)[0];
         if (sub) m.substitute(p, sub, p.cramp ? 'cramp' : p.fouledOut ? 'fouled out' : p.injT > 0 ? 'ankle' : 'tired');
       }
     }

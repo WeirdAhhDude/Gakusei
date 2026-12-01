@@ -55,6 +55,7 @@
     if (why) { if (p.user && !quiet) GK.emit('toast', why, 1.4); return false; }
     const m = M(), alt = p.spAlt === k && p.spOn === 'mirror' && k !== p.d.sp;
     if (alt) p.spAltUsed = true; else p.spCd = cdFor(p, k);
+    p.spTrailT = Math.max(2.2, SP[k].dur ? 0 : 2.2);
     cut(p, k);
     switch (k) {
       case 'direct': case 'nofly': case 'press': case 'tipout': case 'wall':
@@ -72,6 +73,20 @@
     return true;
   };
   const has = (p, k) => p.spOn === k || p.spOn2 === k;
+  // the best Direct Pass target: someone it actually creates a shot for — not the guy who just passed it (unless he's
+  // cutting to the rim), not a sideways swing to nowhere
+  K.directTarget = function (p, from) {
+    from = from || p._passFrom; const side = p.attackSide, me = C.distHoop(p.x, p.y, side);
+    let best = null, bv = 0.7;
+    for (const q of GK.ai.openTeammates(p)) {
+      const o = q.p; if (o.benched || o.state === 'down') continue;
+      const dh = C.distHoop(o.x, o.y, side), cutting = o.ai && o.ai.cut;
+      let v = q.value * 1.1 + Math.min(q.openness, 4) * 0.12 + (dh < me - 1 ? 0.25 : 0) + (cutting ? 0.3 : 0) + (o.zoneT > 0 ? 0.3 : 0);
+      if (o === from && !(cutting && dh < 3.5)) v -= 1.2; // giving it straight back helps nobody
+      if (v > bv) { bv = v; best = o; }
+    }
+    return best;
+  };
   K.has = has;
   // ---------------------------------------------------------------- the moves
   function mirrorOn(p) {
@@ -134,11 +149,13 @@
       }
     }
     if (m.phase !== 'live') return;
-    // Direct Pass: the ball doesn't stay
+    // who passed it to me (Direct Pass won't just bounce it back to him)
+    { const f = m.ball.flight; if (f && f.kind === 'pass' && f.to === p && f.from) p._passFrom = f.from; }
+    // Direct Pass: the ball doesn't stay — it goes where it creates a shot
     if (has(p, 'direct') && p.hasBall && (p.state === 'free' || p.state === 'gather') && !p._directDone) {
-      const ts = GK.ai.openTeammates(p).filter((q) => !q.p.benched && q.p.state !== 'down');
-      const t = (p.user && GK.input && GK.input.target && !GK.input.target.benched ? GK.input.target : null) || (ts.sort((a, b) => b.openness - a.openness)[0] || {}).p;
-      if (t) { p._spPass = true; p._directDone = true; p.passTo(t, false, 1); GK.emit('fx', { kind: 'spark', x: p.x, y: p.y, z: 1.2, n: 6, spd: 2 }); }
+      const pick = p.user && GK.input && GK.input.target && !GK.input.target.benched ? GK.input.target : K.directTarget(p);
+      if (pick) { p._spPass = true; p._directDone = true; p.passTo(pick, false, 1); GK.emit('fx', { kind: 'spark', x: p.x, y: p.y, z: 1.2, n: 6, spd: 2 }); }
+      // nobody worth it right now: he just plays it like a normal possession
     }
     if (!p.hasBall) p._directDone = false;
     // the Brick Wall: planted
@@ -149,6 +166,7 @@
       if (h && h.team !== p.team) {
         const d = GK.dist(p, h);
         if (d < 2.2) h.exert((zone(p) ? 9 : 5) * dt, 'handle');
+        if (p.user && (!GK.input || !GK.input.stick || GK.input.stick.mag < 0.35)) { const hp = C.hoop(p.defendSide), a = Math.atan2(hp.y - h.y, hp.x - h.x), fx = h.x + Math.cos(a) * 0.85 + h.vx * 0.2, fy = h.y + Math.sin(a) * 0.85 + h.vy * 0.2, dx = fx - p.x, dy = fy - p.y, dd = Math.hypot(dx, dy) || 1; p.in.mx = dx / dd; p.in.my = dy / dd; p.in.mag = Math.min(1, dd * 2); p.in.sprint = dd > 1.2; p.in.stance = dd < 1.4; p.face = Math.atan2(h.y - p.y, h.x - p.x); }
         if (!p.user) { const hp = C.hoop(p.defendSide), a = Math.atan2(hp.y - h.y, hp.x - h.x), fx = h.x + Math.cos(a) * 0.85 + h.vx * 0.2, fy = h.y + Math.sin(a) * 0.85 + h.vy * 0.2, dx = fx - p.x, dy = fy - p.y, dd = Math.hypot(dx, dy) || 1; p.in.mx = dx / dd; p.in.my = dy / dd; p.in.mag = Math.min(1, dd * 2); p.in.sprint = dd > 1; p.in.stance = dd < 1.2; }
       }
     }
@@ -177,7 +195,7 @@
     const eager = 0.35 + (p.zoneT > 0 ? 0.3 : 0) + (close ? 0.2 : 0);
     let go = false;
     switch (k) {
-      case 'direct': go = (f && f.kind === 'pass' && f.to === p && !f.free) || (p.hasBall && GK.ai.openTeammates(p).some((q) => q.openness > 2.5)); break;
+      case 'direct': go = ((f && f.kind === 'pass' && f.to === p && !f.free) || p.hasBall) && !!K.directTarget(p, f && f.kind === 'pass' && f.to === p ? f.from : null); break;
       case 'nofly': go = h && h.team !== p.team && C.distHoop(h.x, h.y, h.attackSide) < 4.5 && GK.dist(p, h) < 5; break;
       case 'mirror': go = p.man && p.man.radar && Object.values(p.man.radar).reduce((a, v) => a + v, 0) > Object.values(p.radar).reduce((a, v) => a + v, 0) + 25; break;
       case 'logo': go = p.hasBall && d > 7.5 && d < 15 && (dDef > 1.8 || m.shotClock < 6); break;
@@ -196,7 +214,7 @@
     const m = M(); if (!m || GK.simulating) return;
     const s = SP[k], col = s.col, z = zone(p);
     GK.cine('sp', p); GK.emit('sfx', 'zone'); GK.emit('kick', 1.6);
-    m.spFlash = { col, t: 0.9, p };
+    m.spFlash = { col, t: 0.9, p }; m.spFreeze = 1.05; // the game holds still for the cut-in
     const old = document.getElementById('spCut'); if (old) old.remove();
     let src = ''; try { const pi = GK.pinfo(p.id); src = pi.portrait || GK.sprites.bust(Object.assign({}, p.look), null).toDataURL(); } catch (e) { /* no face */ }
     const el = h(`<div id="spCut" class="${p.team === m.user.team ? 'mine' : 'theirs'}${z ? ' zone' : ''}" style="--c:${col}"><div class="spBand"></div><div class="spLines"></div>${src ? `<img src="${src}">` : ''}<div class="spTxt"><small>${GK.esc(nm(p))}${z ? ' · ZONE' : ''}</small><b>${GK.esc(s.name)}</b><i>${GK.esc(s.jp)}</i></div></div>`);

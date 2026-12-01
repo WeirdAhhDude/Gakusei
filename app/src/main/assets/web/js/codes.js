@@ -188,7 +188,7 @@
   const AUD = ['everyone', 'team', 'them'];
   K.courtTalk = function (opts = {}) {
     const m = M(); if (!m || m.phase === 'over' || GK.chat.active) return;
-    const u = m.user, mates = u.team.onCourt.filter((p) => !p.user && !p.benched), them = m.teams[1 - u.team.i].onCourt.filter((p) => !p.benched);
+    const u = m.user, only = opts.only, mates = u.team.onCourt.filter((p) => !p.user && !p.benched && (!only || only.includes(p))), them = m.teams[1 - u.team.i].onCourt.filter((p) => !p.benched && (!only || only.includes(p)));
     const all = mates.concat(them); if (!all.length) return;
     GK.paused = true;
     let aud = 0;
@@ -203,6 +203,7 @@
       onClose: () => { GK.paused = false; GK.fight.hide(); },
       onSend: async (text, to, ctl) => K.reply(text, to, ctl, { mates, them, aud: AUD[aud] }),
     });
+    if (opts.focus) setTimeout(() => GK.chat.setTarget && GK.chat.setTarget(opts.focus.id), 30);
     if (opts.onReady) setTimeout(() => opts.onReady(GK.chat.c), 60);
     return c;
   };

@@ -22,7 +22,7 @@
       this.staggerT = 0; this.bumpT = 0; this.blockT = 0; this.injT = 0; this.autoStanceT = 0; this.held = false; this.feintT = 0; this.meterTf = 0.78; this.greenT = 0; this.rushT0 = 0.3; this.rushV = 7;
       this.st = { pts: 0, fgm: 0, fga: 0, tpm: 0, tpa: 0, ftm: 0, fta: 0, oreb: 0, dreb: 0, ast: 0, stl: 0, blk: 0, tov: 0, pf: 0, pm: 0, sec: 0 };
       const T = team.def;
-      this.look = { skin: d.skin || '#e8b48a', hair: d.hair || '#1c1a1e', hairStyle: d.hairStyle || 'short', eye: d.eye || '#2a1c14', band: d.band, glasses: d.glasses, fem: d.fem, jersey: T.jersey, trim: T.trim, shorts: T.shorts, num: T.num, n: d.num, h: d.r.height, bulk: GK.bulkOf(d.r.strength), shoe: T.id === 'home' ? '#26262e' : '#f0f0ea', sock: '#f4f4f0' };
+      this.look = { skin: d.skin || '#e8b48a', hair: d.hair || '#1c1a1e', hairStyle: d.hairStyle || 'short', eye: d.eye || '#2a1c14', band: d.band, glasses: d.glasses, fem: d.fem, jersey: T.jersey, trim: T.trim, shorts: T.shorts, num: T.num, n: d.num, h: d.r.height, bulk: GK.bulkOf(d.r.strength, d.r.height), shoe: T.id === 'home' ? '#26262e' : '#f0f0ea', sock: '#f4f4f0' };
       GK.sprites.lookKey(this.look);
       this.radar = GK.radarOf(this.r);
       this.invAt = -99; this.gasp = false; this.fainted = false;
@@ -49,6 +49,7 @@
       let walk = 2.9 * (0.84 + 0.16 * spk), sprint = 4.9 * (0.78 + 0.22 * spk);
       const zk = this.zoneK; if (zk) { walk *= 1 + 0.08 * zk; sprint *= 1 + 0.12 * zk; }
       if (this.boostT > 0) { walk *= 1.25; sprint *= 1.25; }
+      if (this.effort != null) { const e = 0.9 + 0.1 * this.effort; walk *= e; sprint *= e; } // effort: the lazy jog, the hungry fly
       if (this.hasBall && this.dribbling) sprint *= 0.93;
       // out of breath: a low SECOND breath slows everyone down, whatever their stats (the lower, the heavier the legs);
       // an empty first breath slows a sprint; gasping for air (first breath ran out) you can barely jog
@@ -117,6 +118,7 @@
     // Max adrenaline + your style's trigger (see GK.zoneEvent) = the Zone.
     addAdren(n) {
       if (this.adrenLock) return;
+      if (n > 0 && this.effort != null) n *= (0.75 + 0.25 * this.effort) * (this.zoneHunt ? 1.45 : 1); // hunting for the Zone
       this.adren = GK.clamp(this.adren + n, 0, 100);
       if (this.adren >= 100) { this.adrenLock = true; this.adren = 100; const m = M(), T = this.trig; if (T && m) { T.defender = 0; T.playmaker = 0; T.emperor = null; T.emperorDone = false; T.ptsAt = this.st.pts; T.teamAt = this.team.score; T.maxAt = m.time; } GK.emit('adrenMax', this); } // the trigger only counts from here on
       GK.zoneCheck && GK.zoneCheck(this);

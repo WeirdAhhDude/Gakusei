@@ -26,7 +26,9 @@
     GK.settings.songSections = Object.assign({}, GK.settings.songSections || {}, { [id]: sections }); GK.saveSettings();
   };
   M.list = (section) => M.library().filter((s) => s.sections.includes(section));
-  M.zoneSong = () => GK.settings.zoneSong || (M.list('zone')[0] || {}).id || null;
+  // your Zone song: the one you picked, or (🎲, the default) a different one from the Zone list every time
+  M.zoneSong = () => { const z = GK.settings.zoneSong, L = M.list('zone'); if (z && z !== 'random' && L.some((s) => s.id === z)) return z; return L.length ? GK.pick(L).id : null; };
+  M.zoneMine = () => { const z = GK.settings.zoneSong; return z && z !== 'random' ? z : 'random'; };
   // imported songs live in IndexedDB as files; they play from a blob URL
   M.importFile = async function (file, sections) {
     const id = 'imp_' + GK.uid(), name = file.name.replace(/\.[a-z0-9]+$/i, '').slice(0, 60);
@@ -101,7 +103,10 @@
   M.next = async function () {
     if (!M.el || M.mode === 'off') return;
     const L = M.list(M.mode); if (!L.length) { M.el.pause(); return; }
-    let pick = GK.pick(L); if (L.length > 1) while (pick.id === M.last[M.mode]) pick = GK.pick(L);
+    // a shuffle bag per section: every song plays once (in a random order) before any repeats
+    M.bag = M.bag || {}; let bag = (M.bag[M.mode] || []).filter((id) => L.some((s) => s.id === id));
+    if (!bag.length) { bag = GK.shuffle(L.map((s) => s.id)); if (bag.length > 1 && bag[0] === M.last[M.mode]) bag.push(bag.shift()); }
+    const pick = L.find((s) => s.id === bag.shift()) || GK.pick(L); M.bag[M.mode] = bag;
     M.last[M.mode] = pick.id;
     const url = await urlOf(pick.id); if (!url) return;
     M.el.src = url; M.el.play().catch(() => {}); M.nowPlaying = pick.id;

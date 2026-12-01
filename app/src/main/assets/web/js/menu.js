@@ -20,7 +20,7 @@
   const EYES = ['#2a1c14', '#4a3a2a', '#5a8ad8', '#4ab8ff', '#6a9a5a', '#e8a030', '#d84a3a', '#9a5ad8', '#e8e8f0'];
   const BANDS = [null, '#b8232f', '#f4f4f4', '#1a1a22', '#e8b830', '#2a6ae8'];
   function preview(L, outfit, view, scale = 4) {
-    const look = Object.assign({ jersey: GK.TEAMS.home.jersey, trim: GK.TEAMS.home.trim, shorts: GK.TEAMS.home.shorts, num: GK.TEAMS.home.num, n: 7, shoe: '#26262e', sock: '#f4f4f0' }, L, { outfit, h: L.h || 184, bulk: GK.bulkOf(GK.fixRadar(GK.settings.radar).physical) });
+    const look = Object.assign({ jersey: GK.TEAMS.home.jersey, trim: GK.TEAMS.home.trim, shorts: GK.TEAMS.home.shorts, num: GK.TEAMS.home.num, n: 7, shoe: '#26262e', sock: '#f4f4f0' }, L, { outfit, h: L.h || 184, bulk: GK.bulkOf(GK.fixRadar(GK.settings.radar).physical, L.h || 184) });
     S.lookKey(look);
     const c = S.mk(S.CW, S.CH)[0]; S.compose(c, look, { view: view || 'front', pose: 'idle', t: 1, phase: 0, stride: 0 });
     const out = document.createElement('canvas'); out.width = 40 * scale; out.height = 58 * scale; out.className = 'pv';
@@ -93,16 +93,17 @@
   // ---------------------------------------------------------------- music: sections, your Zone song, imports
   H.music = function (back) {
     const M = GK.music;
-    const card = H.modal(`<h2>Music</h2><p class="muted small">Each song can play in any section: <b>G</b> = during games, <b>Z</b> = in the Zone, <b>W</b> = the world (story, menus). Your Zone song is the one that fades in when YOU enter the Zone (characters can have their own in their info). Import your own songs from the phone.</p>
+    const card = H.modal(`<h2>Music</h2><p class="muted small"><b>G</b> games · <b>Z</b> the Zone · <b>W</b> the world (story, menus) · <b>★</b> your own Zone song (or 🎲 random). Characters can have their own Zone song in their info. Songs play shuffled.</p>
       <div class="slist"></div>
       <div class="row"><label class="btn ghost">＋ Import a song<input type="file" accept="audio/*" id="mImp" hidden></label><span class="muted small" id="mMsg"></span></div>
       <div class="row end"><button class="btn" data-back id="mOk">Done</button></div>`, 'wide');
     const list = card.querySelector('.slist');
     const draw = () => {
-      const cur = M.zoneSong();
-      list.innerHTML = M.library().map((s) => `<div class="srow2" data-id="${esc(s.id)}"><button class="sp">${M.pvf === s.id ? '■' : '▶'}</button><span class="sn">${esc(s.name)}${s.builtin ? '' : ' <small class="muted">(imported)</small>'}</span>
+      const cur = M.zoneMine();
+      list.innerHTML = `<label class="zsr"><input type="radio" name="zs" ${cur === 'random' ? 'checked' : ''}> 🎲 My Zone song: a random one from the Z list every time</label>` + M.library().map((s) => `<div class="srow2" data-id="${esc(s.id)}"><button class="sp">${M.pvf === s.id ? '■' : '▶'}</button><span class="sn">${esc(s.name)}${s.builtin ? '' : ' <small class="muted">(imported)</small>'}</span>
         <span class="secs">${['game', 'zone', 'world'].map((k) => `<button class="sec ${s.sections.includes(k) ? 'on' : ''}" data-k="${k}">${k[0].toUpperCase()}</button>`).join('')}</span>
-        <label class="zs"><input type="radio" name="zs" ${s.id === cur ? 'checked' : ''} ${s.sections.includes('zone') ? '' : 'disabled'}> mine</label>${s.builtin ? '' : '<button class="sdel">✕</button>'}</div>`).join('');
+        <label class="zs" title="My Zone song"><input type="radio" name="zs" ${s.id === cur ? 'checked' : ''} ${s.sections.includes('zone') ? '' : 'disabled'}>★</label>${s.builtin ? '' : '<button class="sdel">✕</button>'}</div>`).join('');
+      list.querySelector('.zsr input').onchange = () => { GK.settings.zoneSong = 'random'; GK.saveSettings(); };
       list.querySelectorAll('.srow2').forEach((r) => {
         const id = r.dataset.id, song = M.library().find((x) => x.id === id);
         r.querySelector('.sp').onclick = async () => { await M.preview(id); draw(); };
@@ -293,7 +294,7 @@
     const card = H.modal(`<div class="ttl"><div class="logo">学生<span>GAKUSEI</span></div><div class="muted">光陽学園 · ${esc(GK.myLook().name)} · v${GK.VERSION}</div></div>
       <button class="btn big school" id="tSchool">📖 Story</button>
       <button class="btn big" id="tGo">🏀 Quick match ▶</button>
-      <button class="btn ghost" id="tTour">🏆 Tournament${GK.tourney.state() && GK.tourney.state().champion == null ? ' (continue)' : ''}</button>
+      <div class="row2"><button class="btn ghost" id="tTour">🏆 Tournament${GK.tourney.state() && GK.tourney.state().champion == null ? ' (continue)' : ''}</button><button class="btn ghost" id="tChars">📚 Characters</button></div>
       <div class="qm"><div class="row wrap" id="tMode">${[1, 2, 3, 4, 5].map((n) => `<button class="chip2 ${ST.mode === n ? 'sel' : ''}" data-v="${n}">${n}v${n}</button>`).join('')}</div>
       <div class="row wrap" id="tMin">${[1, 2, 3, 5].map((n) => `<button class="chip2 ${ST.minutes === n ? 'sel' : ''}" data-v="${n}">${n} min</button>`).join('')}</div>
       <div class="row wrap" id="tDiff">${['easy', 'normal', 'hard'].map((n) => `<button class="chip2 ${ST.difficulty === n ? 'sel' : ''}" data-v="${n}">${n}</button>`).join('')}</div>
@@ -308,6 +309,7 @@
     card.querySelector('#tSnd').onchange = (e) => { ST.sound = e.target.checked; GK.saveSettings(); };
     ['tHome', 'tAway', 'tCourt'].forEach((id, i) => (card.querySelector('#' + id).onchange = (e) => { ST[['homeTeam', 'awayTeam', 'court'][i]] = e.target.value; GK.saveSettings(); }));
     card.querySelector('#tGo').onclick = () => { H.close(); GK.audio && GK.audio.unlock(); GK.mode = 'match'; GK.start({ mode: ST.mode, minutes: ST.minutes, difficulty: ST.difficulty, homeTeam: ST.homeTeam || 'home', awayTeam: ST.awayTeam || 'away', court: ST.court && ST.court !== 'arena' ? ST.court : null }); };
+    card.querySelector('#tChars').onclick = () => GK.charList(() => H.title());
     card.querySelector('#tTour').onclick = () => { GK.audio && GK.audio.unlock(); if (GK.tourney.state()) GK.tourney.show(); else GK.tourney.setup(() => H.title()); };
     card.querySelector('#tSchool').onclick = () => { H.close(); GK.audio && GK.audio.unlock(); (GK.story ? GK.story.slots() : GK.school.start()); };
     card.querySelector('#tChar').onclick = () => H.customize(H.title);

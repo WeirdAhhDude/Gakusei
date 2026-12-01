@@ -506,7 +506,7 @@
   ST.viewOf = viewOf;
   function myLook() {
     const L = GK.myLook(), S = ST.S;
-    const o = { skin: L.skin, hair: L.hair, hairStyle: L.hairStyle, eye: L.eye, glasses: L.glasses, band: L.band, fem: L.gender === 'f' || !!L.fem, outfit: L.gender === 'f' ? 'sailor' : 'gakuran', h: L.h || 178, bulk: GK.bulkOf(S.radar.physical) };
+    const o = { skin: L.skin, hair: L.hair, hairStyle: L.hairStyle, eye: L.eye, glasses: L.glasses, band: L.band, fem: L.gender === 'f' || !!L.fem, outfit: L.gender === 'f' ? 'sailor' : 'gakuran', h: L.h || 178, bulk: GK.bulkOf(S.radar.physical, L.h || 178) };
     if (ST.me.map === 'gym' || ST.me.map === 'home') Object.assign(o, { outfit: null, jersey: '#f4f2ec', trim: '#1a1a1e', shorts: '#f0eee8', num: '#c8202c', n: '' });
     SP.lookKey(o); return o;
   }

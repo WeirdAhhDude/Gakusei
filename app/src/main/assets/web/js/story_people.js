@@ -41,7 +41,7 @@
   ];
   PP.GANG = GANG;
   function lookOf(d, outfit) {
-    const L = { skin: d.skin, hair: d.hair, hairStyle: d.hairStyle, eye: d.eye, glasses: d.glasses, band: d.band, fem: !!d.fem, outfit: outfit === undefined ? (d.fem ? 'sailor' : 'gakuran') : outfit, h: (d.r && d.r.height) || d.h || 175, bulk: d.r ? GK.bulkOf(d.r.strength) : 0 };
+    const L = { skin: d.skin, hair: d.hair, hairStyle: d.hairStyle, eye: d.eye, glasses: d.glasses, band: d.band, fem: !!d.fem, outfit: outfit === undefined ? (d.fem ? 'sailor' : 'gakuran') : outfit, h: (d.r && d.r.height) || d.h || 175, bulk: d.r ? GK.bulkOf(d.r.strength, d.r.height) : 0 };
     return L;
   }
   function casual(L, r) { const c = CASUAL[Math.floor(r() * CASUAL.length)]; return Object.assign(L, { outfit: null, jersey: c[0], trim: c[1], shorts: GK.shade(c[0], 0.75), num: c[1], n: '', shoe: '#2a2a30', sock: '#f4f4f0' }); }
@@ -65,7 +65,7 @@
     // the other clubs: Kaijō, Shūtoku and Tōō practise in their own gyms in town (their stars are above)
     for (const key of ['kaijo', 'shutoku', 'too']) {
       GK.makeSchoolTeam(key, S.seed + key.length * 13).filter((d) => !GK.STARS.some((x) => x.id === d.id)).slice(0, 5).forEach((d0, i) => {
-        const d = Object.assign(d0, { id: `rv_${key}_${i}` }); mk({ id: d.id, kind: 'rival', d, name: d.name, given: d.name.split(' ')[0], family: d.name.split(' ').slice(1).join(' '), look: lookOf(d), tone: GK.pick(['serious', 'cold', 'sporty', 'cheerful', 'sarcastic']), school: key, club: 'basketball' });
+        const d = GK.withEdits(Object.assign(d0, { id: d0.canon ? d0.id : `rv_${key}_${i}` })); mk({ id: d.id, kind: 'rival', d, name: d.name, given: d.name.split(' ')[0], family: d.name.split(' ').slice(1).join(' '), look: lookOf(d), tone: GK.pick(['serious', 'cold', 'sporty', 'cheerful', 'sarcastic']), school: key, club: 'basketball' });
       });
     }
     // 160 students: 88 sit in the eight classrooms you can walk into, the rest are in classes held in the annex (you see

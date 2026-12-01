@@ -252,6 +252,10 @@
   // PHYSICAL: a bulkier chest — the torso is widened at the sides (the number and collar stay crisp in the middle)
   function widen(base, bk) {
     if (!bk) return base;
+    if (bk < 0) { // a slight frame: one column off each side of the chest
+      const H = base.height, [c, x] = mk(base.width - 2, H), cp = (sx, w, dx) => x.drawImage(base, sx, 0, w, H, dx, 0, w, H);
+      cp(0, 3, 0); cp(4, 8, 3); cp(13, 3, 11); return c;
+    }
     const H = base.height, [c, x] = mk(base.width + bk * 2, H), cp = (sx, w, dx) => x.drawImage(base, sx, 0, w, H, dx, 0, w, H);
     cp(0, 4, 0);                                            // left edge
     for (let i = 0; i < bk; i++) cp(3, 1, 4 + i);           // the chest gets wider (left)
@@ -307,7 +311,7 @@
     const tall = GK.clamp(Math.round(((L.h || 182) - 182) / 5), -5, 7);
     const legLen = 9 + Math.ceil(tall / 2), torsoH = 9 + Math.floor(tall / 2);
     const bk = side ? 0 : (L.bulk || 0); // PHYSICAL: wider shoulders, thicker arms
-    const armW = 2 + ((L.bulk || 0) >= 2 ? 1 : 0), legW = 3 + ((L.bulk || 0) >= 3 ? 1 : 0);
+    const armW = 2 + ((L.bulk || 0) >= 2 ? 1 : 0), legW = 3 + ((L.bulk || 0) >= 3 ? 1 : (L.bulk || 0) < 0 ? -1 : 0);
     const cx = S.FX, FY = S.FY;
     const run = pose === 'run' || pose === 'dribble';
     const stride = run ? st.stride : 0;

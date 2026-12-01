@@ -226,6 +226,7 @@
         ball.flight = { kind: 'loose' }; ball.state = 'loose';
         if (!f.air) { ball.vx = Math.cos(away) * sp; ball.vy = Math.sin(away) * sp; ball.vz = GK.rand(1.8, 3.4); }
         if (Math.random() < 0.3) GK.emit('crowd', 'ooh');
+        GK.emit('miss', { s, f });
         this.log(`${nm(s)} ${vb(s, 'misses')} ${f.value === 3 ? 'a three' : f.shotKind === 'layup' ? 'a layup' : 'a jumper'}${f.air ? ' (airball)' : ''}`);
         if (f.air && s.team.i !== 0) GK.emit('crowd', 'cheer');
         // teammates react
@@ -468,7 +469,7 @@
       ft.i++;
       const last = ft.i >= ft.n;
       if (!last) { ft.wait = 0.9; if (!f.made) { ball.flight = { kind: 'loose', dead: true }; ball.state = 'dead'; ball.vx = GK.rand(-1, 1); ball.vy = GK.rand(-1, 1); ball.vz = 2; } return; }
-      if (f.made) { this.dead(0.8, C.half ? { type: 'check', team: this.opp(s.team) } : { type: 'inbound', team: this.opp(s.team), spot: { x: f.side === 0 ? -0.6 : C.L + 0.6, y: C.hoopY + GK.rand(-2, 2) }, baseline: true }); return; }
+      if (f.made) { this.dead(C.half ? 0.5 : 0.8, C.half ? { type: 'check', team: this.opp(s.team), live: true } : { type: 'inbound', team: this.opp(s.team), spot: { x: f.side === 0 ? -0.6 : C.L + 0.6, y: C.hoopY + GK.rand(-2, 2) }, baseline: true }); return; }
       // a missed last free throw is live: rebound!
       const away = Math.atan2(ball.y - C.hoopY, ball.x - C.hoopX[f.side]) + GK.rand(-1, 1);
       ball.flight = { kind: 'loose' }; ball.state = 'loose'; ball.vx = Math.cos(away) * GK.rand(1.5, 3); ball.vy = Math.sin(away) * GK.rand(1.5, 3); ball.vz = 3;
@@ -499,7 +500,7 @@
       GK.emit('deadball');
       if (m.pendingTimeout != null && m.teams[m.pendingTimeout].timeouts > 0) { const ti = m.pendingTimeout; m.pendingTimeout = null; m.resumeNext = n; this.grantTimeout(ti); return; }
       GK.ai.autoSubs(m);
-      if (!n) return C.half ? this.setupCheck({ team: m.teams[m.poss >= 0 ? m.poss : 0] }) : this.setupInbound({ team: m.teams[m.poss >= 0 ? m.poss : 0], spot: { x: C.L / 2, y: -0.6 } });
+      if (!n) return C.half ? this.setupCheck({ team: m.teams[m.poss >= 0 ? m.poss : 0] }) : this.setupInbound({ team: m.teams[m.poss >= 0 ? m.poss : 0], spot: { x: C.L / 2, y: -0.6 }, set: true });
       if (C.half && (n.type === 'inbound' || n.type === 'tip' || n.type === 'check')) return this.setupCheck(n);
       if (n.type === 'inbound') return this.setupInbound(n);
       if (n.type === 'ft') return this.setupFT(n);
@@ -510,7 +511,15 @@
       if (!n.keepClock) this.newPossession(team);
       const spot = { x: GK.clamp(n.spot.x, -0.6, C.L + 0.6), y: GK.clamp(n.spot.y, -0.6, C.W + 0.6) };
       const mates = team.onCourt.filter((p) => !p.benched);
-      m.phase = 'inbound'; m.inboundT = 0; m.inboundPassed = false;
+      m.phase = 'inbound'; m.inboundT = 0; m.inboundPassed = false; m.inboundWalk = false; m.inboundSpot = spot;
+      // LIVE: nobody teleports — the inbounder picks the ball up and walks it to the line, everyone else runs to where
+      // they need to be (a timeout, a period start or a 1v1 still set everyone up)
+      if (!n.set && mates.length > 1 && m.time > 1) {
+        GK.ai.assign(m);
+        const cand = mates.filter((p) => !p.user && p.state !== 'down').sort((a, b) => Math.hypot(a.x - spot.x, a.y - spot.y) - Math.hypot(b.x - spot.x, b.y - spot.y));
+        const ib = (n.baseline ? cand.slice(0, 3).find((p) => p.d.pos === 'C' || p.d.pos === 'PF') : null) || cand[0];
+        if (ib) { m.inbounder = ib; ib.state = 'free'; ib.vx *= 0.3; ib.vy *= 0.3; ball.give(ib, 'inbound-hold'); ib.pickedUp = true; m.inboundWalk = Math.hypot(ib.x - spot.x, ib.y - spot.y) > 0.5; if (ib.ai) ib.ai.t = 0; return; }
+      }
       GK.ai.placeForInbound(m, team, spot, n.baseline);
       if (mates.length === 1) { // 1v1: you just check the ball and go
         const p = mates[0]; const s = { x: spot.x < 1 ? 1.5 : spot.x > C.L - 1 ? C.L - 1.5 : spot.x, y: GK.clamp(spot.y, 1.5, C.W - 1.5) };
@@ -525,6 +534,11 @@
     // half court: check the ball at the top of the arc — it's already "cleared", play on
     setupCheck(n) {
       const m = this.m, team = n.team || m.teams[0], ball = m.ball;
+      if (n.live && !n.set) {
+        const mates = team.onCourt.filter((p) => !p.benched && p.state !== 'down'), hx = C.hoopX[team.attack];
+        const take = mates.filter((p) => !p.user || mates.length === 1).sort((a, b) => Math.hypot(a.x - hx, a.y - C.hoopY) - Math.hypot(b.x - hx, b.y - C.hoopY))[0] || mates[0];
+        if (take) { this.newPossession(team); m.cleared = false; GK.ai.assign(m); ball.give(take, 'check'); take.pickedUp = false; m.phase = 'live'; m.inbounder = null; GK.emit('toast', 'Take it back behind the arc!', 1.2); return; }
+      }
       if (!n.keepClock || m.poss !== team.i) this.newPossession(team);
       m.cleared = true;
       const h = GK.ai.placeForCheck(m, team);
@@ -595,14 +609,14 @@
     }
     resumeFromTimeout() {
       const m = this.m; const n = m.resumeNext || { type: 'inbound', team: m.teams[m.poss >= 0 ? m.poss : 0], spot: { x: C.L / 2, y: C.W + 0.6 }, keepClock: true };
-      m.resumeNext = null; m.next = n; m.phase = 'dead'; m.deadT = 0.3;
+      m.resumeNext = null; m.next = Object.assign({}, n, { set: true }); m.phase = 'dead'; m.deadT = 0.3;
     }
     // ---------------------------------------------------------------- end of a period
     endOfPeriod() {
       const m = this.m;
       GK.emit('sfx', 'buzzer');
       if (m.teams[0].score === m.teams[1].score) {
-        m.period++; m.clock = 60; m.teams.forEach((t) => (t.fouls = Math.min(t.fouls, 4)));
+        m.period++; m.clock = 60; m.periodStart = true; m.teams.forEach((t) => (t.fouls = Math.min(t.fouls, 4)));
         m.teams.forEach((t) => t.roster.forEach((p) => { p.b1 = 100; p.gasp = false; p.b2 = Math.min(100, p.b2 + 30); })); // the break before overtime
         GK.emit('banner', { text: 'OVERTIME', sub: 'Next basket matters', kind: 'big' }); this.log('Overtime');
         this.dead(1.6, { type: 'tip' });
@@ -636,7 +650,7 @@
         }
       }
       if (m.phase === 'inbound') {
-        if (m.inbounder && ball.holder === m.inbounder) { m.inboundT += dt; if (m.inboundT > 5) { this.violation('5 SECONDS', m.inbounder.team, { x: m.inbounder.x, y: m.inbounder.y }); return; } }
+        if (m.inbounder && ball.holder === m.inbounder && !m.inboundWalk) { m.inboundT += dt; if (m.inboundT > 5) { this.violation('5 SECONDS', m.inbounder.team, { x: m.inbounder.x, y: m.inbounder.y }); return; } }
       }
       this.pickupTick();
       if (m.phase !== 'live') return;
