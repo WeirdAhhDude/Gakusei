@@ -191,7 +191,7 @@
     b.fill(4, 4, 22, 5, T.path); b.fill(12, 5, 13, 30, T.path); b.fill(4, 20, 22, 21, T.path); b.fill(12, 30, 13, 34, T.path);
     b.area('Park', 2, 2, 24, 32);
     // ---- the clubhouse: kendo, art, literature, the student council
-    b.room('Kendo dojo', 'dojo', 3, 34, 12, 46, 'E');
+    b.room('Kendo dojo', 'dojo', 3, 34, 12, 46, 'S');
     b.room('Art club', 'art', 11, 34, 17, 46, 'S');
     b.room('Literature club', 'lit', 16, 34, 23, 46, 'S');
     b.fill(3, 46, 23, 48, T.path);
@@ -203,7 +203,7 @@
     for (let x = 41; x < 48; x++) b.set(x, SB.y1 - 1, T.tile); // the main doors (out of the genkan onto the courtyard)
     b.fill(45, 44, 48, 46, T.tile);
     // trees, benches, a fountain, vending machines, the gate, bike racks, a flagpole
-    [[4, 8], [6, 25], [18, 8], [20, 14], [18, 26], [3, 15], [22, 3], [28, 48], [34, 48], [66, 48], [72, 48], [28, 60], [72, 60], [41, 66], [55, 66], [41, 74], [55, 74], [36, 84], [60, 84], [8, 30], [24, 33], [2, 66], [6, 72], [12, 80], [20, 86], [28, 70], [32, 78], [86, 60], [60, 28], [56, 24], [40, 24], [30, 22], [48, 22]].forEach(([x, y], i) => b.put('tree', x, y, 1, 1, { tall: true, pink: i % 3 !== 2 }));
+    [[4, 8], [6, 25], [18, 8], [20, 14], [18, 26], [3, 15], [22, 3], [28, 48], [34, 48], [66, 48], [72, 48], [28, 60], [72, 60], [41, 66], [55, 66], [41, 74], [55, 74], [36, 84], [60, 84], [8, 30], [24, 33], [2, 66], [6, 72], [12, 80], [20, 86], [28, 70], [32, 78], [86, 60], [56, 24], [40, 24], [30, 22], [48, 22]].forEach(([x, y], i) => b.put('tree', x, y, 1, 1, { tall: true, pink: i % 3 !== 2 }));
     [[7, 22], [17, 22], [10, 9], [17, 17], [30, 52], [68, 52], [30, 57], [68, 57], [36, 60], [62, 60], [26, 66], [34, 66]].forEach(([x, y]) => b.put('bench', x, y, 2, 0.6));
     b.put('fountain', 48, 52, 4, 4); b.put('vending', 26, 45, 1, 0.9, { col: '#c8202c', vend: true }); b.put('vending', 27.1, 45, 1, 0.9, { col: '#2a6ae8', vend: true }); b.put('vending', 72.9, 45, 1, 0.9, { col: '#f4f4f4', vend: true });
     b.put('gatepost', 38.6, 89, 1.2, 2); b.put('gatepost', 56.2, 89, 1.2, 2); b.put('gatesign', 40, 89.4, 3.4, 0.8, { solid: false, keep: true });

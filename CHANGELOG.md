@@ -1,5 +1,84 @@
 # Changelog
 
+## 0.6.0: Story mode, Seirin, the city, action codes
+
+### Story mode (replaces the school)
+
+- **5 save slots.** Each is a separate life with its own people, phone (no contacts at first), reputation, HP, money, chat log and stats.
+- **Your day:**
+  - It starts in your room; the door takes you to school or into town, and your bed lets you sleep.
+  - The school's front gate takes you home or into town.
+  - **Classes** at 8:30 (and an optional one at 13:10) are one-minute cognitive games, then time jumps to lunch.
+  - **Practice** Mon–Fri 15:30–19:30 in the gym (now its own building): Riko's briefing, two one-minute drills, then a scrimmage on Seirin's own court. First-years vs second-years like episode 1, or Riko's own mix. Your stats grow.
+  - **Sunday practice games** against other schools.
+  - Time runs at 1 minute per 0.5 s.
+- **The school was rebuilt with the 0.5 bugs fixed:**
+  - Furniture can't end up in walls, and desks fit each room.
+  - Doors can't be blocked (lockers no longer seal classrooms; the music room can be entered again).
+  - Paths snap to free ground, so nobody gets stuck on the stairs.
+  - The pool is now a proper fenced pool.
+  - More students (90), spread all over the campus.
+- **A city twice Mirehollow's size:**
+  - The station, the shopping street (Maji Burger, konbini, karaoke, ramen, arcade, sports shop, café — all enterable).
+  - The park with a full court, a shrine, the riverside streetball court, the hospital, the arena.
+  - Houses, apartments and your own building, plus townsfolk and shop staff.
+  - Night lighting with street lamps.
+- **The whole Seirin club:**
+  - Kuroko, Kagami, Hyūga, Izuki, Mitobe, Koganei, Tsuchida, Furihata, Fukuda and Kawahara.
+  - Kiyoshi, in hospital at first.
+  - Coach Riko and Nigō.
+  - Each has stats, a playstyle, Zone triggers, traits and a persona.
+- **Other schools' stars** live in town on their own schedules: Kise, Kasamatsu, Midorima, Takao, Aomine, Momoi, Murasakibara, Himuro, Akashi.
+- **Relationships (Mirehollow's model):**
+  - Bond and tiers, AI labels, moods, memories, how characters feel about each other.
+  - Witnesses and rumours that spread.
+- **Talking:**
+  - Groups, and hold Ⓐ to talk to everyone around.
+  - With the AI, what people agree to happens: follow, drag you somewhere, fight, play a 1v1/2v2/3v3 on the spot, swap numbers, give you things, leave, join.
+  - Offline keywords cover the basics.
+- **The HUD** puts the phone and the menus at the top, like Mirehollow.
+
+### Characters
+
+- The old Zone "traits" are now **Triggers**.
+- **Traits** are now personality, and the game acts on them:
+  - **Ghost:** pops up next to people.
+  - **Gossip:** overhears conversations.
+  - **Wary / Kind:** bond speed.
+  - **Hot-tempered:** bumps turn into fights.
+  - Introvert, social butterfly, glutton, sleepy, late, punctual, prankster, silent, puns, afraid of dogs, workaholic, lazy, clumsy, flirt, superstitious, analyst, kitchen hazard…
+- **Every character's info screen** has a **pixel avatar editor**:
+  - Hair (22 styles), colours, skin, eyes, glasses, a ribbon, a feminine face, height.
+  - Traits you can change, and a **description the AI reads**, with ✨ AI auto-fill.
+- **Better girls:** lashes, softer brows, blush and lip colour, a tapered sailor top.
+- **Six new hairstyles:** long wavy, side ponytail, braid, twin buns, pixie, half-up.
+
+### Matches
+
+- **Quick match team picker:** you play for Kōyō, Seirin, Seirin (black kit), Ryūmon, a random school, Kaijō, Shūtoku, Tōō, Yōsen or Rakuzan, against any of them. Three courts: arena, the Seirin gym, a street court.
+- **Ⓐ talks to everyone on the court**, opponents included:
+  - Pick one person, or switch To: everyone / team / them. Nobody has to answer.
+  - **Action codes** make what they agree to happen. "Give me all the balls" gets you fed. Others: iso, green light, freeze-outs, tempo, defence, doubles, matchups, crashing the boards, hype, tilt, hard fouls, asking out, scuffles.
+  - A ***punch*** starts a real fight; the referee gives technicals and can eject.
+  - Hot-tempered players can start scuffles themselves.
+- **Double Zone:** when you and a teammate are both in the Zone, you get a link, synced passes nobody can intercept, and a reaction from your teammate, AI-written if the AI is on.
+- **The coach is Riko** when you play for Seirin.
+
+### Gameplay fixes
+
+- **High DEFENCE** resists ankle breaks and wrong-foots.
+- **Defensive tracking:** your feet follow the ball handler by themselves, more with higher DEFENCE. At 100 it's nearly auto-tracking.
+- **Quick steal:** the steal field moves with your lunge and hits the moment it covers the ball (it used to be checked only once). Taps home in on the ball.
+- **Dashing** costs less breath; the 2nd breath drains slightly slower; dribble moves have a short cooldown for everyone (NPCs share all the same cooldowns).
+- **The steal slider is decided by your tap only:** in the zone = you win, out of it = you lose. The result is shown.
+- **Losing a duel or slider freezes you for 2 s** (blue tint): no rushes, no moves.
+- **The circle over the ball handler** is now green (in reach), white (too far), orange (your steal is cooling down) or red ✕ (untouchable).
+- **Half court:** the camera follows and zooms like full court, and a ball that goes into the other half is out.
+- **Guards bringing the ball up** angle around a defender, burst past or hit the man ahead, instead of getting stuck.
+- **The log** names ankle breaks, won/lost duels (all players involved), steal/block/rebound duels and freezes.
+- **The fadeaway** leans the right way and glides further on a cubic ease-out.
+- **Fixed:** chat text in *asterisks* was drawn on top of other text, in purple, because of a class-name clash.
+
 ## 0.5.1: passing from the SHOOT button
 
 - **Passing works from SHOOT again (no PASS button):**

@@ -1,6 +1,6 @@
 # 学生 Gakusei
 
-A realistic Japanese high-school slice-of-life game for Android. About 60% of it is basketball. Since 0.4.0 there is also **the school**, a two-floor campus with a rooftop, a park and a pool, full of students who gossip, spread rumours and react to what they see. You can talk to any of them, and **Remember** the ones who matter so they become part of the cast. Talking to people (duel opponents, the coach, students) can use an AI model through your own OpenRouter key, or offline lines when no key is set.
+A realistic Japanese high-school slice-of-life game for Android. About 60% of it is basketball. Since 0.6.0 the life part is **Story mode**: five save slots, one life each as a foreign transfer student at **Seirin High**. Every day starts in your room. From there you go to school, to practice with the whole Seirin basketball club, or out into a city twice the size of Mirehollow. Everyone has a schedule, a personality and a relationship with you. Talking to people can use an AI model through your own OpenRouter key, or offline lines when no key is set. **Quick match** lets you pick any team against any team.
 
 ## The mood
 
@@ -217,7 +217,83 @@ Each call sends a small, compact prompt (who they are, where you are, a few rece
 
 **Why not give every student a brain?** Forty students thinking all the time would burn credits for nothing. Instead, the crowd is **simulated for free**: schedules, gossip groups, rumours that spread person to person, and reactions to what they witness. The AI only wakes up for the one person you're talking to. **Remember** turns a nobody into a real character with a written sheet, and only those get saved.
 
-## The school
+## Story mode (0.6)
+
+**Title → 📖 Story** → pick one of **5 slots**. Each slot is its own life, with its own people, phone, reputation, HP, money, chat log and stats.
+
+**A day:**
+- **7:00, your room.** Walk to the front door: go to school (20 min), go out into town, or stay in. Your bed lets you nap or sleep until morning.
+- **8:30, class** in **1-B** (with Kuroko and Kagami). Walk into the classroom: class is a **one-minute cognitive game** (mental math, flash memory, the Eagle Eye shell game, the whistle, play sequences, colour words). Then it's lunch. The 13:10 class works the same way and is optional.
+- **15:30–19:30 (Mon–Fri), practice** in the **gym**, its own building east of the main one:
+  - Riko's briefing.
+  - **Two drills**, each a one-minute cognitive game.
+  - A **scrimmage** on the school's own court: first-years against second-years like episode 1, or whatever mix Riko feels like (3v3, 4v4, 5v5).
+  - Practice makes your story stats grow.
+  - Skip it, or show up late, and Riko remembers.
+- **Sundays at 10:00, practice games** against Kaijō, Shūtoku, Tōō, Yōsen, Rakuzan or a random school.
+- **Nights:** the town is open. Stay out past 1:00 and you pass out.
+- **Time** runs at one minute every half second, and crawls while you're in a conversation.
+
+**The places:**
+- **Home:** your room, the living room, kitchen, bathroom and entrance.
+- **Seirin High:**
+  - Main building: two floors and a roof. The 0.5 bugs are gone: furniture stays inside the walls, desks fit every room, and doors stay clear (a room can't be blocked).
+  - Clubhouse: kendo, art, literature.
+  - A fenced **pool** with its changing house, lanes, starting blocks, showers, a lifeguard chair and bleachers.
+  - The courtyard and fountain, the park and pond, the sports field, the bike lot.
+  - The **front gate**: walk through it to go home or into town.
+- **The city (320 × 280 m):**
+  - The station and plaza, apartments and houses, offices, the parking lot.
+  - The covered **shopping street**: Maji Burger, a konbini, Karaoke UTA, Ramen Hanabi, the Game Center (arcade hoops), Sports Kanda, Café Lemon.
+  - The mall, the **central park** with a full outdoor court, a pond and a **shrine**.
+  - The **riverside streetball court**, the river and its bridges.
+  - The hospital (Kiyoshi is in room 304 at first), the Tokyo Metropolitan Gym, and Seirin's front gate.
+  - Shops sell food that heals you; vending machines are everywhere.
+
+**The people:**
+- **The Seirin club:** Kuroko, Kagami, Hyūga, Izuki, Mitobe, Koganei, Tsuchida, Furihata, Fukuda, Kawahara, Kiyoshi (back from hospital around day 22), coach **Riko Aida** and **Nigō**.
+- **Other schools' stars** around town on their own schedules:
+  - Kise with his fans at the station on weekends.
+  - Aomine and Momoi at the riverside court in the evening.
+  - Midorima and Takao at the shrine on Saturdays.
+  - Murasakibara at the konbini, Himuro, and Akashi (rarely).
+- **90 students** spread all over campus and **90 townsfolk**: salarymen, kids, grandparents, other schools' students, street ballers. Shop staff too.
+- **Schedules:** everyone has one. They walk there, sit in class, eat lunch where their personality takes them, gossip in groups, stay late at the gym, or go to Maji Burger after practice.
+- **Relationships, Mirehollow-style:**
+  - A **bond** from −100 to 100, shown as Enemy … Best friend, plus an AI-set **label** (rivals, crush, partners…).
+  - A mood, **memories** of what they saw and heard, and feelings about each other.
+  - It's slow to build and quick to lose.
+- **Traits** (personality) change what the game does. Some examples:
+  - **Ghost:** Kuroko appears right next to you.
+  - **Gossip:** overhears conversations.
+  - **Wary:** bonds grow at half speed.
+  - **Introvert / Social butterfly:** avoids crowds, or walks up to you.
+  - **Hot-tempered:** a bump can turn into a fight.
+  - **Afraid of dogs:** Kagami vs Nigō.
+  - **Silent:** Mitobe only acts.
+  - **Pun machine:** Izuki.
+  - **Kitchen hazard:** Riko's bento.
+  - …around 40 in all.
+- **You start with no contacts.** Ask for numbers once people like you.
+
+**Talking:**
+- **Ⓐ** talks to the nearest person (and whoever's hanging out with them).
+- **Hold Ⓐ** to say or do something to everyone around you.
+- **With the AI on,** what people agree to happens:
+  - they follow you, or drag you somewhere;
+  - they start a fight;
+  - they play a 1-on-1, 2v2 or 3v3 right there, in the gym or on a street court;
+  - they give you their number, a present or money;
+  - they walk off, or someone nearby joins in.
+- **Offline,** keywords do the basics.
+- **Fights** use Mirehollow's system. Lose and you wake up in the nurse's office or the hospital.
+
+**The HUD:**
+- The clock, the place and your HP on the left.
+- Money, the **📱 phone**, the 📖 journal, the 💬 log and ⚙️ on the right, at the top like Mirehollow.
+- A yellow goal tag tells you where class, practice or the game is.
+
+## The school (0.4–0.5, replaced by Story mode)
 
 **New in 0.5:**
 - **Talking** uses the Mirehollow chat. If they're hanging out with friends, the friends join in.
@@ -289,11 +365,15 @@ The web game lives in `app/src/main/assets/web/` (plain JavaScript with no build
 | `js/chat.js` | The Mirehollow chat: portraits, bubbles over heads, ghost lines, group targets, quick buttons, the phone view, the chat log |
 | `js/social.js` | Reputation (the gaijin story) and the phone (contacts, threads, incoming texts) |
 | `js/fight.js` | Mirehollow's turn-based fights and the ❤️ dodge box |
-| `js/info.js` | The character info screen: portrait import (transparent PNG, size, offset), traits, playstyle, radar, Zone song |
+| `js/info.js` | The character info screen: portrait import, the pixel avatar editor, triggers, traits, playstyle, radar, Zone song, an AI-read description (with AI auto-fill) |
 | `js/llm.js` | OpenRouter calls (`say`, `json`, model list), only used when you talk |
 | `js/menu.js` | Title screen, character customization, radar editor, music, AI settings, matchups, the coach |
-| `js/school_map.js` | The campus: floors, rooms, spots, furniture, stairs, collision and pathfinding |
-| `js/school.js` | Students: schedules, gossip, rumours, witnessing, talking, Remember, Journal, the school HUD |
+| `js/world.js` | Every place: the room builder (furniture kept inside walls and away from doors), the school floors, the gym, home, the town (chunk-rendered), shop interiors, collision, pathfinding |
+| `js/story.js` | Story mode: 5 slots, the clock, the day (class, practice, Sunday games, sleep), moving and doors, the HUD, rendering |
+| `js/story_people.js` | Everyone in the story: schedules, life on the map, relationships, traits in action, conversations with action codes, pickup games, the journal, phone contacts |
+| `js/minigames.js` | The one-minute cognitive games (classes and practice drills) |
+| `js/cast.js` | Personality traits, the Seirin club, the other schools' stars, team kits, avatar/trait edits, rosters for the team picker |
+| `js/codes.js` | Action codes (what people agree to happens in matches), court talk with everyone, fights on the court |
 | `js/music.js`, `music/playlist.js` | Match music: shuffled playlist, a Zone track, ducking. Put songs in `web/music/` and list them in `playlist.js` |
 | `js/input.js`, `js/hud.js` | Touch controls, HUD, menus, huddle, box score, logs |
 | `js/audio.js` | Synthesized sound effects (no audio files) |

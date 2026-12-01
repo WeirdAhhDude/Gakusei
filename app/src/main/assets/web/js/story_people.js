@@ -62,7 +62,7 @@
     }
     // townsfolk
     const KINDS = [['salaryman', 'm', 'gakuran'], ['office worker', 'f', null], ['student from another school', 'm', null], ['student from another school', 'f', 'sailor'], ['jogger', 'm', null], ['grandma', 'f', null], ['grandpa', 'm', null], ['kid', 'm', null], ['kid', 'f', null], ['college student', 'f', null], ['college student', 'm', null], ['street baller', 'm', null]];
-    for (let i = 0; i < 56; i++) {
+    for (let i = 0; i < 90; i++) {
       const [kind, g, out] = KINDS[i % KINDS.length], old = /grand/.test(kind), kid = kind === 'kid';
       const d = { id: 'ct' + i, traits: r() < 0.4 ? [STUDENT_TRAITS[Math.floor(r() * STUDENT_TRAITS.length)]] : [], fem: g === 'f', skin: SKINS[Math.floor(r() * SKINS.length)], hair: old ? '#c8c8c8' : HAIRS[Math.floor(r() * HAIRS.length)], hairStyle: (g === 'f' ? GIRLHAIR : BOYHAIR)[Math.floor(r() * 9)], eye: EYES[Math.floor(r() * EYES.length)], glasses: old || r() < 0.2, h: kid ? 128 + Math.floor(r() * 18) : old ? 150 + Math.floor(r() * 16) : g === 'f' ? 152 + Math.floor(r() * 18) : 164 + Math.floor(r() * 22) };
       const L = lookOf(d, out); if (!out) casual(L, r);
@@ -244,7 +244,7 @@
     if (to === 'roof') return [70.5, 41.5];
     const m = WD.get(to); return m && m.entry ? m.entry : [5, 5];
   };
-  const place = (p, g) => { p.map = g.hidden ? null : g.map; if (!g.hidden) { p.x = g.x; p.y = g.y; } p.path = null; p.via = null; p.state = g.sit ? 'sit' : 'idle'; p.sit = !!g.sit; p.speed = 0; if (g.sit) p.face = -Math.PI / 2; if (g.face != null) p.face = g.face; p.spotName = g.spot || null; };
+  const place = (p, g) => { p.goal = g.hidden ? null : g; p.map = g.hidden ? null : g.map; if (!g.hidden) { p.x = g.x; p.y = g.y; } p.path = null; p.via = null; p.state = g.sit ? 'sit' : 'idle'; p.sit = !!g.sit; p.speed = 0; if (g.sit) p.face = -Math.PI / 2; if (g.face != null) p.face = g.face; p.spotName = g.spot || null; };
   PP.relocateAll = function () { for (const p of LIST) { if (p.follow) continue; const g = PP.plan(p); p.planKey = keyOf(g); place(p, g); } PP.onMap(ST.me.map); };
   const keyOf = (g) => (g.hidden ? 'hidden' : g.map + ':' + (g.spot || '') + ':' + (g.sit ? 's' : '') + (g.fan ? 'f' : ''));
   PP.onMap = function (map, from) {
