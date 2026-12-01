@@ -12,7 +12,7 @@
   const opps = (p) => M().players.filter((o) => o.team !== p.team && !o.benched);
   const mates = (p) => p.team.onCourt.filter((o) => o !== p && !o.benched);
   // (misdirection: nobody really keeps track of the Invisible Passer — he always looks a step more open than he is)
-  A.openness = (p, x = p.x, y = p.y) => { let d = 9; for (const o of opps(p)) d = Math.min(d, Math.hypot(o.x - x, o.y - y) * (o.state === 'down' ? 3 : 1)); return d + (ps(p, 'phantom') ? 1.3 : 0) + (GK.hasTrait && GK.hasTrait(p.d, 'ghost') ? 0.4 : 0); };
+  A.openness = (p, x = p.x, y = p.y) => { let d = 9; for (const o of opps(p)) d = Math.min(d, Math.hypot(o.x - x, o.y - y) * (o.state === 'down' ? 3 : 1)); return d + (ps(p, 'phantom') ? 1.3 : 0) + (GK.hasTrait && GK.hasTrait(p.d, 'ghost') ? 0.4 : 0) + (GK.sp && GK.sp.has(p, 'misdirect') ? 4 : 0) + (GK.sp && GK.sp.has(p, 'catchshoot') ? 2.5 : 0); };
   A.shotValue = (p, x = p.x, y = p.y, open = A.openness(p, x, y)) => {
     const side = p.attackSide, d = C.distHoop(x, y, side), m = M();
     if (!C.frontcourt(x, side) && d > 9) return 0;
@@ -479,6 +479,7 @@
     let man = p.man && !p.man.benched ? p.man : null;
     if (!man || man.team === p.team) { A.assign(m); man = p.man; }
     if (!man) return;
+    if (GK.sp && GK.sp.has(man, 'misdirect')) { const hb = m.ball.holder || m.ball, hh = C.hoop(p.defendSide); p.ai.goal = { x: GK.lerp(hb.x, hh.x, 0.45), y: GK.lerp(hb.y, hh.y, 0.45), stance: true, face: hb }; return; } // where did he go?!
     // a code from a talk: face-guard someone / foul someone on purpose / help on someone
     const deny = GK.codes.denying(p); if (deny && !deny.benched && deny.team !== p.team) man = p.man = deny;
     const hackT = GK.codes.active('hack').find((c) => c.who.includes(p.id));

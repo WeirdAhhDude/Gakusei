@@ -78,11 +78,18 @@
     lp.querySelector('#logClose').onclick = () => CH.openLog(false);
     el.toChip.onclick = () => setTarget(null);
     // tap a portrait (in a group) = talk to that one person; tap a bubble = show all of it
-    el.cast.addEventListener('pointerdown', (e) => {
-      const c = CH.c; if (!c || c.members.length < 2) return;
+    // groups are a carousel: swipe left/right to bring someone to the centre; tap the centre one to talk only to them,
+    // tap someone at the side to bring them over
+    let sw = null;
+    el.cast.addEventListener('pointerdown', (e) => { const c = CH.c; if (!c || c.members.length < 2) return; sw = { x: e.clientX, y: e.clientY, t: now() }; });
+    el.cast.addEventListener('pointerup', (e) => {
+      const c = CH.c; if (!c || c.members.length < 2 || !sw) return; const dx = e.clientX - sw.x, dy = e.clientY - sw.y; sw = null;
+      if (Math.abs(dx) > 38 && Math.abs(dx) > Math.abs(dy)) { CH.swipe(dx < 0 ? 1 : -1); return; }
       let card = null, bd = 1e9;
-      el.cast.querySelectorAll('.cc:not(.leaving)').forEach((c2) => { const r = c2.getBoundingClientRect(); const d = Math.abs(r.left + r.width / 2 - e.clientX); if (d < bd) { bd = d; card = c2; } });
-      if (card && e.target.closest('img')) setTarget(CH.to === card.dataset.id ? null : card.dataset.id);
+      el.cast.querySelectorAll('.cc:not(.leaving)').forEach((c2) => { const im = c2.querySelector('img'), r = (im || c2).getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right) return; const z = +c2.style.zIndex || 0; if (-z < bd) { bd = -z; card = c2; } });
+      if (!card) return;
+      if (card.dataset.id === selId()) setTarget(CH.to === card.dataset.id ? null : card.dataset.id);
+      else { CH.sel = card.dataset.id; if (CH.to) setTarget(CH.sel); else layout(); }
     });
     el.says.addEventListener('pointerdown', (e) => {
       if (e.target.closest('.nexta')) { e.preventDefault(); CH.skip = true; return; }
@@ -101,8 +108,9 @@
   CH.open = function (o) {
     init();
     if (CH.active) CH.close(true);
+    closeTok++; CH.lingering = false; if (el) el.root.classList.remove('fading', 'out');
     const c = (CH.c = { o, members: (o.members || []).slice(), lines: [], id: GK.uid() });
-    CH.active = true; CH.to = null; CH.busy = false; CH.skip = false; CH.openedAt = performance.now();
+    CH.active = true; CH.to = null; CH.sel = null; CH.popId = null; CH.busy = false; CH.skip = false; CH.openedAt = performance.now();
     if (o.freeze !== false) GK.freeze = true;
     el.root.classList.remove('hidden', 'phone', 'combat'); el.root.classList.toggle('phone', !!o.phone);
     document.body.classList.add('chatting');
@@ -115,12 +123,24 @@
     if (o.opener && o.opener.length) setTimeout(() => CH.c === c && play(c, o.opener), 350);
     return ctl;
   };
+  // closing is never a hard cut: whatever is still being said finishes (fast), then the scene fades out. The game is
+  // already running again underneath (the fading layer lets taps through).
+  let closeTok = 0;
+  const typingLeft = () => { let n = 0; for (const [, s] of says) if (s.full) n = Math.max(n, s.full.length - Math.floor(s.shown || 0)); return n; };
   CH.close = function (silent) {
     const c = CH.c; if (!c) return;
     CH.active = false; CH.c = null; CH.busy = false; CH.to = null;
-    el.root.classList.add('hidden'); el.root.classList.remove('phone', 'combat', 'waiting');
+    el.root.classList.remove('combat', 'waiting');
     document.body.classList.remove('chatting');
-    clearSays(); el.input.blur();
+    el.input.blur();
+    const tok = ++closeTok;
+    const done = () => { if (tok !== closeTok) return; CH.lingering = false; el.root.classList.add('hidden'); el.root.classList.remove('phone', 'fading', 'out'); clearSays(); };
+    if (silent) done();
+    else {
+      CH.lingering = true; el.root.classList.add('fading');
+      const left = typingLeft(), hold = Math.min(2200, (left ? left / (cps() * 2.2) * 1000 + 650 : 180));
+      setTimeout(() => { if (tok !== closeTok) return; el.root.classList.add('out'); setTimeout(done, 380); }, hold);
+    }
     if (c.o.freeze !== false) GK.freeze = false;
     GK.fight && GK.fight.hide && GK.fight.hide();
     if (!silent && c.o.onClose) c.o.onClose(c);
@@ -165,6 +185,7 @@
     setQuick: (q) => setQuick(q),
     buttons: (q) => setQuick(q),
     close: () => CH.close(),
+    closeSoon: (ms) => CH.closeSoon(ms),
     send: (text) => { if (!CH.c) return; el.input.value = text; submit(); },
     addMember: (m, how) => CH.addMember(m, how),
     removeMember: (id, how) => CH.removeMember(id, how),
@@ -214,6 +235,12 @@
     if (res && res.after) res.after(ctl);
   }
   CH.turn = (text) => turn(text, !text);
+  // close once everyone has finished talking and you've had a moment to read the last line (goodbyes, walk-offs)
+  CH.closeSoon = function (minMs = 700) {
+    const c = CH.c; if (!c) return; const t0 = performance.now();
+    const tick = () => { if (CH.c !== c) return; if ((typingLeft() > 0 || CH.busy) && performance.now() - t0 < 9000) return setTimeout(tick, 120); const last = c.lines[c.lines.length - 1]; setTimeout(() => CH.c === c && CH.close(), Math.max(minMs, Math.min(2600, ((last && last.text) || '').length * 40))); };
+    setTimeout(tick, 150);
+  };
   const nameOf = (c, id) => { const m = c.members.find((x) => x.id === id); return m ? m.name : id; };
   const wait = (secs) => new Promise((res) => { const end = now() + secs; const tick = () => (now() >= end || CH.skip ? ((CH.skip = false), res()) : setTimeout(tick, 40)); tick(); });
 
@@ -259,10 +286,11 @@
     applyLayers();
   }
   CH.renderCast = renderCast;
+  CH.setName = function (id, name) { const t = el && el.tags.querySelector(`.tag[data-id="${id}"] b`); if (t) t.textContent = name; const c = CH.c, m = c && c.members.find((x) => x.id === id); if (m) m.name = name; };
   CH.setSub = function (id, sub) { const t = el && el.tags.querySelector(`.tag[data-id="${id}"] .mood`); if (t) t.textContent = sub; };
   function setTarget(id) {
     const c = CH.c; CH.to = id && c && c.members.some((m) => m.id === id) ? id : null;
-    if (CH.to) CH.front = CH.to;
+    if (CH.to) { CH.front = CH.to; CH.sel = CH.to; }
     el.cast.querySelectorAll('.cc').forEach((x) => x.classList.toggle('target', x.dataset.id === CH.to));
     el.tags.querySelectorAll('.tag').forEach((t) => t.classList.toggle('target', t.dataset.id === CH.to));
     el.toChip.classList.toggle('on', !!CH.to); el.toChip.innerHTML = CH.to ? `To: <b>${esc(nameOf(c, CH.to))}</b> ✕` : '';
@@ -271,9 +299,34 @@
   }
   CH.setTarget = setTarget;
   function order() { const c = CH.c; if (!c) return []; const o = c.members.map((m) => m.id); const lift = (id) => { if (id && o.includes(id)) { o.splice(o.indexOf(id), 1); o.unshift(id); } }; lift(CH.to); lift(CH.front); return o; }
-  function applyLayers() { const o = order(); el.cast.querySelectorAll('.cc').forEach((card) => { const i = o.indexOf(card.dataset.id); card.style.zIndex = i === 0 ? 30 : i < 0 ? 10 : Math.max(10, 19 - i); }); }
+  function applyLayers() { const c = CH.c; if (c && c.members.length > 1) return layout(); const o = order(); el.cast.querySelectorAll('.cc').forEach((card) => { const i = o.indexOf(card.dataset.id); card.style.zIndex = i === 0 ? 30 : i < 0 ? 10 : Math.max(10, 19 - i); }); }
+  // ---- the carousel
+  const selId = () => { const c = CH.c; if (!c || !c.members.length) return null; if (!c.members.some((m) => m.id === CH.sel)) CH.sel = (CH.to && c.members.some((m) => m.id === CH.to)) ? CH.to : c.members[0].id; return CH.sel; };
+  CH.swipe = function (dir) {
+    const c = CH.c; if (!c || c.members.length < 2) return; const ids = c.members.map((m) => m.id), i = ids.indexOf(selId());
+    CH.sel = ids[(i + dir + ids.length) % ids.length]; CH.popId = null;
+    if (CH.to) setTarget(CH.sel); else layout();
+  };
+  function layout() {
+    const c = CH.c; if (!c || !el) return;
+    const multi = c.members.length > 1; el.cast.classList.toggle('carousel', multi); if (!multi) { el.tags.querySelectorAll('.tag.hid').forEach((t) => t.classList.remove('hid')); return; }
+    const ids = c.members.map((m) => m.id), n = ids.length, si = ids.indexOf(selId()), half = Math.floor(n / 2);
+    el.cast.querySelectorAll('.cc').forEach((card) => {
+      const i = ids.indexOf(card.dataset.id); if (i < 0) return;
+      let k = ((i - si) % n + n) % n; if (n > 2 && k > half) k -= n; // circular: some on the left, some on the right
+      const pop = CH.popId === card.dataset.id && k !== 0, a = Math.abs(k), sgn = Math.sign(k) || 1;
+      const x = k === 0 ? 0 : pop ? sgn * 17 : sgn * (a === 1 ? 33 : a === 2 ? 44 : 60), sc = k === 0 ? 1 : pop ? 0.84 : a === 1 ? 0.6 : a === 2 ? 0.46 : 0.36;
+      card.style.setProperty('--cx', x + 'vw'); card.style.setProperty('--cs', sc);
+      card.style.zIndex = pop ? 40 : k === 0 ? 30 : 20 - a;
+      card.classList.toggle('side', k !== 0 && !pop); card.classList.toggle('far', a >= 3 && !pop); card.classList.toggle('popped', pop); card.classList.toggle('center', k === 0);
+      const tg = el.tags.querySelector(`.tag[data-id="${card.dataset.id}"]`); if (tg) tg.classList.toggle('hid', a >= 2 && !pop);
+    });
+  }
+  CH.layout = layout;
   function speaking(id) {
-    CH.front = id; applyLayers();
+    CH.front = id;
+    { const c = CH.c; if (c && c.members.length > 1) { CH.popId = id !== selId() ? id : null; CH.popUntil = now() + 3.2; } }
+    applyLayers();
     el.cast.querySelectorAll('.cc').forEach((card) => { const on = card.dataset.id === id; card.classList.toggle('speaking', on); if (on) card.dataset.last = now(); card.classList.toggle('quiet', !on && now() - (+card.dataset.last || 0) > 25); });
   }
   CH.popup = function (id, text, cls) {
@@ -342,11 +395,19 @@
     (c.o.history || []).forEach((x) => phoneBubble(x.from === 'me' ? 'me' : 'them', x.text, true, x.day));
     list.scrollTop = list.scrollHeight;
   }
+  // in texts, *actions* are things sent through the phone: photos, stickers, voice messages…
+  function phoneFmt(text) {
+    return esc(String(text)).replace(/\*([^*]{1,160})\*/g, (all, a) => {
+      const t = a.trim(), low = t.toLowerCase();
+      const ic = /photo|pic|selfie|picture|image|screenshot/.test(low) ? '📷' : /video|clip/.test(low) ? '🎬' : /voice|audio|recording/.test(low) ? '🎤' : /sticker|emoji|gif/.test(low) ? '🧸' : /location|map|pin/.test(low) ? '📍' : /link|url/.test(low) ? '🔗' : /song|music/.test(low) ? '🎵' : null;
+      return ic ? `<span class="patt"><i>${ic}</i>${t.replace(/^sends?\s+(an?\s+)?/i, '')}</span>` : `<em class="pact">${t}</em>`;
+    });
+  }
   function phoneBubble(who, text, old, day) {
     const list = el.phone.querySelector('.pvlist'); if (!list) return;
     if (day) list.insertAdjacentHTML('beforeend', `<div class="pvday">${esc(day)}</div>`);
     list.querySelectorAll('.pmsg.typing').forEach((t) => t.remove());
-    list.appendChild(h(`<div class="pmsg ${who === 'me' ? 'me' : 'them'}${old ? ' old' : ''}">${fmt(text)}</div>`));
+    list.appendChild(h(`<div class="pmsg ${who === 'me' ? 'me' : 'them'}${old ? ' old' : ''}">${phoneFmt(text)}</div>`));
     list.scrollTop = list.scrollHeight;
   }
   function phoneTyping(on) {
@@ -361,17 +422,18 @@
   function loop() {
     requestAnimationFrame(loop);
     const t = now(), dt = Math.min(0.1, t - last); last = t;
-    if (!CH.active || !el) return;
+    if ((!CH.active && !CH.lingering) || !el) return;
     // typing
     for (const [id, s] of says) {
       if (s.thinking || !s.full) continue;
       if (s.shown < s.full.length || s.rendered !== s.full) {
-        s.shown = Math.min(s.full.length, s.shown + cps() * dt);
+        s.shown = Math.min(s.full.length, s.shown + cps() * dt * (CH.lingering ? 2.2 : 1));
         s.txt.innerHTML = fmt(s.full.slice(0, Math.floor(s.shown)));
         if (s.shown >= s.full.length) { s.rendered = s.full; const card = el.cast.querySelector(`.cc[data-id="${id}"]`); if (card) card.classList.remove('talking'); }
       }
     }
     if (meB && meB.shown < meB.full.length) { meB.shown = Math.min(meB.full.length, meB.shown + cps() * 2 * dt); el.me.innerHTML = fmt(meB.full.slice(0, Math.floor(meB.shown))); }
+    if (CH.popId && now() > (CH.popUntil || 0) && !(says.get(CH.popId) && says.get(CH.popId).shown < (says.get(CH.popId).full || '').length)) { CH.popId = null; layout(); }
     // tags under each portrait
     const W = window.innerWidth, rootR = el.root.getBoundingClientRect(), o = order();
     const ccs = [...el.cast.querySelectorAll('.cc:not(.leaving)')].map((c) => { const r = c.getBoundingClientRect(); return r.left + r.width / 2; }).sort((a, b) => a - b);

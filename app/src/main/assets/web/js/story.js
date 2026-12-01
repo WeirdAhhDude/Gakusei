@@ -317,7 +317,7 @@
     S.pendingStreet3 = false; S.pendingBet = 0;
     ST.on = false; $('#game').classList.remove('school', 'story'); const hud = $('#storyHud'); if (hud) hud.style.display = 'none'; const bl = $('#storyBubbles'); if (bl) bl.innerHTML = '';
     GK.mode = 'story-match';
-    GK.start({ yourNum: 16, mode: o.n, minutes: o.minutes || 2, homeTeam: 'seirin', awayTeam: 'seirinB', homeRoster: home, awayRoster: away, homeDef: o.homeDef || GK.TEAMS.seirin, awayDef: o.awayDef || GK.TEAMS.seirinB, court: o.court, radar: S.radar, skipMatchups: true, seed: S.day * 1000 + Math.floor(S.t) });
+    GK.start({ fans: GK.people.fansFor ? GK.people.fansFor(o) : [], yourNum: 16, mode: o.n, minutes: o.minutes || 2, homeTeam: 'seirin', awayTeam: 'seirinB', homeRoster: home, awayRoster: away, homeDef: o.homeDef || GK.TEAMS.seirin, awayDef: o.awayDef || GK.TEAMS.seirinB, court: o.court, radar: S.radar, skipMatchups: true, seed: S.day * 1000 + Math.floor(S.t) });
   };
   ST.afterMatch = function (m, quit) {
     const S = ST.S, pm = S.pendingMatch || {}, P = GK.people;

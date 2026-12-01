@@ -1,5 +1,62 @@
 # Changelog
 
+## 0.10.0: People who feel alive, SP bags, spectators
+
+- **Strangers are real people now.** Every generic student, citizen and shop worker has their own personality card:
+  - Who they are: personality, way of talking, sense of humour, what they're into, something going on in their life.
+  - How they feel today, which changes day to day.
+  - What they're doing right now.
+  - The AI uses all of this, so two strangers never sound alike, and offline they mention their own day and interests too.
+- **Better memory:**
+  - Memories are timestamped ("yesterday 17:40", "3 days ago").
+  - Every conversation leaves a note of what you said, so people can bring it up, joke about it or hold a grudge.
+  - Texts are remembered too.
+- **No more "Yes? I'm Ueda Yuma.":**
+  - Strangers don't introduce themselves unless asked; their tag stays "???" until they tell you their name.
+  - They only know YOUR name once you've said it.
+- **The gaijin thing, realistically:**
+  - Only Seirin knows about the foreign transfer student and their reputation.
+  - Out in the city you're just a foreigner, and most people don't care.
+  - Some are curious, some try their school English, a few are stiff or rude, a few love foreigners.
+- **Bumping into someone sticks:** they know it was you ("You're the one who just slammed into me!").
+- **Default portraits:**
+  - New slots for citizens (men and women) and for players in games (boys and girls), for anyone without their own portrait.
+  - Find them under Defaults in the character list, or Portraits in the story menu.
+- **Canon fixes:**
+  - Kagami and Aomine are athletes, not tanks: Physical 90 → 79 and 88 → 74.
+  - Murasakibara is huge, not quick: Speed 83 → 71.
+  - Himuro is now at Kagami's level, with his own SP bag (Mirage).
+  - New SP bags for Mayuzumi, Hanamiya, Haizaki, Nash, Silver, Nebuya, Hayama, Mibuchi, Hyūga, Imayoshi, Sakurai, Wakamatsu, Nijimura and more.
+  - The main cast have a VOICE note (speech habits, emotional baseline) so the AI keeps them in character.
+- **SP bags: SP1 + SP2.** Every SP is now a bag of two moves on two buttons, each with its own cooldown:
+
+  | Bag | SP1 | SP2 | SP2 cooldown |
+  |---|---|---|---|
+  | Phantom | Direct Pass | **Misdirection**: invisible to the other team for 4 s; reappearing freezes whoever's next to you | 30 s |
+  | Aegis | No-Fly Zone | **Thor's Hammer**: under your basket, a 180° block slammed into the floor; the nearest opponents fall | 1 min |
+  | Chameleon | Mirror Match | **Perfect Rhythm**: borrow the SP2 of the strongest opponent | 1 min |
+  | Limitless | Logo Launch | **Catch & Shoot**: a marker calls for the ball; on the catch you shoot with no windup | 1 min |
+  | Wildcard | Formless | **Streetball Fake**: off the board or floor back to yourself; the D bites | 30 s |
+  | Emperor | Ankle Breaker | **Court Vision**: flash onto a pass or shot near you and take it, guaranteed | 1 min |
+  | Ace | Meteor Jam | **Partial Zone**: 10 s of max sprint, leap and dunk power, with a faint trail | 2 min |
+  | Titan | Brick Wall & Roll | **Vice Claw**: rebounds and loose balls from twice the reach | 1 min |
+  | Lockdown | Full-Court Press | **Spider Web**: an aura that slows their dribble and widens, speeds up and unblocks your steals | 1 min |
+  | Hustle | Tip-Out Frenzy | **Diving Save**: launch at a loose ball and whip it to a teammate | 40 s |
+  | Mirage (new) | **Mirage Shot**: released twice, can't be blocked | **Perfect Fake**: everyone near you bites | 30 s |
+
+  - **Full-Court Press** now locks onto the closest opponent, not automatically the ball handler.
+- **Conversations:**
+  - Group chats are a **carousel**: the selected person is big in the centre and the others are smaller at the sides. Swipe to change who's in the centre; tap them to talk only to them.
+  - When someone at the side speaks, they pop forward over the centre portrait.
+  - Chats never cut off: whatever's being said finishes, then the scene fades. Goodbyes wait until you've read them.
+- **Phone:**
+  - *Actions* in texts are things sent through the phone (*sends a photo…*, stickers, voice messages, locations) and show as attachments.
+  - People know they're texting, react to what you send, and remember it.
+- **Spectators:**
+  - "📣 Watch my game?" invites someone to Sunday's practice game; the AI can also agree to come.
+  - Invited friends, plus a few curious students (or whoever's at the court for pickup games), watch from the far sideline and cheer.
+  - Afterwards they remember the result and your line, invited friends like you a bit more, and the result spreads as gossip.
+
 ## 0.9.1: A cleaner interface
 
 - **Title screen:** no more sideways swiping. It's now just the logo, 📖 Story, 🏀 Quick match, Tournament / Characters, and a small icon grid (You, Sound, AI, Trophies, Controls, Phone, Chats, Save, Rep).

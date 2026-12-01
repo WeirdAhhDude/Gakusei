@@ -31,6 +31,8 @@
     for (const o of m.side.coaches.concat([ref])) { S.lookKey(o.look); Object.assign(o, { x: 0, y: 0, face: 0, anim: 0, speed: 0 }); }
     m.side.coaches.forEach((c) => { const s = SL.coachSpot(c.team); c.x = s.x; c.y = s.y; c.face = towardCourt(); });
     const r0 = toXY(C.W + 0.8, C.L / 2); ref.x = r0.x; ref.y = r0.y;
+    // the people who came to watch (story: friends you invited, curious students, whoever was at the court)
+    m.side.fans = (m.settings.fans || []).slice(0, 10).map((f, i, all) => { const v = C.L / 2 + (i - (all.length - 1) / 2) * 1.5 + GK.rand(-0.2, 0.2), s0 = toXY(C.W + 2.2 + (i % 2) * 0.6, v); const o = Object.assign({ x: s0.x, y: s0.y, face: Math.atan2(toXY(C.W - 3, v).y - s0.y, toXY(C.W - 3, v).x - s0.x), anim: 0, speed: 0, fan: true }, f, { look: Object.assign({}, f.look) }); S.lookKey(o.look); return o; });
     for (const t of m.teams) t.bench.forEach((p, i) => { const s = SL.seat(t, i); p.x = s.x; p.y = s.y; p.face = towardCourt(); p.vx = p.vy = 0; });
     // the ref reacts: calls, fights
     const w0 = m.ref.whistle.bind(m.ref);
@@ -42,6 +44,7 @@
   // ---------------------------------------------------------------- per frame
   SL.tick = function (m, dt) {
     const sd = m.side; if (!sd) return;
+    for (const f of sd.fans || []) { if (f.bubble && (f.bubble.t -= dt) <= 0) f.bubble = null; if (f.hopT > 0) { f.hopT -= dt; f.anim = (f.anim || 0) + dt * 8; f.speed = 1.2; } else f.speed = 0; }
     // waiting subs go in when play stops
     if (sd.q.length && m.phase !== 'live') { const q = sd.q.splice(0); q.forEach((s) => { if (s.out.team.onCourt.includes(s.out) && s.out.team.bench.includes(s.inn)) m.substitute(s.out, s.inn, s.why); }); }
     // the coach called you over: you walked to the bench (or play stopped long enough) → you sit
@@ -96,6 +99,7 @@
     for (const t of m.teams) for (const p of t.bench) out.push({ bench: p });
     for (const c of sd.coaches) out.push({ ext: c });
     out.push({ ext: sd.ref });
+    for (const f of sd.fans || []) out.push({ ext: f });
     return out;
   };
   const cvs = new Map();
@@ -139,4 +143,13 @@
     }
   };
   function moveTo(p, tx, ty, v, dt) { const d = Math.hypot(tx - p.x, ty - p.y); if (d > 0.15) { const s = Math.min(d, v * dt); p.vx = (tx - p.x) / d * v; p.vy = (ty - p.y) / d * v; p.x += (tx - p.x) / d * s; p.y += (ty - p.y) / d * s; p.face = Math.atan2(ty - p.y, tx - p.x); p.anim = (p.anim || 0) + dt * (2 + v); } else { p.vx = p.vy = 0; } }
+  // the stands react
+  GK.on('score', (e) => {
+    const m = GK.match; if (!m || !m.side || !(m.side.fans || []).length || !e || !e.team) return;
+    const mine = e.team === m.teams[0];
+    for (const f of m.side.fans) {
+      if (mine) { f.hopT = 1.2; if (Math.random() < 0.35) f.bubble = { text: GK.pick(e.s && e.s.user ? ['NICE!!', 'Go go go!', 'WHOA!', 'That\'s my friend!'] : ['Yeah!', 'Nice!', 'Go Seirin!', 'Again!']), t: 1.6 }; }
+      else if (Math.random() < 0.15) f.bubble = { text: GK.pick(['Ugh…', 'Come on!', 'Defense!!']), t: 1.4 };
+    }
+  });
 })(window.GK);

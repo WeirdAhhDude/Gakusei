@@ -49,6 +49,7 @@
       let walk = 2.9 * (0.84 + 0.16 * spk), sprint = 4.9 * (0.78 + 0.22 * spk);
       const zk = this.zoneK; if (zk) { walk *= 1 + 0.08 * zk; sprint *= 1 + 0.12 * zk; }
       if (this.boostT > 0) { walk *= 1.25; sprint *= 1.25; }
+      if (this.webT > 0) { walk *= 0.72; sprint *= 0.72; } // caught in a Spider Web
       if (this.effort != null) { const e = 0.9 + 0.1 * this.effort; walk *= e; sprint *= e; } // effort: the lazy jog, the hungry fly
       if (this.hasBall && this.dribbling) sprint *= 0.93;
       // out of breath: a low SECOND breath slows everyone down, whatever their stats (the lower, the heavier the legs);
@@ -241,7 +242,7 @@
     // STEAL. A quick tap auto-aims at the ball handler; holding it slowly stretches your reach and your lunge
     // (power 0..1). Off a RUSH it reaches much further — but a miss leaves you stuck (endlag) and costs more breath.
     // Cooldown: 5 s for a poor defender, down to 1 s for an elite one.
-    stealCdFor() { return GK.clamp(5 - 4 * GK.sk01(this.radar.defence), 1, 5); }
+    stealCdFor() { return GK.clamp(5 - 4 * GK.sk01(this.radar.defence), 1, 5) * (GK.sp && GK.sp.has(this, 'spider') ? 0.35 : 1); }
     steal(ang, power = 0) {
       if (this.hasBall || !this.canAct() || this.stealCd > 0 || this.winded()) return false;
       const m = M(), rushing = this.rushT > 0 || m.time - (this.rushAt || -9) < 0.25;
@@ -251,7 +252,7 @@
         ang = tgt ? Math.atan2(tgt.y - this.y, tgt.x - this.x) : this.face; this.autoSteal = !!tgt;
       } else this.autoSteal = false;
       this.state = 'steal'; this.stateT = 0; this.stealAng = ang; this.face = ang; this.stealDone = false;
-      this.stealReach = (1 + power * 0.8) * (rushing ? 1.55 : 1) * this.tall; this.stealRush = rushing;
+      this.stealReach = (1 + power * 0.8) * (rushing ? 1.55 : 1) * this.tall * (GK.sp && GK.sp.has(this, 'spider') ? 1.6 : 1); this.stealRush = rushing;
       this.exert(2.5 + power * 2.5 + (rushing ? 3 : 0), 'def'); this.stealCd = this.stealCdFor(); this.cone = null;
       // holding it longer = a longer lunge (and a longer reach)
       const lv = (3.4 + power * 4.6 + (rushing ? 2 : 0) + (this.autoSteal ? 1.4 : 0)) * (0.82 + 0.18 * GK.sk(this.r.accel));
@@ -608,7 +609,7 @@
       const z1 = short ? 0.35 : lob ? 1.9 : 1.25;
       const vz = (z1 - h0.z + 0.5 * G * T * T) / T;
       this.holder = null; this.state = 'air';
-      this.flight = { kind: 'pass', from, to, lob: !!lob, t: 0, T, x0: h0.x, y0: h0.y, z0: h0.z, vx: (tx - h0.x) / T, vy: (ty - h0.y) / T, vz, rolled: new Set(), speed: fast ? 9 : passV, power, short, dist: d, untouchable: fast };
+      this.flight = { kind: 'pass', from, to, lob: !!lob, t: 0, T, x0: h0.x, y0: h0.y, z0: h0.z, vx: (tx - h0.x) / T, vy: (ty - h0.y) / T, vz, rolled: new Set(), speed: fast ? 9 : passV, power, short, dist: d, untouchable: fast || !!(GK.sp && GK.sp.has(to, 'misdirect')) };
       this.x = h0.x; this.y = h0.y; this.z = h0.z; this.lastTouch = from;
       from.dribbling = false; from.pickedUp = false; from.state = 'free';
       m.ref.onPass(from, to);

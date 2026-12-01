@@ -61,6 +61,7 @@
     // something off the shot — how much depends on how close he is, his defence, his block, his size,
     // and whether he's up in the air with a hand in the face.
     contestOf(p) {
+      if (GK.sp && (GK.sp.has(p, 'misdirect') || p._spShot === 'mirage')) return { dist: 9, jumping: false, who: null, pen: 0 }; // nobody can see him / he's already shot it twice
       const m = this.m, side = p.attackSide; let best = 9, jumping = false, who = null, pen = 0;
       const toHoop = Math.atan2(C.hoopY - p.y, C.hoopX[side] - p.x);
       for (const d of m.players) {
@@ -131,6 +132,8 @@
       if (spShot === 'logo') prob = (Z ? 0.72 : 0.42) + (Z ? 0.24 : 0.36) * Math.min(1, GK.sk01(r('three'))) + (q >= 0.9 ? 0.08 : q < 0.25 ? -0.12 : 0);
       else if (spShot === 'formless') prob = Math.max(prob + contest.pen * 0.8, (Z ? 0.55 : 0.34) + 0.4 * Math.min(1, GK.sk01(r(value === 3 ? 'three' : 'mid'))));
       else if (spShot === 'meteor') prob = Z ? 0.97 : 0.9;
+      else if (spShot === 'mirage') prob = Math.max(prob, (Z ? 0.66 : 0.48) + 0.38 * Math.min(1, GK.sk01(r(value === 3 ? 'three' : 'mid'))));
+      else if (spShot === 'catchshoot') prob = Math.max(prob, (Z ? 0.7 : 0.5) + 0.36 * Math.min(1, GK.sk01(r(value === 3 ? 'three' : 'mid'))));
       if (spShot) prob = GK.clamp(prob, 0.05, 0.98);
       const made = Math.random() < prob;
       const air = !made && kind === 'jumper' && (contest.dist < 0.6 || q < 0.12 || d > 9) && Math.random() < 0.35;
@@ -179,6 +182,7 @@
         p *= GK.clamp(1.3 - hd / 1.05, 0.3, 1) * (1 + 0.3 * d.zoneK);
         if (f.shooter.zoneT > 0) p -= 0.15;
         if (f.spShot === 'logo' || f.spShot === 'meteor') p *= 0.3; // the arc is too high / he's flying through you
+        if (f.spShot === 'catchshoot') p *= 0.4; if (f.spShot === 'mirage') p = 0; // released after you're already falling
         if (GK.qte && GK.qte.blockCheck(m, f, d)) return;
         p += (GK.sk(d.rating('block')) - 1) * 0.1;
         if (Math.random() < GK.clamp(p, 0.02, 0.75)) { this.block(ball, f, d); return; }
@@ -343,7 +347,7 @@
       const ballIn = inCone(ball.x, ball.y, 1.3), bodyIn = inCone(h.x, h.y, 1.1);
       if (!ballIn && !bodyIn) return final ? done(0.45) : false;
       p._tipTry = p._passTry = false;
-      if (h.invulnT > 0) { p.offT = 0.55; p.stealMissed(); GK.emit('fx', { kind: 'whiff', x: p.x, y: p.y }); p.stagger(0.55, 0.12 + (GK.sk(h.rating('handle')) - GK.sk(p.rating('perD'))) * 0.2, h); return true; } // crossed over
+      if (h.invulnT > 0 && !(GK.sp && GK.sp.has(p, 'spider'))) { p.offT = 0.55; p.stealMissed(); GK.emit('fx', { kind: 'whiff', x: p.x, y: p.y }); p.stagger(0.55, 0.12 + (GK.sk(h.rating('handle')) - GK.sk(p.rating('perD'))) * 0.2, h); return true; } // crossed over
       if (ballIn && GK.qte && GK.qte.stealCheck(m, p, h)) return true; // a timing duel instead
       this.stealRoll(p, h, ballIn, bodyIn);
       return true;

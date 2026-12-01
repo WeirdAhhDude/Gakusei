@@ -24,7 +24,7 @@
     ankle: { name: 'Ankle Breaker', jp: 'アンクルブレイク', cd: 45, dur: 0, col: '#ff3a3a', ball: 'have', desc: 'A sharp, low crossover that sends every opponent near you to the floor.' },
     meteor: { name: 'Meteor Jam', jp: '流星ダンク', cd: 45, dur: 6, col: '#ff8a2a', ball: 'have', desc: 'Take off from around the free-throw line and dunk over the paint, plowing through contact.' },
     wall: { name: 'Brick Wall & Roll', jp: '鉄壁スクリーン', cd: 30, dur: 6, col: '#c8a070', ball: 'off', desc: 'An immovable screen: defenders who run into it get knocked back. When it ends you burst toward the rim.' },
-    press: { name: 'Full-Court Press', jp: 'オールコートプレス', cd: 40, dur: 8, col: '#ff5aa0', ball: 'def', desc: 'You lock onto the ball handler\'s front and drain him fast. How tightly depends on your DEFENCE — at 100 nothing shakes you off (rushes, dashes, crossovers): every shot is contested.' },
+    press: { name: 'Full-Court Press', jp: 'オールコートプレス', cd: 40, dur: 8, col: '#ff5aa0', ball: 'def', desc: 'You lock onto the front of the CLOSEST opponent (not necessarily the ball handler) and drain him fast if he has the ball. How tightly depends on your DEFENCE — at 100 nothing shakes you off (rushes, dashes, crossovers): every shot is contested.' },
     tipout: { name: 'Tip-Out Frenzy', jp: 'ティップアウト', cd: 40, dur: 10, col: '#9aff5a', ball: 'any', desc: 'Near-instant jump recovery; offensive rebounds get tapped straight out to a teammate on the perimeter.' },
   });
   GK.SP_KEYS = Object.keys(SP);
@@ -68,7 +68,9 @@
       case 'formless': formless(p); break;
       case 'ankle': ankle(p); break;
       case 'meteor': if (!meteor(p)) { p.spArm = 'meteor'; p.spArmT = durFor(p, k); } break;
+      default: if (K.use1Extra) K.use1Extra(p, k, alt); break;
     }
+    if (k === 'press') p.pressOn = m.players.filter((o) => o.team !== p.team && !o.benched && o.state !== 'down').sort((a, b) => GK.dist(a, p) - GK.dist(b, p))[0] || null; // 0.10: the closest man, not the ball
     m.ref.log(`${nm(p)} — SP: ${SP[k].name}${zone(p) ? ' (Zone)' : ''}`); GK.memo('SP', p);
     return true;
   };
@@ -164,10 +166,10 @@
     // a steer, around 70 you hang on through most moves, at 100 you're locked in front no matter what (rushes, dashes,
     // crossovers, spin moves) — every shot is contested
     if (has(p, 'press')) {
-      const h = m.ball.holder;
+      const h = p.pressOn && !p.pressOn.benched && p.pressOn.team !== p.team ? p.pressOn : null;
       if (h && h.team !== p.team && !h.benched) {
         const d = GK.dist(p, h);
-        if (d < 2.2) h.exert((zone(p) ? 9 : 5) * dt, 'handle');
+        if (d < 2.2 && h.hasBall) h.exert((zone(p) ? 9 : 5) * dt, 'handle');
         const hp = C.hoop(p.defendSide), a = Math.atan2(hp.y - h.y, hp.x - h.x), fx = h.x + Math.cos(a) * 0.92 + GK.clamp(h.vx * 0.05, -0.3, 0.3), fy = h.y + Math.sin(a) * 0.92 + GK.clamp(h.vy * 0.05, -0.3, 0.3);
         const dx = fx - p.x, dy = fy - p.y, dd = Math.hypot(dx, dy) || 1;
         const steer = !p.user || !GK.input || !GK.input.stick || GK.input.stick.mag < 0.35;
@@ -216,11 +218,13 @@
       case 'wall': go = p.onOffense && !p.hasBall && h && h.team === p.team && GK.dist(h, p) < 3.5 && p.in.stance; break;
       case 'press': go = h && h.team !== p.team && GK.dist(p, h) < 3 && !p.hasBall; break;
       case 'tipout': go = f && f.kind === 'shot' && !f.done && f.shooter.team === p.team && C.distHoop(p.x, p.y, f.side) < 4; break;
+      case 'mirage': go = p.hasBall && d < 8.5 && dDef < 1.8 && (p.dribbling || p.state === 'gather'); break;
     }
     if (go && Math.random() < eager) K.use(p, true);
   }
   // ---------------------------------------------------------------- the cut-in: freeze, the face, the name
   const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
+  K.cut = (p, k) => cut(p, k); K.cdFor = cdFor; K.durFor = durFor;
   function cut(p, k) {
     const m = M(); if (!m || GK.simulating) return;
     const s = SP[k], col = s.col, z = zone(p);

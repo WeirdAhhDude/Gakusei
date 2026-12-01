@@ -217,6 +217,20 @@ Each call sends a small, compact prompt (who they are, where you are, a few rece
 
 **Why not give every student a brain?** Forty students thinking all the time would burn credits for nothing. Instead, the crowd is **simulated for free**: schedules, gossip groups, rumours that spread person to person, and reactions to what they witness. The AI only wakes up for the one person you're talking to. **Remember** turns a nobody into a real character with a written sheet, and only those get saved.
 
+## New in 0.10
+
+- **People feel alive:**
+  - Every stranger has their own personality, voice, humour, life and mood of the day.
+  - Timestamped memories; they remember what you said and texted.
+  - Strangers don't name-drop.
+  - Only your school knows about the gaijin transfer student.
+- **SP bags:** SP1 + SP2 buttons, with 11 bags and 11 new SP2 moves (Misdirection, Thor's Hammer, Court Vision, Spider Web…), plus Himuro's Mirage bag.
+- **Canon fixes:** realistic Physical and Speed, Himuro buffed, more characters with SP bags, a voice note for the main cast.
+- **Group chats are a swipeable carousel**, and chats fade out instead of cutting off.
+- **Phone:** *send photos*, stickers and more; texts are remembered.
+- **Spectators:** invite people to watch your games; they remember the result and gossip about it.
+- **Default portraits** for citizens and players.
+
 ## New in 0.9.1
 
 - **A cleaner interface:**

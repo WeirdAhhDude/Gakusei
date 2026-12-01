@@ -50,14 +50,18 @@
   const WORLD = 'Gakusei: a grounded Japanese high-school slice-of-life (basketball club, classes, delinquents, rumors), with a little Kuroko-no-Basket flavour on the court. Characters are teenagers with their own goals; they are NOT there to please the player. Keep lines short, natural, in-character. *Actions* may go in asterisks, but mostly just what they say.';
   AI.STORY = 'The player is a gaijin — a foreigner who just moved to Japan and transferred into a Japanese high school (in the story: Seirin High, a young school whose basketball club was founded last year). Many students (and some teammates) are wary of outsiders, some openly xenophobic: whispers, cold shoulders, assumptions. Their reputation starts LOW and changes over time with what they do, on the court and off it. Not everyone is hostile — some are curious or kind.';
   // the world text every prompt starts with: the setting, the main story (if on), and the player's own rules on top
-  Object.defineProperty(AI, 'world', { get() {
+  AI.worldFor = function (scope) {
     const ST = GK.settings, rules = String(ST.customRules || '').trim();
     let w = WORLD;
-    if (ST.story !== false) w += '\nMAIN STORY: ' + (String(ST.storyText || '').trim() || AI.STORY);
-    if (GK.rep && ST.story !== false) w += '\n' + GK.rep.describe();
+    if (scope === 'town') w += '\nTHIS SCENE is out in the city, with people who are NOT from the player\'s school. They have never heard of the player: the school\'s rumours and the player\'s reputation mean nothing to them. They just see a foreign teenager — and most Tokyoites honestly don\'t care.';
+    else {
+      if (ST.story !== false) w += '\nMAIN STORY: ' + (String(ST.storyText || '').trim() || AI.STORY);
+      if (GK.rep && ST.story !== false) w += '\n' + GK.rep.describe();
+    }
     if (rules) w += '\nTHE PLAYER\'S OWN RULES (they override everything above; follow them strictly): ' + rules;
     return w;
-  } });
+  };
+  Object.defineProperty(AI, 'world', { get() { return AI.worldFor('school'); } });
   AI.playerName = () => (GK.myLook ? GK.myLook().name : 'You');
   // what someone looks like, in words (so "the blue-haired guy" means something)
   AI.looks = (p) => {
@@ -73,9 +77,9 @@
     return `THE GAME: ${T[0].def.name} ${T[0].score} – ${T[1].score} ${T[1].def.name}, ${GK.fmtClock(m.clock)} left${m.period > 1 ? ' (overtime)' : ''}.\n${T[0].def.name} (the player's team):\n${T[0].onCourt.map(line).join('\n')}\n  On ${T[0].def.short}'s bench: ${T[0].bench.map((p) => (p.user ? pn + ' (THE PLAYER)' : p.name.replace(/ #\d+$/, '')) + ' #' + p.d.num + ' ' + p.d.pos).join(', ') || 'nobody'}\n${T[1].def.name}:\n${T[1].onCourt.concat(T[1].bench.filter((p) => p.st.sec > 0)).map(line).join('\n')}\nLatest plays (newest last; "You" in this log = ${pn}, the player):\n${plays || '  (nothing yet)'}`;
   };
   // a whole group talking (or one person): not everyone has to answer. Returns { lines:[{who, say}], data } or null.
-  AI.group = async function ({ members, setting, context, history, text, to, maxWords = 28, extra = '', keys = '', maxTokens = 520 }) {
+  AI.group = async function ({ members, setting, context, history, text, to, maxWords = 28, extra = '', keys = '', maxTokens = 520, scope }) {
     const ids = members.map((x) => x.id);
-    const sys = `${AI.world}\nA conversation. Characters present (use these exact ids in "who"):\n${members.map((x) => `- ${x.id}: ${x.name} — ${x.persona}`).join('\n')}\nSituation: ${setting}\n${context || ''}\nHow to answer: only the ones who would naturally react speak (often 1–2, sometimes nobody, never forced). React to what actually happened (the game, the plays, who did what). Each line at most ${maxWords} words, in character. ${extra}\nReply JSON {"lines":[{"who": id, "say": string}]${keys}}`;
+    const sys = `${AI.worldFor(scope)}\nA conversation. Characters present (use these exact ids in "who"):\n${members.map((x) => `- ${x.id}: ${x.name} — ${x.persona}`).join('\n')}\nSituation: ${setting}\n${context || ''}\nHow to answer: only the ones who would naturally react speak (often 1–2, sometimes nobody, never forced). React to what actually happened (the game, the plays, who did what). Each line at most ${maxWords} words, in character. ${extra}\nReply JSON {"lines":[{"who": id, "say": string}]${keys}}`;
     const hist = (history || []).slice(-14).map((x) => `${x.who}: ${x.text}`).join('\n');
     const now = text ? `${AI.playerName()} (the player)${to ? ' to ' + (members.find((x) => x.id === to) || {}).name : ''}: ${text}` : `(${AI.playerName()} stays quiet and lets them talk)`;
     const r = await AI.json(sys, (hist ? 'Earlier:\n' + hist + '\n\nNow:\n' : '') + now, { maxTokens });

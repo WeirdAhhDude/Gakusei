@@ -855,3 +855,30 @@ textarea { width: 100%; font-family: inherit; font-size: 14px; padding: 8px; bor
   .sprow { gap: 5px; } .sprow img { width: 36px; height: 36px; } .sprow .btn.small { padding: 5px 7px; font-size: 11px; }
   .title2 .ttl .logo { font-size: 38px; } .tic span { font-size: 9px; }
 }
+/* 0.10 — SP2 */
+#btnSP2 { width: 46px; height: 46px; right: 8px; bottom: 196px; background: radial-gradient(circle at 35% 30%, #ffffff, var(--c, #9ad8ff) 62%, #2a2a30); border-color: #fff; }
+#btnSP2 b { color: #141414; text-shadow: 0 1px 0 rgba(255,255,255,0.6); font-size: 12px; line-height: 1; }
+#btnSP2 small { position: absolute; bottom: 4px; left: 0; right: 0; text-align: center; font: 900 7px/1 sans-serif; color: #141414; pointer-events: none; }
+#btnSP2.on { box-shadow: 0 0 0 3px #fff, 0 0 18px var(--c, #9ad8ff); animation: spPulse 0.6s ease-in-out infinite alternate; }
+#btnSP2.zone { background: radial-gradient(circle at 35% 30%, #fffbe0, #ffd84a 55%, #b8860b); }
+#btnSP2.alt::before { content: "COPY"; position: absolute; top: -9px; left: 50%; transform: translateX(-50%); font: 900 8px/1 sans-serif; background: #ffe27a; color: #141414; padding: 2px 4px; border-radius: 4px; }
+.spl { margin: 4px 0 6px; line-height: 1.35; }
+/* 0.10 — chats fade out instead of cutting */
+#chat.fading { pointer-events: none; } #chat.fading * { pointer-events: none !important; }
+#chat.fading.out { opacity: 0; transition: opacity 0.36s ease; }
+/* 0.10 — group chats are a carousel: the selected one big in the middle, the others smaller at the sides */
+#cast.carousel { display: block; }
+#cast.carousel[data-n] { --phv: 50vh; --phw: 88vw; }
+#cast.carousel[data-n] .cc { position: absolute; left: 50%; bottom: 0; width: 96vw; margin: 0 !important; transform: translateX(calc(-50% + var(--cx, 0vw))) scale(var(--cs, 1)); transform-origin: 50% 100%; transition: transform 0.38s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.3s; }
+#cast.carousel .cc.side img { filter: brightness(0.6) saturate(0.75) drop-shadow(0 8px 14px rgba(0,0,0,0.45)); }
+#cast.carousel .cc.popped img { filter: drop-shadow(0 12px 20px rgba(0,0,0,0.65)); }
+#cast.carousel .cc.far { opacity: 0; pointer-events: none; }
+#cast.carousel[data-n] .cc.entering { opacity: 0; transform: translateX(calc(-50% + var(--cx, 0vw))) translateY(8vh) scale(var(--cs, 1)); }
+#cast.carousel[data-n] .cc.leaving { opacity: 0; width: 96vw !important; }
+#cast.carousel .cc.target.center img { filter: drop-shadow(0 0 3px #ffe27a) drop-shadow(0 0 10px rgba(255,210,90,0.85)); }
+#castTags .tag.hid { opacity: 0; pointer-events: none !important; }
+/* texts: things sent through the phone */
+.pmsg .patt { display: inline-flex; align-items: center; gap: 6px; padding: 6px 9px; margin: 2px 0; border-radius: 10px; background: rgba(255,255,255,0.18); border: 1px dashed rgba(255,255,255,0.45); font-style: italic; }
+.pmsg.them .patt { background: rgba(0,0,0,0.06); border-color: rgba(0,0,0,0.25); }
+.pmsg .patt i { font-style: normal; font-size: 18px; }
+.pmsg .pact { opacity: 0.75; }

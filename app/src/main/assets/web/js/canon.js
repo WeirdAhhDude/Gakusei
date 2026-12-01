@@ -106,7 +106,11 @@
   GK.studentPortraits = function (back) {
     const H = GK.hud;
     const row = (id, label) => `<div class="sprow" data-id="${id}"><img src="${GK.portraits[id] || ''}" ${GK.portraits[id] ? '' : 'style="visibility:hidden"'}><b>${label}</b><label class="btn small ghost">Import<input type="file" accept="image/*" hidden></label><button class="btn small ghost" data-clr>Clear</button></div>`;
-    const card = H.modal(`<h2>🖼 Student portraits</h2><p class="muted small">One picture for every male student and one for every female student in the story — used in conversations for anyone who doesn't have a portrait of their own (a portrait you give someone personally always wins, and you can remove it from their info to go back).</p>${row('_students_m', 'Boys')}${row('_students_f', 'Girls')}<div class="row end"><button class="btn" data-back id="spOk">Done</button></div>`);
+    const card = H.modal(`<h2>🖼 Default portraits</h2><p class="muted small">Used for anyone who doesn't have a portrait of their own. A portrait you give someone personally always wins.</p>
+      <h3>Students (story)</h3>${row('_students_m', 'Boys')}${row('_students_f', 'Girls')}
+      <h3>Citizens & shop staff (story)</h3>${row('_citizens_m', 'Men')}${row('_citizens_f', 'Women')}
+      <h3>Players (in games)</h3>${row('_players_m', 'Boys')}${row('_players_f', 'Girls')}
+      <div class="row end"><button class="btn" data-back id="spOk">Done</button></div>`);
     card.querySelectorAll('.sprow').forEach((r) => {
       const id = r.dataset.id, img = r.querySelector('img');
       r.querySelector('input').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { const url = await GK.readPicture(f); GK.portraits[id] = url; await GK.idb.set('portrait_' + id, url); img.src = url; img.style.visibility = ''; H.toast('Saved'); } catch (err) { H.toast('Could not read that picture'); } };
@@ -132,7 +136,7 @@
     const H = GK.hud, esc = GK.esc, all = GK.everyone();
     let tab = 'seirin', q = '';
     const card = H.modal(`<h2>📚 Characters</h2><p class="muted small">Every official character. Tap one to see them and change anything — looks, traits, the description the AI reads, a portrait, their Zone song. Changes apply in every mode.</p>
-      <div class="row2"><input id="clQ" class="clq" placeholder="Search a name…"><button class="btn small ghost" id="clSP">🖼 Students</button></div><div class="cltabs">${SCHOOLS.map(([k, l]) => `<button data-k="${k}" class="${k === tab ? 'on' : ''}">${esc(l)}</button>`).join('')}</div><div class="cllist"></div>
+      <div class="row2"><input id="clQ" class="clq" placeholder="Search a name…"><button class="btn small ghost" id="clSP">🖼 Defaults</button></div><div class="cltabs">${SCHOOLS.map(([k, l]) => `<button data-k="${k}" class="${k === tab ? 'on' : ''}">${esc(l)}</button>`).join('')}</div><div class="cllist"></div>
       <div class="row end"><button class="btn" data-back id="clOk">Done</button></div>`, 'wide');
     const list = card.querySelector('.cllist');
     const draw = () => {

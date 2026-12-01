@@ -12,7 +12,18 @@
   GK.portraits = {};
   GK.loadPortraits = async function () { for (const k of await GK.idb.keys()) if (String(k).startsWith('portrait_')) GK.portraits[String(k).slice(9)] = await GK.idb.get(k); };
   // a second portrait for games (in their jersey): 'id@game' — used on the court, on the bench, in duels and cut-ins
-  GK.pinfoGame = (id) => (GK.portraits[id + '@game'] ? GK.pinfo(id + '@game') : GK.pinfo(id));
+  // in a game: their jersey portrait, else their usual one, else the default "players" picture (boys / girls)
+  // an SP bag, described: its name, then both moves
+  const spBagHtml = (k) => { const b = GK.SP_BAGS && GK.SP_BAGS[k]; if (!b) return '<span class="muted">None.</span>'; const one = (x, n) => `<p class="spl"><b>SP${n} · ${esc(GK.SP[x].name)}</b> ${esc(GK.SP[x].jp)} · ${GK.SP[x].cd} s<br>${esc(GK.SP[x].desc)}</p>`; return `<p><b>${esc(b.name)}</b> <span class="muted">(cooldowns are halved in the Zone)</span></p>` + one(k, 1) + one(b.sp2, 2); };
+  GK.pinfoGame = (id, fem) => {
+    if (GK.portraits[id + '@game']) return GK.pinfo(id + '@game');
+    if (GK.portraits[id]) return GK.pinfo(id);
+    const p = GK.match && GK.match.players && GK.match.players.find((x) => x.id === id);
+    if (p && p.user) return GK.pinfo(id);
+    if (fem == null) fem = !!(p && p.d && p.d.fem);
+    const g = fem ? '_players_f' : '_players_m';
+    return GK.portraits[g] ? GK.pinfo(g) : GK.pinfo(id);
+  };
   GK.pinfo = (id) => { const e = GK.edits[id] || {}; return { portrait: GK.portraits[id] || null, pScale: e.pScale || 1, pX: e.pX || 0, pY: e.pY || 0, zoneSong: e.zoneSong || null }; };
   GK.setEdit = (id, data) => { GK.edits[id] = Object.assign({}, GK.edits[id] || {}, data); GK.store.set('charEdits', GK.edits); };
   GK.on('restored', () => { GK.edits = GK.store.get('charEdits', {}); GK.portraits = {}; GK.loadPortraits(); });
@@ -44,7 +55,7 @@
       ${o.noBall ? '' : `<h3>Triggers <small class="muted">what can put them in the Zone</small></h3><div id="iTrig" class="itraits"></div>`}
       <h3>Traits <small class="muted">personality — the game acts on these${o.editable ? '' : ' (tap to change)'}</small></h3><div id="iTraits" class="itchips"></div>
       ${o.noBall ? '' : '<h3>Playstyle <small class="muted">how they play</small></h3><div id="iPS"></div>'}
-      ${o.noBall ? '' : `<h3>SP move <small class="muted">a special move on a button</small></h3><div id="iSP">${o.editable ? `<select id="iSPs"><option value="">— none —</option>${Object.entries(GK.SP).map(([k, v]) => `<option value="${k}" ${o.sp === k ? 'selected' : ''}>${esc(v.name)} (${v.cd} s)</option>`).join('')}</select>` : ''}<p class="small" id="iSPd">${o.sp && GK.SP[o.sp] ? `<b>${esc(GK.SP[o.sp].name)}</b> ${esc(GK.SP[o.sp].jp)} · cooldown ${GK.SP[o.sp].cd} s (half in the Zone)<br>${esc(GK.SP[o.sp].desc)}` : '<span class="muted">None.</span>'}</p></div>`}
+      ${o.noBall ? '' : `<h3>SP bag <small class="muted">two special moves: SP1 and SP2</small></h3><div id="iSP">${o.editable ? `<select id="iSPs"><option value="">— none —</option>${Object.entries(GK.SP_BAGS || {}).map(([k, b]) => `<option value="${k}" ${o.sp === k ? 'selected' : ''}>${esc(b.name)} — ${esc(GK.SP[k].name)} / ${esc(GK.SP[b.sp2].name)}</option>`).join('')}</select>` : ''}<div class="small" id="iSPd">${spBagHtml(o.sp)}</div></div>`}
       ${o.radar ? '<h3>Radar</h3><div class="irad"></div>' : ''}
       ${hasZone ? `<h3>Zone song</h3><select id="iZone"><option value="">${o.id === 'you' ? 'My Zone song (Music settings)' : '— none (default) —'}</option>${songs.map((s) => `<option value="${esc(s.id)}" ${pi.zoneSong === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>` : ''}
       ${o.bio ? `<h3>Info</h3><div class="ibio">${o.bio}</div>` : ''}
@@ -102,7 +113,7 @@
       psBox.querySelector('#iPSs').onchange = (e) => { o.playstyle = e.target.value; o.onChange && o.onChange(o); drawPS(); };
     };
     drawPS();
-    const spS = card.querySelector('#iSPs'); if (spS) spS.onchange = (e) => { o.sp = e.target.value || null; o.onChange && o.onChange(o); const S0 = o.sp && GK.SP[o.sp]; card.querySelector('#iSPd').innerHTML = S0 ? `<b>${esc(S0.name)}</b> ${esc(S0.jp)} · cooldown ${S0.cd} s (half in the Zone)<br>${esc(S0.desc)}` : '<span class="muted">None.</span>'; };
+    const spS = card.querySelector('#iSPs'); if (spS) spS.onchange = (e) => { o.sp = e.target.value || null; o.onChange && o.onChange(o); card.querySelector('#iSPd').innerHTML = spBagHtml(o.sp); };
     if (o.radar) { const c = document.createElement('canvas'); c.width = 300; c.height = 300; c.style.width = '150px'; c.style.height = '150px'; card.querySelector('.irad').appendChild(c); const x = c.getContext('2d'); x.setTransform(2, 0, 0, 2, 0, 0); H.drawRadar({ getContext: () => x, width: 150, height: 150 }, o.radar, o.col || '#b8232f'); }
     const z = card.querySelector('#iZone'); if (z) z.onchange = (e) => GK.setEdit(o.id, { zoneSong: e.target.value || null });
     const ds = card.querySelector('#iDesc'); if (ds) ds.onchange = (e) => GK.setEdit(o.id, { desc: e.target.value.trim().slice(0, 600) });

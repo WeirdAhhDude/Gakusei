@@ -628,6 +628,7 @@
       if (it.ball) { drawBall(m, proj, null); continue; }
       drawPlayer(m, it.p, proj);
     }
+    if (GK.sp && GK.sp.drawOver) GK.sp.drawOver(ctx, m, proj, P);
     // ---- particles
     for (const f of m.fx) {
       const s = proj(f.x, f.y, f.z), a = 1 - f.t / f.life;
@@ -722,7 +723,7 @@
       ctx.save(); ctx.globalAlpha = 0.28 * t.t / 0.25; ctx.translate(Math.round(ts.x), Math.round(ts.y)); ctx.scale(fs, 1);
       ctx.drawImage(silhouette(img, p.zoneT > 0 ? GK.zoneCol(p) : '#ffffff'), -S.FX, -S.FY); ctx.restore();
     }
-    if (p.sptr && p.sptr.length) { const col = GK.zoneCol(p); for (const t of p.sptr) { const ts = proj(t.x, t.y, t.z); ctx.save(); ctx.globalAlpha = 0.45 * t.t / 0.38; ctx.translate(Math.round(ts.x), Math.round(ts.y)); ctx.scale(fs, 1); ctx.drawImage(silhouette(img, col), -S.FX, -S.FY); ctx.restore(); } }
+    if (p.sptr && p.sptr.length) { const col = GK.zoneCol(p); for (const t of p.sptr) { const ts = proj(t.x, t.y, t.z); ctx.save(); ctx.globalAlpha = (p.trailWeak && !(p.spOn || p.spOn2) ? 0.18 : 0.45) * t.t / 0.38; ctx.translate(Math.round(ts.x), Math.round(ts.y)); ctx.scale(fs, 1); ctx.drawImage(silhouette(img, col), -S.FX, -S.FY); ctx.restore(); } }
     // the Zone: two neon streaks off the eyes, trailing where you've been
     if (p.ztr && p.ztr.length > 1) {
       const col = GK.zoneCol(p), eyeY = rig.top + 6;
@@ -754,7 +755,7 @@
     }
     if (p._hot) { const sil = silhouette(img, '#ff3a2a'); ctx.globalAlpha = 0.55 + Math.sin(m.time * 14) * 0.3; for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ctx.drawImage(sil, -S.FX + ox, -S.FY + oy); ctx.globalAlpha = 1; }
     if (p.greenT > 0) { const sil = silhouette(img, '#7cff8a'); ctx.globalAlpha = p.greenT; for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ctx.drawImage(sil, -S.FX + ox, -S.FY + oy); ctx.globalAlpha = 1; }
-    ctx.drawImage(img, -S.FX, -S.FY);
+    { const ghost = GK.sp && GK.sp.has(p, 'misdirect'); if (ghost) ctx.globalAlpha = 0.28 + Math.sin(m.time * 6) * 0.06; ctx.drawImage(img, -S.FX, -S.FY); if (ghost) ctx.globalAlpha = 1; } // Misdirection: barely there
     // gathered to shoot/pass: pulses white (that's your cue to contest)
     if (p.state === 'gather') { ctx.globalAlpha = 0.22 + 0.34 * (0.5 + 0.5 * Math.sin(p.pulse)); ctx.drawImage(silhouette(img, '#ffffff'), -S.FX, -S.FY); ctx.globalAlpha = 1; }
     if (p.invulnT > 0) { ctx.globalAlpha = 0.25; ctx.drawImage(silhouette(img, '#ffe27a'), -S.FX, -S.FY); ctx.globalAlpha = 1; }

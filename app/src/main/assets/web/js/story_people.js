@@ -102,7 +102,8 @@
       if (kind === 'delivery rider') Object.assign(L, { jersey: '#3aa86a', trim: '#f4f4f4' });
       if (kind === 'salaryman') Object.assign(L, { hairStyle: r() < 0.5 ? 'neat' : 'slick' });
       const given = (g === 'f' ? GIRL : BOY)[Math.floor(r() * 24)], family = FAM[Math.floor(r() * FAM.length)];
-      mk({ id: d.id, kind: 'citizen', role: kind, d, gender: g, name: `${family} ${given}`, given, family, tone: TONES[Math.floor(r() * TONES.length)], look: L, home: r(), walker: !/street baller|kid|police/.test(kind) && r() < 0.62 });
+      let tone = TONES[Math.floor(r() * TONES.length)]; if (tone === 'delinquent' && !/street baller|college|another school|high-school|delivery/.test(kind)) tone = old ? 'grumpy' : 'sarcastic';
+      mk({ id: d.id, kind: 'citizen', role: kind, d, gender: g, name: `${family} ${given}`, given, family, tone, look: L, home: r(), walker: !/street baller|kid|police/.test(kind) && r() < 0.62 });
     }
     // shop staff (they stay behind their counters)
     [['burger', 'clerk_b', 'f'], ['konbini', 'clerk_k', 'm'], ['karaoke', 'clerk_ka', 'f'], ['ramen', 'clerk_r', 'm'], ['sports', 'clerk_s', 'm'], ['cafe', 'clerk_c', 'f'], ['arcade', 'clerk_a', 'm'], ['hospital', 'nurse', 'f']].forEach(([map, id, g], i) => {
@@ -135,7 +136,7 @@
   PP.st = function (id) {
     let st = S.ppl[id]; if (st) return st;
     const p = BY[id]; if (!p || (p.kind === 'student' || p.kind === 'citizen' || p.kind === 'clerk') && !p.met) return null;
-    st = S.ppl[id] = { bond: 0, label: '', mood: 'fine', met: false, mem: [], rel: {}, num: false, talks: 0, lastTalk: -1e9 };
+    st = S.ppl[id] = { bond: 0, label: '', mood: 'fine', met: false, mem: [], rel: {}, num: false, talks: 0, lastTalk: -1e9, named: !['student', 'citizen', 'clerk', 'rival'].includes(p.kind) || !!p.gang };
     const R = REL[id]; if (R) for (const k in R) st.rel[k] = R[k][0];
     if (GK.relsOf) for (const r of GK.relsOf(id)) if (st.rel[r.b] == null) st.rel[r.b] = r.v;
     if (p.kind === 'student' && p.tone === 'delinquent') st.bond = -8;
@@ -537,6 +538,8 @@
       p.flashT = 0.35; me.flashT = 0.25;
       { const a = Math.atan2(p.y - me.y, p.x - me.x), m0 = WD.get(p.map); for (let k = 0.6; k > 0.1; k -= 0.15) { const nx = p.x + Math.cos(a) * k, ny = p.y + Math.sin(a) * k; if (!WD.solidAt(m0, nx, ny)) { p.x = nx; p.y = ny; break; } } me.vx *= -0.3; me.vy *= -0.3; }
       const st = PP.st(p.id);
+      p.bumped = { day: S.day, t: S.t, n: p.bumped && p.bumped.day === S.day && S.t - p.bumped.t < 60 ? p.bumped.n + 1 : 1 };
+      if (st && st.met) PP.memory(p.id, `${S.name} came sprinting and slammed right into me${ST.spot ? ' at ' + ST.spot : ''}.`, 1);
       if (has(p, 'hotheaded') && Math.random() < 0.55) { bubble(p, GK.pick(['OI. You blind?!', 'You wanna die?!', 'HAH?!']), 2.4); setTimeout(() => PP.talkTo(p, [{ who: p.id, say: GK.pick(['You bumped into me. Say sorry. NOW.', 'Hah? You think you can just slam into me?', '*grabs your collar* Got a problem?']) }]), 700); }
       else bubble(p, GK.pick(p.tone === 'shy' || has(p, 'coward') ? ['Eek—!', 's-sorry…!'] : ['Hey! Watch it!', 'Ow!', 'Don\'t run in the halls!']), 2.2);
       if (st) PP.bond(p.id, -1.5);
@@ -544,14 +547,19 @@
     }
   };
   PP.nearest = (me) => LIST.filter((p) => p.map === me.map && !p.inTalk && Math.hypot(p.x - me.x, p.y - me.y) < 1.7).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0] || null;
-  PP.label = (p) => { const st = PP.st(p.id); return st && st.met ? `${p.name} · ${PP.tier(st.bond)}${st.label ? ' · ' + st.label : ''}` : p.dog ? 'A husky puppy' : p.kind === 'citizen' ? `Someone (${p.role})` : p.kind === 'clerk' ? (p.role || 'staff') : p.kind === 'star' ? 'Someone who looks really strong…' : p.kind === 'rival' ? `A player from ${(GK.TEAMS[p.school] || {}).name || 'another school'}` : `Someone from ${p.cls || 'school'}`; };
+  PP.label = (p) => { const st = PP.st(p.id); return st && st.met ? `${nameShown(p) === '???' ? (p.kind === 'citizen' ? 'Someone (' + p.role + ')' : 'Someone from ' + (p.cls || 'school')) : p.name} · ${PP.tier(st.bond)}${st.label ? ' · ' + st.label : ''}` : p.dog ? 'A husky puppy' : p.kind === 'citizen' ? `Someone (${p.role})` : p.kind === 'clerk' ? (p.role || 'staff') : p.kind === 'star' ? 'Someone who looks really strong…' : p.kind === 'rival' ? `A player from ${(GK.TEAMS[p.school] || {}).name || 'another school'}` : `Someone from ${p.cls || 'school'}`; };
 
   // ================================================================ talking (the Mirehollow chat)
-  const nameShown = (p) => { const st = PP.st(p.id); return st && st.met ? p.name : '???'; };
+  // you only know a stranger's name once they've told you (classmates you know from roll call)
+  const nameKnown = (p) => { const st = PP.st(p.id); if (!st || !st.met) return false; if (p.kind === 'student' && p.cls === ST.YOUR_CLASS && S.day > 1) return true; return st.named !== false; };
+  PP.nameKnown = nameKnown;
+  const nameKnownMe = (p) => { const st = PP.st(p.id) || {}; return !!st.knowsMe || ['seirin', 'staff', 'teacher'].includes(p.kind) || (p.kind === 'student' && (p.cls === ST.YOUR_CLASS || st.talks > 1)); };
+  const nameShown = (p) => (nameKnown(p) ? p.name : '???');
+  PP.learnName = (p) => { const st = p && ensure(p); if (!st || st.named !== false) return; st.named = true; GK.chat.setName && GK.chat.setName(p.id, p.name); };
   // in the gym the club wears its practice kit
   PP.lookNow = (p) => { if (p.map !== 'gym' || p.kind !== 'seirin') return p.look; if (!p.gymLook) { p.gymLook = Object.assign({}, p.look, { outfit: null, jersey: '#f4f2ec', trim: '#1a1a1e', shorts: '#f0eee8', num: '#c8202c', n: p.d.num }); delete p.gymLook.key; SP.lookKey(p.gymLook); } return p.gymLook; };
   PP.member = (p) => { const st = PP.st(p.id), L = PP.lookNow(p); let pi = L !== p.look ? GK.pinfoGame(p.id) : GK.pinfo(p.id); // in the gym, in the practice kit: the in-game portrait
-    if (!pi.portrait && p.kind === 'student' && !p.gang) { const g = GK.pinfo(p.gender === 'f' ? '_students_f' : '_students_m'); if (g.portrait) pi = g; } return { id: p.id, name: nameShown(p), look: L, outfit: L.outfit, portrait: pi.portrait, pScale: pi.pScale, pX: pi.pX, pY: pi.pY, sub: subOf(p), col: st && st.met ? PP.bondColor(st.bond) : '#7a8aa8' }; };
+    if (!pi.portrait && (p.kind === 'student' || p.kind === 'citizen' || p.kind === 'clerk') && !p.gang) { const g = GK.pinfo((p.kind === 'student' ? '_students_' : '_citizens_') + (p.gender === 'f' ? 'f' : 'm')); if (g.portrait) pi = g; } return { id: p.id, name: nameShown(p), look: L, outfit: L.outfit, portrait: pi.portrait, pScale: pi.pScale, pX: pi.pX, pY: pi.pY, sub: subOf(p), col: st && st.met ? PP.bondColor(st.bond) : '#7a8aa8' }; };
   const subOf = (p) => p.kind === 'rival' ? `${(GK.TEAMS[p.school] || {}).name || ''} · #${p.d.num} ${p.d.pos}` : p.kind === 'seirin' ? `Seirin · #${p.d.num} ${p.d.pos} · ${p.d.year === 1 ? '1st' : '2nd'} year` : p.kind === 'staff' ? 'Seirin · coach' : p.kind === 'star' ? `${(GK.TEAMS[p.school] || {}).name || ''}` : p.kind === 'student' ? `${p.cls} · ${p.club}` : p.kind === 'teacher' ? 'teacher' : p.role || '';
   const greet = (p, first, rep) => {
     if (p.dog) return '*wags its tail and stares at you with Kuroko\'s eyes*';
@@ -561,9 +569,18 @@
       const L = { kuroko: ['…Hello. I\'m Kuroko. I\'ve been here for a while.', 'Hello.'], kagami: ['Huh? You\'re the new guy? Can you even play?', 'Yo.'], hyuga: ['You\'re the transfer student? I\'m Hyūga, captain. Don\'t slack off.', 'Oh, it\'s you.'], izuki: ['Ah, the new first-year. Izuki. Welcome to Seirin — the "Sei-rin-forcements" have arrived.', 'Hey.'], koganei: ['Ohh! A new guy! I\'m Koganei! This is Mitobe — he says hi!', 'Yooo!'], tsuchida: ['Hi. Tsuchida. Nice to meet you.', 'Hey.'], furihata: ['Ah—! H-hi! Furihata! First year too!', 'H-hey!'], fukuda: ['Fukuda. You\'re on the team? …don\'t take my spot.', 'Yo.'], kawahara: ['Heyyy! Kawahara! First-year buddies!', 'Yo yo!'], kiyoshi: ['Oh? A new face. I\'m Kiyoshi. I started the club, you know. Hahaha.', 'Oh, hello again.'], riko: ['You\'re the transfer student! I\'m Aida Riko — the coach. Yes, me.', 'Oh, it\'s you!'], kise: ['Hm? Do I know you? Sorry, I don\'t sign autographs on Wednesdays~ just kidding!', 'Oh, hey hey!'], midorima: ['…Who are you. You\'re standing on my lucky side. Move.', '…It\'s you again, nanodayo.'], takao: ['Hahaha, you just walked up to Shin-chan? You\'ve got guts.', 'Yo!'], aomine: ['…Hah? What do you want.', 'Oh. You.'], momoi: ['Ehh? You\'re Seirin\'s new one, right? I know your data already~', 'Hiii!'], murasakibara: ['…who are you… you\'re in the way of the snacks…', '…mm.'], himuro: ['Hello. You play, don\'t you? I can tell.', 'Hello again.'], akashi: ['You\'re from Seirin. …Interesting.', 'We meet again.'], kasamatsu: ['Kaijō. Kasamatsu. …don\'t mind the idiot.', 'Hey.'] }[p.id];
       if (L) return first ? L[0] : L[1];
     }
-    if (p.kind === 'clerk') return GK.pick(['Irasshaimase! Welcome!', 'Welcome! What can I get you?']);
-    if (cold && ['delinquent', 'cold', 'sarcastic', 'gossip'].includes(p.tone) && first) return GK.pick(['Hah? The foreigner wants something?', '…the transfer student. What.', 'Do you even understand what I\'m saying?', 'Oh! It\'s YOU. People say a lot of things about you, you know.']);
-    return first ? GK.pick(['Oh, hi! You\'re the transfer student, right?', 'Hm? Hello.', 'Yes?', 'Hey. Who are you?']) + (p.given ? ` I\'m ${p.family} ${p.given}.` : '') : GK.pick(['Oh, you again.', 'Hey.', '…yeah?', 'What\'s up?']);
+    if (p.kind === 'clerk') return GK.pick(['Irasshaimase! Welcome!', 'Welcome! What can I get you?', 'Hi there — what can I do for you?']);
+    const M = GK.minds, st = PP.st(p.id) || {};
+    // you just ran into them: that's the first thing on their mind
+    if (p.bumped && p.bumped.day === S.day && S.t - p.bumped.t < 90) return GK.pick(p.tone === 'shy' || has(p, 'coward') ? ['O-oh… you\'re the one who ran into me…', '…um. You bumped me earlier.'] : ['You\'re the one who just slammed into me!', 'Oh, NOW you stop running?', 'Hey — you nearly knocked me over back there.', '*rubs their shoulder* You again. Watch where you\'re going.']);
+    const school = M.schoolSide(p), ab = M.abroad(p) || [0, 'indifferent'];
+    if (!first) { const b = st.bond || 0; return b >= 30 ? GK.pick(['Hey! There you are.', 'Oh, it\'s you~', 'Yo! What\'s up?']) : b <= -15 ? GK.pick(['…what now?', 'You again.', '*sighs* Yes?']) : GK.pick(['Oh, hey.', 'Hm? Oh, you.', '…yeah?', 'What\'s up?', 'Oh, hi again.']); }
+    if (school) {
+      if (cold && ['delinquent', 'cold', 'sarcastic', 'gossip'].includes(p.tone)) return GK.pick(['Hah? The foreigner wants something?', '…the transfer student. What.', 'Do you even understand what I\'m saying?', 'Oh. You\'re the one everyone\'s talking about.']);
+      return GK.pick(['Hm? Yes?', 'Oh— hi?', '…? Me?', 'Ah, the transfer student…', 'Can I help you?', p.tone === 'cheerful' ? 'Ooh, hi hi!' : 'Hello.']);
+    }
+    // the rest of Tokyo doesn't know who you are — just that you're obviously not from here (and most don't care)
+    return GK.pick({ indifferent: ['Hm? Yes?', 'Can I help you?', 'Yes?', 'Hm?'], curious: ['Oh? …where are you from, if you don\'t mind me asking?', 'Ah— are you a tourist?', 'Yes? …oh, you speak Japanese?'], english: ['H-hello! Ah… nice to meet you?', 'Ha-ro! …do you, um, speak Japanese?', 'Ah— eto… May I help you?'], stiff: ['…Yes. How may I help you?', 'Excuse me— yes?'], wary: ['…yes?', '*eyes you* What is it?', '…do you need something?'], rude: ['*clicks tongue* What.', '…tch. Foreigners.', '*looks you up and down* What?'], fan: ['Whoa, are you from overseas?! That\'s so cool!', 'Eh?! Your Japanese is so good!'] }[ab[1]] || ['Yes?']);
   };
   // open a conversation with someone (and whoever they're hanging out with)
   PP.talkTo = function (p, opener) {
@@ -583,17 +600,23 @@
   PP.converse = function (group, o = {}) {
     if (o.meet) group.forEach((g) => (ensure(g).met = true));
     const pickWho = () => group.find((g) => g.id === GK.chat.to) || group[0];
+    const t0 = group.map((g) => (g.talk || []).length);
     const atCourt = (WD.spotObj(ST.me.map, ST.me.x, ST.me.y) || {}).type === 'court' || ST.me.map === 'gym';
     const rikoStart = !o.quick && group.some((g) => g.id === 'riko') && ST.canStartPractice && ST.canStartPractice();
     const quick = o.quick || (rikoStart ? [{ label: '🏀 Start practice', cls: 'go', fn: (c) => { c.send('Coach, everyone\'s ready — can we start practice?'); setTimeout(() => { GK.chat.close(); ST.training(); }, 1800); } }] : []).concat([
       { label: '📱 Number', fn: (c) => askNumber(pickWho(), c) },
       { label: atCourt ? '🏀 1-on-1?' : '🚶 Come with me', fn: (c) => (atCourt ? c.send('Wanna play a 1-on-1?') : c.send('Come with me for a bit?')) },
+      ...(group.some((g) => !['seirin', 'staff', 'dog'].includes(g.kind)) ? [{ label: '📣 Watch my game?', fn: (c) => c.send(`We've got a practice game ${PP.gameDayText()} at 10 in the Seirin gym — wanna come watch?`) }] : []),
       { label: 'Leave', cls: 'alt', fn: (c) => c.close() },
     ]);
     GK.chat.open({
       members: group.map(PP.member), title: o.title || ST.spot || '', where: `${ST.spot}, ${ST.clock(S.t)}`, listen: true, opener: o.opener, quick, freeze: o.freeze,
       placeholder: group.length > 1 ? 'Talk… (tap a portrait to pick one · *actions* in asterisks)' : 'Say something… *actions* in asterisks',
-      onClose: () => { group.forEach((g) => { g.inTalk = false; g.chat = false; if (g.despawnLater) PP.despawn(g); }); o.onClose && o.onClose(); ST.save(); },
+      onClose: () => {
+        // what was said stays with them (so next time they can bring it up)
+        group.forEach((g, i) => { const said = (g.talk || []).slice(t0[i] || 0).filter((l) => l.who === 'Player').map((l) => '"' + l.text.slice(0, 60) + '"'); if (said.length && !g.dog && PP.st(g.id)) PP.memory(g.id, `Talked with ${nameKnownMe(g) ? S.name : 'the foreign kid'} at ${ST.spot || 'somewhere'} — they said ${said.slice(-3).join(', ')}.`, 1); });
+        group.forEach((g) => { g.inTalk = false; g.chat = false; if (g.despawnLater) PP.despawn(g); }); o.onClose && o.onClose(); ST.save();
+      },
       onSend: async (text, to, ctl) => PP.turn(group, text, to, ctl),
     });
   };
@@ -619,24 +642,30 @@
   function persona(p) {
     const st = PP.st(p.id) || { bond: 0, mem: [], rel: {} }, d = p.d || {};
     const traits = GK.traitText(d), base = d.persona || (p.kind === 'student' ? `${p.family} ${p.given}, a ${p.gender === 'f' ? 'girl' : 'boy'} in class ${p.cls} (${p.club}); manner: ${p.tone}` : p.kind === 'citizen' ? `${p.family} ${p.given}, a ${p.role} in town; manner: ${p.tone}` : p.kind === 'clerk' ? `${p.name}, ${p.role}` : p.name);
-    const mems = st.mem.slice(-7).map((m) => m.text).join(' | ');
+    const tx = GK.phone && st.num ? GK.phone.thread(p.id).slice(-4).map((m) => `${m.from === 'me' ? 'player' : 'me'}: ${m.text.slice(0, 60)}`).join(' | ') : '';
+    const M = GK.minds, mems = M.memLines(st, S, 8), card = M.card(p), ab = M.abroad(p), doing = M.doing(p), recent = M.recent(p, S);
     const relL = (o) => (REL[p.id] && REL[p.id][o.id] ? REL[p.id][o.id][1] : (GK.relOf && (GK.relOf(p.id, o.id) || {}).l) || '');
     const rels = group0().filter((o) => o !== p && (st.rel[o.id] != null || (GK.relOf && GK.relOf(p.id, o.id)))).map((o) => `${o.given}: ${st.rel[o.id] != null ? st.rel[o.id] : GK.relOf(p.id, o.id).v}${relL(o) ? ' (' + relL(o) + ')' : ''}`).join(', ');
     const looks = p.dog ? 'a husky puppy' : GK.llm.looks({ look: p.look, r: { height: p.look.h } });
-    return `${base}. Looks: ${looks}.${traits ? ' TRAITS: ' + traits + '.' : ''}${GK.hasTrait(d, 'analyst') ? ` (They can read the player's stats at a glance: shoot ${Math.round(S.radar.shoot)}, speed ${Math.round(S.radar.speed)}, defence ${Math.round(S.radar.defence)}, handle ${Math.round(S.radar.handle)}, physical ${Math.round(S.radar.physical)} out of 100.)` : ''}${GK.hasTrait(d, 'superstitious') ? ` Today's lucky item: ${['a frog figurine', 'a teddy bear', 'a red pen', 'a rubber duck', 'a cat-ear headband', 'a toy piano'][S.day % 6]}.` : ''} Mood: ${st.mood}. Toward the player: bond ${Math.round(st.bond)} (${PP.tier(st.bond)})${st.label ? ', relationship: ' + st.label : ''}${st.met ? '' : ' — FIRST MEETING, they don\'t know the player'}.${rels ? ' Feelings about others here: ' + rels + '.' : ''}${mems ? ' Memories: ' + mems : ''}${needsToGo(p)}`;
+    const knowsName = st.knowsMe || (p.kind !== 'citizen' && p.kind !== 'clerk' && st.met && st.talks > 1) || ['seirin', 'staff'].includes(p.kind);
+    return `${base}. Looks: ${looks}.${card ? ' ' + card : ''} Today: ${M.today(p, S.day)}${doing ? ', ' + doing : ''}.${ab && !p.dog ? ' About foreigners: ' + ab[2] + '.' : ''}${traits ? ' TRAITS: ' + traits + '.' : ''}${st.named === false ? ' They have NOT told the player their name.' : ''}${knowsName ? '' : ' They don\'t know the player\'s name unless the player says it.'}${recent ? ' RECENT: ' + recent : ''}${tx ? ' Latest TEXTS with the player (over the phone): ' + tx + '.' : ''}${GK.hasTrait(d, 'analyst') ? ` (They can read the player's stats at a glance: shoot ${Math.round(S.radar.shoot)}, speed ${Math.round(S.radar.speed)}, defence ${Math.round(S.radar.defence)}, handle ${Math.round(S.radar.handle)}, physical ${Math.round(S.radar.physical)} out of 100.)` : ''}${GK.hasTrait(d, 'superstitious') ? ` Today's lucky item: ${['a frog figurine', 'a teddy bear', 'a red pen', 'a rubber duck', 'a cat-ear headband', 'a toy piano'][S.day % 6]}.` : ''} Mood: ${st.mood}. Toward the player: bond ${Math.round(st.bond)} (${PP.tier(st.bond)})${st.label ? ', relationship: ' + st.label : ''}${st.met ? '' : ' — FIRST MEETING, they don\'t know the player'}.${rels ? ' Feelings about others here: ' + rels + '.' : ''}${mems ? ' Memories (use them naturally — callbacks, inside jokes, grudges; never list them): ' + mems : ''}${needsToGo(p)}`;
   }
   let CUR = [];
   const group0 = () => CUR;
   function needsToGo(p) { const now = PP.plan(p), at = p.planKey; return now && keyOf(now) !== at && !now.hidden ? ` (Needs to go to ${now.spot || 'somewhere'} soon.)` : now.hidden && p.map ? ' (Needs to head home soon.)' : ''; }
   const RULES = () => [
+    'REAL PEOPLE: every person is their own person — use THEIR card (personality, speech, humour, what they\'re into, their life, how today is going) so two strangers never sound alike. No generic NPC filler ("Hello, how can I help you?"). Real people are distracted, joke, complain, ask things back, change the subject, mention their own day, sometimes don\'t want to talk. Be a little unpredictable.',
+    'NAMES: strangers never announce their name unprompted ("Yes? I\'m Ueda Yuma." is wrong). They give it only when asked or when introductions naturally happen — then add their id to "introduce". People use family names (+ -san/-kun) unless close. Someone only knows the player\'s name after the player said it (then add them to "learned_name").',
+    'FOREIGNER: the player is visibly a foreigner. People at Seirin know about the gaijin transfer student (rumours, reputation). Everyone else in Tokyo does NOT know who the player is — to them it\'s just a foreigner, and most honestly don\'t care; follow each card\'s "About foreigners".',
     'HOW TO WRITE: write ONLY the characters (and rare narration), never the player\'s words or actions. Lines are short and chat-like (1–2 sentences); *actions* go in asterisks. In a group, NOT everyone speaks — usually the one addressed plus at most one other with a real reason. Characters with the Silent trait write ONLY *actions*. A dog only barks/acts.',
     'Each character stays in character (their own card only). Feelings follow the bond numbers; trust is earned slowly; rudeness, cruelty and violence cost far more than kindness gains. Violence is real: victims react with pain/fear/fury; tough ones fight back.',
     'Nobody walks off in the very first exchange unless they are offended, scared or truly busy; students in class can whisper and talk (they may get shushed). Asked to come along during class, they say "after class" (follow:"after") or skip class if that is who they are (follow:"start").',
+    'GAMES: Seirin plays a practice game every Sunday at 10:00. Someone can agree to come and WATCH the player\'s next game — put their id in "watch" (only if they really agree; busy or uninterested people say no).',
     'Practice: in the gym before practice starts, Riko can start it right now if asked ("practice": true); otherwise people chat, stretch and shoot around until she calls it.',
     'Delinquents (yankii) talk rough, test people, extort the weak and respect guts; they back down from someone who stands firm or is clearly stronger, and they fight when insulted. Bystanders can call a teacher/the police ("police": true); anyone can run off ("flee"). Someone can agree to skip class ("skip") or to meet the player later somewhere ("meet").',
     'People have their own lives: they leave when they need to be somewhere ("leave"), nearby people can walk over ("join", only ids listed as NEARBY). They can agree to come along ("follow"), drag the player somewhere ("drag"), challenge or accept a basketball game ("play"), give their number ("number"), start a fight ("fight").',
   ].join('\n');
-  const KEYS = ', "bond": {"id": -10..10}, "mood": {"id": "1-2 words"}, "memory": {"id": "first-person note worth remembering"}, "label": {"id": "friends|rivals|crush|partners|…"}, "relations": [{"a": "id", "b": "id", "delta": -8..8}], "leave": ["id"], "join": ["id"], "follow": {"id": "start|stop|after"}, "drag": {"by": "id", "to": "place"}, "fight": {"with": "id"}, "play": {"with": ["id"], "kind": "1v1|2v2|3v3"}, "number": ["id"], "rep": -3..3, "witness": "one sentence an onlooker would gossip about, or empty", "give_player": [{"from": "id", "item": ""}], "money": 0, "hurt_player": 0, "practice": false, "flee": ["id"], "police": false, "skip": ["id"], "meet": {"id": "", "place": "", "at": "HH:MM"}, "resolve": "one short sentence when the situation in front of them is settled, else empty"';
+  const KEYS = ', "watch": ["id"], "introduce": ["id"], "learned_name": ["id"], "bond": {"id": -10..10}, "mood": {"id": "1-2 words"}, "memory": {"id": "first-person note worth remembering"}, "label": {"id": "friends|rivals|crush|partners|…"}, "relations": [{"a": "id", "b": "id", "delta": -8..8}], "leave": ["id"], "join": ["id"], "follow": {"id": "start|stop|after"}, "drag": {"by": "id", "to": "place"}, "fight": {"with": "id"}, "play": {"with": ["id"], "kind": "1v1|2v2|3v3"}, "number": ["id"], "rep": -3..3, "witness": "one sentence an onlooker would gossip about, or empty", "give_player": [{"from": "id", "item": ""}], "money": 0, "hurt_player": 0, "practice": false, "flee": ["id"], "police": false, "skip": ["id"], "meet": {"id": "", "place": "", "at": "HH:MM"}, "resolve": "one short sentence when the situation in front of them is settled, else empty"';
   PP.turn = async function (group, text, to, ctl) {
     const c = ctl.c, F = GK.fight, pn = GK.llm.playerName(), me = ST.me;
     CUR = group;
@@ -652,7 +681,8 @@
       const known = S.rumors.filter((r) => group.some((g) => r.known.includes(g.id))).slice(-4).map((r) => r.text);
       const r = await GK.llm.group({
         members: group.map((g) => ({ id: g.id, name: nameShown(g) === '???' ? `${g.name} (the player doesn't know their name yet)` : g.name, persona: persona(g) })),
-        setting: `${ST.when()} at ${ST.spot}${GK.events ? GK.events.weatherText() : ''}. The player is ${pn}, a foreign transfer student (first year, class ${ST.YOUR_CLASS}) on Seirin High's basketball club. ${GK.rep.describe()}${GK.events ? GK.events.ctxFor(group) : ''}${known.length ? ' Rumors these people know: ' + known.join('; ') + '.' : ''}${near.length ? ' NEARBY (could join): ' + near.map((p) => `${p.id} = ${nameShown(p) === '???' ? 'someone (' + subOf(p) + ')' : p.name}`).join(', ') + '.' : ''}${combat ? '\nCOMBAT (this turn): ' + combat : F.inFight(c) ? '\nA FIGHT is going on right now.' : ''}`,
+        scope: group.some(GK.minds.schoolSide) ? 'school' : 'town',
+        setting: `${ST.when()} at ${ST.spot}${GK.events ? GK.events.weatherText() : ''}. ${group.some(GK.minds.schoolSide) ? `The player is ${pn}, a foreign transfer student (first year, class ${ST.YOUR_CLASS}) on Seirin High's basketball club. ${GK.rep.describe()}` : `The player (${pn}) is a teenager who is obviously a foreigner, in ${ST.atSchool && ST.atSchool(ST.me.map) ? 'a Seirin uniform' : 'everyday clothes'}. These people are NOT from the player's school: they have never heard of them and know nothing about their reputation or school rumours, except what is in their own card.`}${GK.events ? GK.events.ctxFor(group) : ''}${known.length ? ' Rumors these people know: ' + known.join('; ') + '.' : ''}${near.length ? ' NEARBY (could join): ' + near.map((p) => `${p.id} = ${nameShown(p) === '???' ? 'someone (' + subOf(p) + ')' : p.name}`).join(', ') + '.' : ''}${combat ? '\nCOMBAT (this turn): ' + combat : F.inFight(c) ? '\nA FIGHT is going on right now.' : ''}`,
         context: RULES(), history: c.lines.slice(-14).map((l) => ({ who: l.who === 'player' ? pn : l.who === 'narrator' ? 'Narrator' : (BY[l.who] || {}).name || l.who, text: l.text })), text, to,
         maxWords: 34, extra: `Places for "drag": ${PLACES.join(', ')}. Use "play" only when someone actually agrees to a game right now.`, keys: KEYS, maxTokens: 700,
       });
@@ -664,6 +694,9 @@
     const ids = group.map((g) => g.id), F = GK.fight, me = ST.me;
     const inG = (id) => ids.includes(id);
     for (const id in d.bond || {}) if (inG(id)) PP.bond(id, Number(d.bond[id]) || 0);
+    (Array.isArray(d.introduce) ? d.introduce : []).forEach((id) => { if (inG(id)) PP.learnName(BY[id]); });
+    (Array.isArray(d.watch) ? d.watch : []).forEach((id) => { if (inG(id) && !['seirin', 'staff'].includes(BY[id].kind)) { ensure(BY[id]).watch = PP.gameDay(); GK.chat.narrate(`📣 ${nameShown(BY[id]) === '???' ? 'They' : BY[id].given}'ll come watch your game (${PP.gameDayText()}).`); PP.memory(id, `Promised ${S.name} I'd come watch their game ${PP.gameDayText()}.`, 2); } });
+    (Array.isArray(d.learned_name) ? d.learned_name : []).forEach((id) => { if (inG(id)) ensure(BY[id]).knowsMe = true; });
     for (const id in d.mood || {}) if (inG(id)) ensure(BY[id]).mood = String(d.mood[id]).slice(0, 24);
     for (const id in d.memory || {}) if (inG(id)) PP.memory(id, d.memory[id], 2);
     for (const id in d.label || {}) if (inG(id) && d.label[id]) ensure(BY[id]).label = String(d.label[id]).slice(0, 30);
@@ -676,12 +709,12 @@
     if (d.hurt_player) { GK.fight.setHp(GK.fight.hp() - GK.clamp(+d.hurt_player || 0, 0, 30)); GK.emit('shake', 4); }
     for (const id in d.follow || {}) if (inG(id)) { const p = BY[id], v = d.follow[id]; if (v === 'start' && !p.follow) startFollow(p, p.sit && /class/.test(ST.period(S.t, ST.wd(S.day)))); else if (v === 'after') { p.followAfter = true; GK.chat.narrate(`${p.given} will come with you after this period.`); } else if (v === 'stop' && p.follow) stopFollow(p); }
     (Array.isArray(d.join) ? d.join : []).slice(0, 2).forEach((id) => { const p = BY[id]; if (p && !inG(id) && p.map === me.map && !p.dog) { group.push(p); ensure(p); p.inTalk = true; ctl.addMember(PP.member(p), 'walks over'); } });
-    (Array.isArray(d.leave) ? d.leave : []).forEach((id) => { if (inG(id) && c.members.length > 1) setTimeout(() => { const p = BY[id]; if (p) { p.inTalk = false; if (p.follow) stopFollow(p); } ctl.removeMember(id, 'walks off'); const i = group.indexOf(BY[id]); if (i >= 0) group.splice(i, 1); }, 1200); else if (inG(id)) setTimeout(() => ctl.close(), 1600); });
+    (Array.isArray(d.leave) ? d.leave : []).forEach((id) => { if (inG(id) && c.members.length > 1) setTimeout(() => { const p = BY[id]; if (p) { p.inTalk = false; if (p.follow) stopFollow(p); } ctl.removeMember(id, 'walks off'); const i = group.indexOf(BY[id]); if (i >= 0) group.splice(i, 1); }, 1200); else if (inG(id)) ctl.closeSoon(900); });
     const fightWith = d.fight && BY[d.fight.with];
     if (fightWith && inG(fightWith.id) && !F.inFight(c)) startFight(group, [fightWith], c, 'npc');
     if (d.drag && BY[d.drag.by] && inG(d.drag.by)) setTimeout(() => dragTo(BY[d.drag.by], String(d.drag.to || '')), 1400);
     if (d.practice && group.some((g) => g.id === 'riko') && ST.canStartPractice && ST.canStartPractice()) setTimeout(() => { GK.chat.close(); ST.training(); }, 1800);
-    (Array.isArray(d.flee) ? d.flee : []).forEach((id) => { const p = BY[id]; if (p && inG(id)) setTimeout(() => { if (c.members.length > 1) { ctl.removeMember(id, 'runs off'); const i = group.indexOf(p); if (i >= 0) group.splice(i, 1); } p.inTalk = false; PP.runAway(p); if (!group.length) ctl.close(); }, 900); });
+    (Array.isArray(d.flee) ? d.flee : []).forEach((id) => { const p = BY[id]; if (p && inG(id)) setTimeout(() => { if (c.members.length > 1) { ctl.removeMember(id, 'runs off'); const i = group.indexOf(p); if (i >= 0) group.splice(i, 1); } p.inTalk = false; PP.runAway(p); if (!group.length) ctl.closeSoon(500); }, 900); });
     if (d.police) setTimeout(() => { GK.chat.narrate(ST.atSchool(me.map) ? '📣 "WHAT is going on here?!" — a teacher comes running.' : '🚓 A whistle — two officers from the koban come running.'); GK.events && GK.events.police(group); }, 1000);
     (Array.isArray(d.skip) ? d.skip : []).forEach((id) => { const p = BY[id]; if (p && inG(id)) { p.skipDay = S.day; PP.memory(id, `Skipped class with ${S.name}.`, 1); } });
     if (d.meet && BY[d.meet.id] && inG(d.meet.id) && d.meet.place) { const m = /(\d{1,2}):(\d{2})/.exec(d.meet.at || ''); const tt = m ? +m[1] * 60 + +m[2] : S.t + 60; if (tt > S.t) { BY[d.meet.id].meet = { day: S.day, t: tt, place: String(d.meet.place) }; GK.chat.narrate(`📅 ${BY[d.meet.id].given}: ${d.meet.place}, ${ST.clock(tt)}`); } }
@@ -695,7 +728,11 @@
     if (F.inFight(c)) say = has(target, 'mute') ? '*shoves you back*' : GK.pick(['Gah—!', 'You\'ll pay for that!', 'Stop it!', '*staggers*', 'Is that all?']);
     else if (!text) say = Math.random() < 0.5 ? null : has(target, 'mute') ? '*looks at you*' : GK.pick(['…', 'So…', 'Anyway.', 'Did you need something?']);
     else if (/shut up|stupid|idiot|ugly|loser|die|hate|fuck|bitch/.test(low)) { PP.bond(target.id, -4); GK.rep.add(-1, 'mouthed off at ' + target.given, 'rude'); say = has(target, 'hotheaded') ? 'Say that again. I dare you.' : has(target, 'mute') ? '*frowns and turns away*' : GK.pick(['…wow. Okay.', 'Rude.', 'Excuse me?!']); if (has(target, 'hotheaded') && Math.random() < 0.4) { startFight(group, [target], c, 'npc'); say = 'That\'s it.'; } }
-    else if (/(1.?on.?1|one.?on.?one|play|game|ball|shoot around|pickup)/.test(low) && !target.dog) {
+    else if ((/(watch|see|come to|cheer).{0,30}(game|match)/.test(low) || /(game|match).{0,70}(come|watch|cheer)/.test(low)) && !target.dog && !['seirin', 'staff'].includes(target.kind)) {
+      const st = ensure(target), yes = st.bond >= 4 || has(target, 'kind') || has(target, 'extrovert') || ['cheerful', 'sporty', 'gossip', 'airhead', 'dramatic'].includes(target.tone) || target.baller || (st.bond > -5 && Math.random() < 0.35);
+      if (yes) { st.watch = PP.gameDay(); say = has(target, 'mute') ? '*nods and gives a thumbs up*' : GK.pick([`A game? Sure, I'll come ${PP.gameDayText()}!`, 'Hmm… okay, I\'ll come cheer. You better win.', 'Ooh, I\'ve never watched a basketball game live. I\'m in!', 'Fine, fine. I\'ll be there.']); GK.chat.narrate(`📣 ${target.given} will come watch your game (${PP.gameDayText()}).`); PP.memory(target.id, `Promised ${S.name} I'd come watch their game ${PP.gameDayText()}.`, 2); }
+      else say = has(target, 'mute') ? '*shakes his head*' : GK.pick(['Sorry, I\'m busy on Sunday.', 'Basketball? Nah, not really my thing.', 'Maybe next time.', 'I… don\'t really know you that well.']);
+    } else if (/(1.?on.?1|one.?on.?one|play|game|ball|shoot around|pickup)/.test(low) && !target.dog) {
       const st = ensure(target), yes = target.kind !== 'clerk' && (has(target, 'competitive') || has(target, 'rival') || st.bond > 5 || target.kind === 'seirin') && st.bond > -20;
       say = yes ? (has(target, 'mute') ? '*grins and picks up a ball*' : GK.pick(['Heh. You\'re on.', 'Alright, let\'s see what you got.', 'Sure, one game.'])) : (has(target, 'mute') ? '*shakes his head*' : GK.pick(['Not now.', 'Maybe another time.', 'I\'m busy.']));
       if (yes) setTimeout(() => { GK.chat.close(); PP.pickup([target], '1v1'); }, 1500);
@@ -707,8 +744,9 @@
       else if (inClass && !skipper) { say = has(target, 'mute') ? '*points at the clock, then at you* (after class)' : GK.pick(['Shh— after class, okay? Wait for me.', 'We\'re in class! At the break, I\'ll come.', 'After the bell. Promise.']); target.followAfter = true; }
       else { say = inClass ? GK.pick(['Heh, skipping? …I\'m in.', 'Finally, an excuse to get out of here.']) : has(target, 'mute') ? '*nods and follows*' : GK.pick(['Sure, where to?', 'Okay, I\'ve got time.', 'Lead the way.']); startFollow(target, inClass); }
     } else if (/thank|cool|nice|cute|awesome|great|sorry|please|good game|gg/.test(low)) { PP.bond(target.id, 1.5); say = has(target, 'mute') ? '*smiles*' : has(target, 'tsundere') ? 'I-it\'s not like I care what you think.' : GK.pick(['Heh, thanks.', 'Really? …thanks.', 'Hahaha, you\'re alright.']); }
-    else if (/name/.test(low)) say = target.dog ? 'Wan!' : has(target, 'mute') ? '*writes his name on your hand*' : `It's ${target.name}.`;
+    else if (/name/.test(low)) { say = target.dog ? 'Wan!' : has(target, 'mute') ? '*writes his name on your hand*' : GK.pick([`${target.family}. ${target.family} ${target.given}.`, `Oh— ${target.family}. Nice to meet you.`, `…${target.family}. Why?`, `It's ${target.family}!`]); if (!target.dog) PP.learnName(target); if (/my name|i'?m |call me/.test(low)) ensure(target).knowsMe = true; }
     else if (/stop following|go home|leave me/.test(low) && target.follow) { stopFollow(target); say = 'Okay, see you.'; }
+    else if (GK.minds.card(target) && Math.random() < 0.45) say = GK.minds.smalltalk(target, S);
     else say = target.dog ? GK.pick(['Wan!', '*wags*', 'Wan wan!']) : has(target, 'mute') ? GK.pick(['*nods*', '*shrugs*', '*smiles warmly*']) : has(target, 'puns') && Math.random() < 0.4 ? GK.pick(PUNS) : GK.pick({ hothead: ['Hah?', 'Whatever.', 'You talk a lot.'], quiet: ['…I see.', 'Mm.'], captain: ['Got it.', 'Okay.', 'Focus.'], rookie: ['Haha, yeah!', 'Really?!'], giant: ['Hahaha, is that so?', 'Hmm, I wonder.'], cold: ['…', 'Sure.'] }[target.d.lines] || ['Hahaha, really?', 'Huh, I see.', 'Mm, yeah.', 'Is that so?']);
     if (text && !/shut up|stupid|idiot/.test(low)) PP.bond(target.id, 0.3);
     return { lines: say ? [{ who: target.id, say }] : [], after: () => { if (F.inFight(c)) F.afterTurn(c); } };
@@ -805,8 +843,30 @@
     if (Math.random() < 0.004) bubble(p, GK.pick(['Hah… hah…', 'Lap… forty…', 'Kagami, slow down…', '*wheeze*', 'Why us…']), 2);
   }
   PP.atPractice = function () { for (const p of PP.team().concat(BY.riko ? [BY.riko] : [])) { const g = PP.plan(p); if (!g.hidden && g.map === 'gym') { place(p, g); p.planKey = keyOf(g); } } };
+  // ---- spectators: the next game day, who comes to watch, and what they take home
+  PP.gameDay = () => { const wd = ST.wd(S.day); let d = S.day + ((6 - wd + 7) % 7); if (d === S.day && ((S.done[S.day] || {}).game || S.t > 12 * 60)) d += 7; return d; };
+  PP.gameDayText = () => { const d = PP.gameDay() - S.day; return d === 0 ? 'today' : d === 1 ? 'tomorrow (Sunday)' : 'on Sunday'; };
+  PP.fansFor = function (o) {
+    const playing = new Set([].concat(o.mine || [], o.theirs || [])), out = [], add = (p) => { if (p && !playing.has(p.id) && !p.dog && !out.includes(p) && p.kind !== 'clerk') out.push(p); };
+    if (o.kind === 'game') {
+      for (const id in S.ppl) { const st = S.ppl[id]; if (st.watch === S.day && BY[id] && st.bond > -20 && Math.random() < 0.88) add(BY[id]); else if (st.watch === S.day && BY[id]) { PP.memory(id, `Couldn't make it to ${S.name}'s game in the end.`, 1); st.watchMiss = S.day; } }
+      const away = o.court === 'away', pool = LIST.filter((p) => p.kind === 'student' && !p.gang && (p.baller || p.tone === 'sporty' || p.tone === 'gossip' || has(p, 'competitive')));
+      for (let i = 0, n = away ? 1 + Math.floor(Math.random() * 2) : 3 + Math.floor(Math.random() * 4); i < n && pool.length; i++) add(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+    } else {
+      LIST.filter((p) => p.map === ST.me.map && !p.inTalk && Math.hypot(p.x - ST.me.x, p.y - ST.me.y) < 11).slice(0, 6).forEach(add);
+    }
+    S.pendingMatch = Object.assign(S.pendingMatch || {}, { fans: out.map((p) => p.id) });
+    return out.map((p) => ({ id: 'fan_' + p.id, pid: p.id, name: p.name, look: PP.lookNow(p) }));
+  };
   PP.afterGame = function (m, pm, win) {
     const u = m.user && m.user.st, ids = (pm.mine || []).concat(pm.theirs || []);
+    if ((pm.fans || []).length) {
+      const T = m.teams, score = `${T[0].score}-${T[1].score}`, what = pm.kind === 'game' ? `Seirin's practice game vs ${pm.oppName}` : 'a pickup game';
+      const line = `${what}: ${win ? 'won' : 'lost'} ${score}${u ? `; the foreign kid (${S.name}) had ${u.pts} pts${u.ast >= 3 ? ', ' + u.ast + ' assists' : ''}` : ''}`;
+      for (const id of pm.fans) { const p = BY[id]; if (!p) continue; p.watched = line; const st = PP.st(id); if (!st || !st.met) continue; const invited = st.watch === S.day; PP.memory(id, `Watched ${line}.${invited ? ' (They invited me.)' : ''}`, 2); if (invited) PP.bond(id, (win ? 2 : 1) + (u && u.pts >= 10 ? 1 : 0)); st.watch = null; }
+      S.rumors.push({ text: `${win ? 'Seirin won' : 'Seirin lost'} ${what.replace("Seirin's ", '')} ${score}${u && u.pts >= 8 ? ` — the gaijin transfer student scored ${u.pts}` : ''}`, day: S.day, heat: 1 + pm.fans.length * 0.25, known: pm.fans.slice() });
+      if (S.rumors.length > 50) S.rumors.shift();
+    }
     for (const p of m.players.concat(m.teams[0].bench, m.teams[1].bench)) {
       if (p.user || !BY[p.id.replace(/_2$/, '')]) continue;
       const id = p.id.replace(/_2$/, ''), mate = p.team === m.teams[0];
@@ -864,5 +924,7 @@
       back: () => { PP.journal(); } });
   };
   // the phone: in the story your contacts are only the people who gave you their number
+  // texting stays with them (they know it was over the phone)
+  PP.textMemory = function (id, mine, theirs, mem) { if (!BY[id]) return; PP.memory(id, `Texted with ${S.name} (over the phone): they wrote "${String(mine).slice(0, 70)}"${theirs ? `, I replied "${String(theirs).slice(0, 60)}"` : ''}.`, 1); if (mem) PP.memory(id, '(texting) ' + mem, 2); };
   PP.contacts = () => Object.keys(S.ppl).filter((id) => S.ppl[id].num && BY[id]).map((id) => { const p = BY[id]; return Object.assign(PP.member(p), { persona: persona(p) + ` They are texting with the player (${ST.when()}).` }); });
 })(window.GK);

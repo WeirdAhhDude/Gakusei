@@ -18,6 +18,7 @@
     $('#btnBench').onclick = () => H.coach(); $('#btnBench').style.display = 'none'; // the bench is a place now: walk there (Ⓐ)
     $('#btnZone').onclick = () => { GK.zoneForce(); };
     $('#btnSP').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); const u = GK.match && GK.match.user; if (u) GK.sp.use(u); });
+    $('#btnSP2').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); const u = GK.match && GK.match.user; if (u) GK.sp.use2(u); });
     $('#btnPause').onclick = () => H.pause();
     $('#btnTO').onclick = () => { const m = GK.match; if (m && m.ref.requestTimeout(0)) H.toast(m.phase === 'timeout' ? 'Timeout!' : 'Timeout called'); };
     GK.on('banner', H.banner);
@@ -70,6 +71,8 @@
       const spk = GK.sp.of(u), spb = $('#btnSP');
       spb.style.display = spk ? '' : 'none';
       if (spk) { const s = GK.SP[spk]; spb.style.setProperty('--c', s.col); const sm = spb.querySelector('small'); if (sm.dataset.k !== spk) { sm.dataset.k = spk; sm.textContent = s.name.split(' ')[0]; } spb.classList.toggle('on', GK.sp.has(u, spk) || u.spArm === spk); spb.classList.toggle('zone', u.zoneT > 0); spb.classList.toggle('alt', !!(u.spAlt && u.spOn === 'mirror')); cdSet('#btnSP', u.spAlt && u.spOn === 'mirror' && !u.spAltUsed ? 0 : u.spCd || 0); }
+      { const k2 = GK.sp.of2 && GK.sp.of2(u), b2 = $('#btnSP2'); b2.style.display = k2 ? '' : 'none';
+        if (k2) { const s = GK.SP[k2], alt = u.sp2Alt === k2 && !u.sp2AltUsed && u.sp2AltT > 0; b2.style.setProperty('--c', s.col); const sm = b2.querySelector('small'); if (sm.dataset.k !== k2) { sm.dataset.k = k2; sm.textContent = s.name.split(/[ &']/)[0]; } b2.classList.toggle('on', u.sp2On === k2); b2.classList.toggle('zone', u.zoneT > 0); b2.classList.toggle('alt', alt); cdSet('#btnSP2', alt ? 0 : u.sp2Cd || 0); } }
       const dribCd = role.sec === 'DRIBBLE' ? Math.max(0, u.invCdFor() - (m.time - u.invAt)) : 0;
       cdSet('#btnSec', role.sec === 'STEAL' ? u.stealCd : dribCd, role.sec === 'DRIBBLE');
       GK.input.markers();

@@ -73,16 +73,17 @@
     const inbox = GK.store.get('inbox', []); inbox.forEach((x) => { if (x.from === id) x.read = true; }); GK.store.set('inbox', inbox); PH.updateBadge();
     const hist = PH.thread(id).slice(-14).map((m) => ({ from: m.from === 'me' ? 'me' : 'them', text: m.text }));
     GK.chat.open({
-      members: [c], phone: true, history: hist, freeze: true, placeholder: `Text ${c.name}…`, logTitle: '📱 Texting ' + c.name,
+      members: [c], phone: true, history: hist, freeze: true, placeholder: `Text ${c.name}… (*sends a photo*)`, logTitle: '📱 Texting ' + c.name,
       onSend: async (text, to, ctl) => {
         PH.log(id, 'me', text);
-        let lines = null;
+        let lines = null, mem = null;
         if (GK.llm.on('aiPhone')) {
-          const r = await GK.llm.group({ members: [{ id, name: c.name, persona: c.persona }], setting: `A text-message conversation on the phone (they're not together). ${GK.story && GK.story.on ? 'It\'s ' + GK.story.when() + '.' : GK.school && GK.school.on ? 'It\'s ' + GK.school.clockText() + '.' : ''} Write like a real teenager texts: short, casual, maybe no capitals.`, context: 'Earlier texts in this thread:\n' + PH.thread(id).slice(-12).map((m) => (m.from === 'me' ? GK.llm.playerName() : c.name) + ': ' + m.text).join('\n'), text, maxWords: 30 });
-          if (r) lines = r.lines.length ? r.lines : [{ who: id, say: '…' }];
+          const r = await GK.llm.group({ members: [{ id, name: c.name, persona: c.persona }], setting: `A TEXT-MESSAGE conversation on the phone — they are NOT together and can't see, hear or touch each other; ${c.name} knows they're texting. ${GK.story && GK.story.on ? 'It\'s ' + GK.story.when() + '.' : GK.school && GK.school.on ? 'It\'s ' + GK.school.clockText() + '.' : ''} Write like a real teenager texts: short, casual, maybe no capitals, sometimes two quick texts in a row. In texts, *asterisks* mean something sent through the phone (a photo, a selfie, a sticker, a voice message, a link, a location) — when the player sends one, react as if you saw/heard it as described; you can send them too ("*sends a photo of the ramen*"). Plans made here are real (they'll remember them).`, context: 'Earlier texts in this thread:\n' + PH.thread(id).slice(-12).map((m) => (m.from === 'me' ? GK.llm.playerName() : c.name) + ': ' + m.text).join('\n'), text, maxWords: 30, keys: `, "memory": {"${id}": "first-person note worth remembering from this texting, or empty"}`, scope: GK.minds && GK.story && GK.story.on && GK.people.get(id) && !GK.minds.schoolSide(GK.people.get(id)) ? 'town' : 'school' });
+          if (r) { lines = r.lines.length ? r.lines : [{ who: id, say: '…' }]; mem = r.data && r.data.memory && r.data.memory[id]; }
         }
-        if (!lines) lines = Math.random() < 0.15 ? [] : [{ who: id, say: GK.pick(OFF.reply) }];
+        if (!lines) lines = Math.random() < 0.15 ? [] : [{ who: id, say: /\*[^*]*(photo|pic|selfie|picture|image|video)[^*]*\*/i.test(text) ? GK.pick(['lol nice pic', 'wait what am I looking at 😂', 'ooh', 'haha okay that\'s good', 'send more']) : /\*[^*]*(sticker|emoji)[^*]*\*/i.test(text) ? GK.pick(['lmao', '😂', '*sends a sticker back*']) : GK.pick(OFF.reply) }];
         lines.forEach((l) => PH.log(id, 'them', l.say));
+        if (GK.story && GK.story.on && GK.people && GK.people.textMemory) GK.people.textMemory(id, text, lines.map((l) => l.say).join(' / '), mem);
         return { lines };
       },
     });
