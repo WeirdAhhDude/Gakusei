@@ -386,7 +386,8 @@
     b.spots.push({ name: 'Park court', type: 'court', street: true, x0: 116, y0: 153, x1: 152, y1: 176 });
     b.fill(118, 202, 152, 232, T.water); b.fill(114, 198, 156, 202, T.path);
     b.fill(184, 152, 222, 190, T.dirt); b.building(190, 154, 214, 168, { name: 'Shrine', roof: '#8a2a2a', front: '#c8a070', sign: '神社', kind: 'shrine' });
-    b.put('torii', 199.5, 186, 5, 1.2, { solid: false, keep: true }); b.put('lantern', 194, 176, 0.8, 0.8); b.put('lantern', 209, 176, 0.8, 0.8); b.put('saisen', 200, 170, 4, 1); b.area('Shrine', 184, 150, 226, 192);
+    b.put('torii', 199.5, 186, 5, 1.2, { solid: false, keep: true });
+    [['たこ焼き', 'takoyaki'], ['焼きそば', 'yakisoba'], ['金魚すくい', 'goldfish'], ['わたあめ', 'candy'], ['射的', 'shoot'], ['かき氷', 'kakigori']].forEach(([txt, k], i) => b.put('yatai', i < 3 ? 186 : 210.5, 172 + (i % 3) * 5, 3.4, 1.8, { text: txt, stall: k, keep: true })); b.put('lantern', 194, 176, 0.8, 0.8); b.put('lantern', 209, 176, 0.8, 0.8); b.put('saisen', 200, 170, 4, 1); b.area('Shrine', 184, 150, 226, 192);
     for (let i = 0; i < 52; i++) { const x = 107 + ((i * 37) % 117), y = 151 + ((i * 53) % 92); if (b.at(x, y) === T.grass && b.at(x + 1, y) === T.grass && b.at(x, y + 1) === T.grass) b.put('tree', x, y, 1, 1, { tall: true, pink: i % 4 === 0 }); }
     [[122, 190], [142, 190], [172, 197], [192, 197], [128, 236], [178, 236]].forEach(([x, y]) => b.put('bench', x, y, 2, 0.6));
     // r4: houses, the HOSPITAL, apartments
@@ -630,6 +631,7 @@
       case 'lantern': rr(x, X, Y, w, h, '#a8a8a0'); x.fillStyle = '#ffe8a0'; x.fillRect(X + 4, Y + 3, w - 8, 4); break;
       case 'saisen': rr(x, X, Y, w, h, '#6a4020'); x.fillStyle = '#e8c040'; x.fillRect(X + 4, Y + 3, w - 8, 2); break;
       case 'lamp': x.fillStyle = '#4a4a52'; x.fillRect(X + 2, Y - 22, 2, 26); x.fillStyle = '#f4f0d0'; x.fillRect(X, Y - 24, 6, 3); break;
+      case 'yatai': { rr(x, X, Y + 6, w, h - 6, '#a87848'); for (let k = 0; k < w; k += 6) { x.fillStyle = (k / 6) % 2 ? '#f4f4f4' : '#c8202c'; x.fillRect(X + k, Y, 6, 8); } x.font = 'bold 7px "Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fff8e0'; x.fillRect(X + 4, Y + 10, w - 8, 9); x.fillStyle = '#1a1a1a'; x.fillText(o.text || '', X + w / 2, Y + 15); x.fillStyle = '#d82a2a'; x.fillRect(X - 3, Y + 2, 4, 6); x.fillRect(X + w - 1, Y + 2, 4, 6); break; }
       case 'pole': x.fillStyle = '#8a8478'; x.fillRect(X + 2, Y - 40, 3, 44); x.fillStyle = '#6a6458'; x.fillRect(X - 4, Y - 36, 15, 2); x.fillRect(X - 2, Y - 30, 11, 2); x.fillStyle = '#5a5e62'; x.fillRect(X + 5, Y - 26, 5, 6); x.fillStyle = '#e8d040'; x.fillRect(X + 2, Y - 6, 3, 1); x.fillStyle = '#1a1a1a'; x.fillRect(X + 2, Y - 5, 3, 1); break;
       case 'scramble': { // diagonal zebras across the intersection + the usual ones around it
         x.save(); x.beginPath(); x.rect(X, Y, w, h); x.clip(); x.strokeStyle = 'rgba(240,240,240,0.85)'; x.lineWidth = 5; x.setLineDash([4, 5]);
@@ -724,24 +726,35 @@
         c.honkT = Math.max(0, (c.honkT || 0) - dt);
         c.v += GK.clamp(want - c.v, -9 * dt, 3 * dt);
         c.s += c.v * dt * L.dir;
+        if (c.ttl != null) { c.ttl -= dt; if (c.ttl <= 0) c.dead = true; }
         if (L.dir > 0 && c.s > L.b + 4) c.s = L.a - 4; if (L.dir < 0 && c.s < L.a - 4) c.s = L.b + 4;
       }
     }
+    if (TR.cars.some((c) => c.dead)) TR.cars = TR.cars.filter((c) => !c.dead);
     // the train: every so often, a long silver-and-green one
     if (TR.train) { TR.train.x += TR.train.v * dt; if (TR.train.x < -120 || TR.train.x > 440) TR.train = null; }
     else if ((TR.trainT -= dt) <= 0) { TR.trainT = GK.rand(25, 60); const dir = Math.random() < 0.5 ? 1 : -1; TR.train = { x: dir > 0 ? -100 : 420, v: dir * 22, y: dir > 0 ? 7.2 : 10.2, n: 6 }; }
+  };
+  TR.convoy = function (me) {
+    TR.init();
+    let best = null, bd = 1e9; for (const L of TR.lanes) { const d = L.h ? Math.abs(me.y - L.c) + (me.x < L.a || me.x > L.b ? 99 : 0) : Math.abs(me.x - L.c) + (me.y < L.a || me.y > L.b ? 99 : 0); if (d < bd) { bd = d; best = L; } }
+    if (!best || bd > 30) return false;
+    const pos = best.h ? me.x : me.y;
+    for (let i = 0; i < 6; i++) TR.cars.push({ L: best, s: pos - best.dir * (40 + i * 5), v: 15, vmax: 16, type: 'boso', len: 2, col: ['#c8202c', '#7a3aff', '#e8b830', '#f4f4f4', '#3ae8ff', '#ff5a9a'][i], ttl: 14 });
+    return true;
   };
   TR.draw = function (x, m, cx, cy, BW, BH, night) {
     if (m.id !== 'town') return;
     TR.init();
     for (const c of TR.cars) {
       const P = carXY(c), X = P.x * PS - cx, Y = P.y * PS - cy; if (X < -160 || X > BW + 160 || Y < -160 || Y > BH + 160) continue;
-      const hz = c.L.h, Lw = c.len * PS, Wd = (c.type === 'bike' ? 0.7 : c.type === 'bus' || c.type === 'truck' ? 2.3 : 1.75) * PS, w = hz ? Lw : Wd, h = hz ? Wd : Lw, X0 = Math.round(X - w / 2), Y0 = Math.round(Y - h / 2);
+      const hz = c.L.h, Lw = c.len * PS, Wd = (c.type === 'bike' || c.type === 'boso' ? 0.7 : c.type === 'bus' || c.type === 'truck' ? 2.3 : 1.75) * PS, w = hz ? Lw : Wd, h = hz ? Wd : Lw, X0 = Math.round(X - w / 2), Y0 = Math.round(Y - h / 2);
       x.fillStyle = 'rgba(0,0,0,0.3)'; x.fillRect(X0 + 2, Y0 + 3, w, h);
       x.fillStyle = '#15151a'; x.fillRect(X0 - 1, Y0 - 1, w + 2, h + 2); x.fillStyle = c.col; x.fillRect(X0, Y0, w, h);
       const f = c.L.dir; // windscreens toward the front
       x.fillStyle = 'rgba(40,60,85,0.8)';
-      if (c.type === 'bike') { x.fillStyle = '#e8e4dc'; x.fillRect(X0 + (hz ? w / 2 - 2 : 1), Y0 + (hz ? 1 : h / 2 - 2), 4, 4); }
+      if (c.type === 'boso') { x.fillStyle = '#16161c'; x.fillRect(X0 + (hz ? w / 2 - 3 : 0), Y0 + (hz ? 0 : h / 2 - 3), 6, 6); x.fillStyle = '#f4f4f4'; x.font = 'bold 7px sans-serif'; x.textAlign = 'center'; x.fillText('パラリラ♪', X, Y0 - 6); }
+      else if (c.type === 'bike') { x.fillStyle = '#e8e4dc'; x.fillRect(X0 + (hz ? w / 2 - 2 : 1), Y0 + (hz ? 1 : h / 2 - 2), 4, 4); }
       else if (hz) { x.fillRect(f > 0 ? X0 + w - 18 : X0 + 6, Y0 + 3, 12, h - 6); if (c.type === 'car' || c.type === 'taxi') x.fillRect(f > 0 ? X0 + 6 : X0 + w - 14, Y0 + 3, 8, h - 6); if (c.type === 'bus') for (let k = 8; k < w - 20; k += 14) { x.fillStyle = 'rgba(200,230,255,0.6)'; x.fillRect(X0 + k, Y0 + 2, 10, 3); x.fillRect(X0 + k, Y0 + h - 5, 10, 3); } }
       else { x.fillRect(X0 + 3, f > 0 ? Y0 + h - 18 : Y0 + 6, w - 6, 12); if (c.type === 'car' || c.type === 'taxi') x.fillRect(X0 + 3, f > 0 ? Y0 + 6 : Y0 + h - 14, w - 6, 8); }
       if (c.type === 'taxi') { x.fillStyle = '#c8202c'; x.fillRect(Math.round(X) - 3, Math.round(Y) - 2, 6, 4); }

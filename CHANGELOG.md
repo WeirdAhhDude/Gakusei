@@ -1,5 +1,75 @@
 # Changelog
 
+## 0.7.0: SP moves, tournaments, a living Tokyo, events and delinquents
+
+### Matches
+
+- **SP moves (10):** Direct Pass, No-Fly Zone, Mirror Match, Logo Launch, Formless Shot, Ankle Breaker, Meteor Jam, Brick Wall & Roll, Full-Court Press, Tip-Out Frenzy.
+  - Each has its own cooldown (30 s to 1 min) and a cinematic cut-in.
+  - In the Zone they're much stronger and recharge twice as fast.
+  - Pick yours in Customize; the AI players use theirs.
+- **Playstyles go deeper:** Kuroko (Phantom) never dribbles, he moves the ball; passers pass more, ball-hogs less.
+- **Opinions depend on the character:** win-first and kind players (most of Seirin, Kiyoshi) barely let feelings or reputation change who they pass to; selfish ones (Tōō) do. Nothing is hardcoded per name: it comes from traits and presets.
+- **Asking for the ball** (or several players feeding you in the Zone) is a request, not an order. Teammates can say no.
+- **The Zone:**
+  - Triggers only count after your adrenaline is full.
+  - It drains a little less second breath.
+  - Adrenaline drops to 30% when it ends.
+- **Riko knows her bench** (who's on the floor, who's tired, fouled or hurt) and can sub people in when you ask.
+- **More action codes** the AI can use in a conversation: face-guard someone, post up, set a screen, use your SP now, call a timeout, sub someone in, foul on purpose, calm down, help defence.
+- **Grammar:** the log now says "You score", not "You scores".
+
+### Quick play
+
+- **🏆 Tournaments:** an 8-school knockout bracket (canon schools, Shōhoku as guests, random schools). You play your games; the others are simulated. Saved between sessions.
+- **Shōhoku** (Sakuragi, Rukawa, Akagi, Mitsui, Miyagi…) joins the team picker.
+- **Away games** are played in the host school's gym, in its colours.
+- Reputation never changes in quick play.
+
+### Story
+
+- **Crowds:**
+  - 160 students and 200 townsfolk.
+  - Tokyo streets stay busy wherever you walk (pedestrians, office workers, tourists, delivery riders, police, idol otaku…).
+  - Everyone walks about twice as fast, and so do you (walk 3.4 m/s, run 6.2 m/s).
+- **Tokyo:**
+  - Every empty lot became a narrow building with vertical neon signs (izakaya, karaoke, pachinko…).
+  - Paved streets, utility poles with their tangle of wires, a scramble crossing in front of the station, a big screen.
+  - Moving traffic that drives on the left and stops for you, trains on the line, a koban.
+- **School:**
+  - An **outdoor court** where casual players shoot around. Join them.
+  - A separate **cafeteria hall** (curry, udon, set meals).
+  - The old cafeteria is now the **school store** (bread).
+  - Seirin and Riko are visible around school: at the shoe lockers and courtyard in the morning, in the halls at the 10:20 break, at lunch, unless they're skipping.
+- **Other schools:** Kaijō, Shūtoku and Tōō buildings in town. Inside is their gym, with their floor and banner, and their team practising after school (Aomine mostly skips).
+- **Practice:**
+  - Starts only when everyone who's at school today is in the gym.
+  - You can talk to people until then.
+  - Ask Riko and she starts it early.
+  - 30 minutes after everyone's in, Riko loses it and starts it herself.
+  - Come more than 30 minutes late and the team is already running laps.
+  - Practice doesn't raise stats any more.
+- **Random events** (Mirehollow-style), around 20 kinds:
+  - The bread rush at the lunch bell.
+  - Delinquents shaking down a first-year, bullying in the halls.
+  - The Black Fang bōsōzoku gang stopping you at night (pay, play them for ¥3000, or run), gang fights by the river, a bōsōzoku convoy (パラリラ♪).
+  - A confession on the roof, or a letter in your shoe locker.
+  - Kise turning up at practice with his fan club, Momoi's visit, finding Nigō in a box at the gate.
+  - A fire drill, a pickpocket you can chase down, a cat stuck in a tree, street performers, a lost tourist, a grandma with heavy bags.
+  - Club recruitment week, the morning uniform check, fans once you're famous.
+  - Seirin's **"Monday, 8:40 on the rooftop"** declaration.
+  - Every other Saturday: a **shrine festival** (stalls, goldfish scooping, a shooting gallery, fireworks) or a **3-on-3 streetball tournament** at the riverside (¥10,000 prize).
+- **Weather:** rainy days (umbrellas, people head indoors, everyone hurries).
+- **Delinquents:**
+  - Seirin's behind-the-gym crew: Gōda the boss, Sabu, Tetsu, the sukeban Reiko and the errand boy Hirata. They skip class on the roof.
+  - The Black Fang own the streets at night.
+  - A new teacher, Kamiya-sensei, an ex-bōsōzoku who breaks fights up with a headlock.
+- **New story AI codes:** start practice, run off, call a teacher or the police, skip class together, meet later at a place and time, settle the situation.
+- **Fixes:**
+  - Conversations no longer close by themselves right after opening.
+  - Classmates asked to come along during class say "after class" (and catch up with you), or skip with you if that's who they are.
+  - The avatar editor's colour swatches no longer overlap.
+
 ## 0.6.0: Story mode, Seirin, the city, action codes
 
 ### Story mode (replaces the school)

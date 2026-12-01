@@ -219,7 +219,7 @@
   // school uniforms: a black gakuran (stand collar, gold buttons) or a black sailor top (white collar stripes, red scarf)
   const UNI = '#1d2029', UNI_D = '#14161d', UNI_O = '#08090c', UNI_L = '#2a2f3c';
   function torsoUni(L, view, h) {
-    const kind = L.outfit, key = 'u|' + [kind, L.skin, view, h].join('|');
+    const kind = L.outfit, key = 'u|' + [kind, L.skin, view, h, L.open ? L.shirt || '#c8202c' : ''].join('|');
     let c = cache.get(key); if (c) return c;
     let x; [c, x] = mk(16, h + 2);
     if (view === 'side') {
@@ -239,7 +239,9 @@
         px(x, 7, 5, 2, 2, '#d83a3a'); px(x, 6, 7, 1, 1, '#d83a3a'); px(x, 9, 7, 1, 1, '#d83a3a'); // the scarf
       } else { blob(x, [[1, 3, 12], [2, 3, 12], [3, 3, 12], [4, 3, 12]], UNI, '#e8e8ee'); px(x, 4, 4, 8, 1, '#e8e8ee'); px(x, 6, 1, 4, 1, L.skin); }
     } else {
-      if (view === 'front') {
+      if (view === 'front' && L.open) { // the delinquent way: jacket open over a loud shirt
+        px(x, 6, 1, 4, h, L.shirt || '#c8202c'); px(x, 6, 1, 4, 1, sh(L.shirt || '#c8202c', 0.7)); px(x, 5, 1, 1, h, UNI_O); px(x, 10, 1, 1, h, UNI_O); px(x, 7, 1, 2, 2, L.skin);
+      } else if (view === 'front') {
         px(x, 6, 1, 4, 2, UNI_O); px(x, 6, 1, 4, 1, '#d8d8e0');           // stand collar, a white line inside
         px(x, 8, 1, 1, h, UNI_D);
         for (let yy = 3; yy < h; yy += 2) px(x, 7, yy, 1, 1, '#e8c060');  // gold buttons
@@ -421,7 +423,7 @@
   // drawn small and shown huge (pixelated) — the same art as on the court, just up close
   S.bust = function (L0, outfit) {
     const L = Object.assign({}, L0); if (outfit) L.outfit = outfit; if (!L.key) S.lookKey(L);
-    const key = 'bust|' + L.key + '|' + (L.outfit || 'jersey') + '|' + (L.jersey || '') + (L.n || '') + '|' + (L.bulk || 0) + '|' + (L.h || 182);
+    const key = 'bust|' + L.key + '|' + (L.outfit || 'jersey') + '|' + (L.jersey || '') + (L.n || '') + '|' + (L.bulk || 0) + '|' + (L.h || 182) + (L.open ? '|o' + L.shirt : '');
     let c = cache.get(key); if (c) return c;
     const [tmp] = mk(S.CW, S.CH);
     const res = S.compose(tmp, Object.assign({}, L, { h: 182 }), { view: 'front', pose: 'idle', t: 0.4, phase: 0, stride: 0 });

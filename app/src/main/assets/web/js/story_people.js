@@ -28,6 +28,18 @@
   const STUDENT_TRAITS = ['gossip', 'introvert', 'extrovert', 'glutton', 'sleepy', 'late', 'prankster', 'kind', 'hotheaded', 'coward', 'tough', 'wary', 'oblivious', 'polite', 'clumsy', 'flirt', 'puns', 'nightowl', 'competitive', 'proud'];
   const CASUAL = [['#f4f4f4', '#2a6ae8'], ['#2a2a30', '#e8b830'], ['#c8202c', '#f4f4f4'], ['#3a6a4a', '#f4f4f4'], ['#e8e0d0', '#7a5a3a'], ['#6a7aa8', '#f4f4f4'], ['#f8a8c8', '#ffffff'], ['#5a5a62', '#c8c8c8'], ['#e8b830', '#2a2a30']];
 
+  const GANG = [
+    { id: 'goda', name: 'Ryūji Gōda', boss: true, cls: '3-C', traits: ['tough', 'proud', 'hotheaded'], shirt: '#c8202c', look: { skin: '#e8b48a', hair: '#e8c860', hairStyle: 'slick', h: 186 }, persona: 'Gōda Ryūji, third-year, boss of Seirin\'s delinquents ("the behind-the-gym crew"). Bleached pompadour, open gakuran over a red shirt. Proud, territorial, hates being looked down on; respects strength and guts, despises cowards. Extorts first-years, skips class, but has a code: he never hits girls and keeps his word. Secretly loved basketball in middle school.' },
+    { id: 'sabu', name: 'Saburō Kaneda', cls: '2-D', traits: ['hotheaded', 'prankster'], shirt: '#7a3a9a', look: { skin: '#f0c8a0', hair: '#b83a2a', hairStyle: 'mohawk', h: 176 }, persona: 'Kaneda "Sabu" Saburō, second-year delinquent, Gōda\'s loud right hand. Red mohawk, purple shirt. Picks fights to impress Gōda, laughs at everything, all bark at first.' },
+    { id: 'tetsu', name: 'Tetsuo Ishii', cls: '3-C', traits: ['tough', 'wary'], shirt: '#f4f4f4', look: { skin: '#d0966a', hair: '#151215', hairStyle: 'buzz', h: 183 }, persona: 'Ishii Tetsuo, third-year, the crew\'s silent muscle. Buzz cut, white shirt under the open jacket. Says little; when he moves, it\'s over.' },
+    { id: 'reiko', name: 'Reiko Kurosawa', fem: true, cls: '3-D', traits: ['cold', 'proud', 'tough'], look: { skin: '#f4d2b2', hair: '#c89a50', hairStyle: 'long', h: 165 }, persona: 'Kurosawa Reiko, third-year "sukeban" (delinquent girl boss) — long bleached hair, long skirt, razor tongue. Gōda\'s childhood friend and the only one who can shut him up. Protects the girls of the school from creeps.' },
+    { id: 'hirata', name: 'Mamoru Hirata', cls: '1-D', traits: ['coward', 'gossip'], shirt: '#e8b830', look: { skin: '#f8dcc0', hair: '#c89a50', hairStyle: 'spiky', h: 166 }, persona: 'Hirata Mamoru, first-year wannabe delinquent and the crew\'s errand boy. Badly bleached hair, yellow shirt. Acts tough behind Gōda, folds instantly alone. Knows every rumor.' },
+    { id: 'kiryu', name: 'Shinji Kiryū', boss: true, street: true, traits: ['tough', 'proud', 'hotheaded'], jacket: '#2a1a3a', trim: '#c8a8ff', look: { skin: '#e8b48a', hair: '#151215', hairStyle: 'slick', h: 184 }, persona: 'Kiryū Shinji, 19, leader of the Black Fang (黒牙), a bōsōzoku motorcycle gang. Long purple-black tokkōfuku coat with kanji, slicked-back hair. Calm and dangerous; loves his bike and his "brothers"; hates the police and rival gang Red Lotus. Respects people who don\'t flinch.' },
+    { id: 'gin', name: 'Ginji Sakuma', street: true, traits: ['hotheaded', 'competitive'], jacket: '#2a1a3a', trim: '#c8a8ff', look: { skin: '#f0c8a0', hair: '#d8d4cc', hairStyle: 'spiky', h: 178 }, persona: 'Sakuma "Gin" Ginji, Black Fang member with silver hair; used to play streetball, still talks trash on courts and bets money on games.' },
+    { id: 'taku', name: 'Takuya Mine', street: true, traits: ['prankster'], jacket: '#2a1a3a', trim: '#e8b830', look: { skin: '#e0a878', hair: '#e8c860', hairStyle: 'shaggy', h: 172 }, persona: 'Mine Takuya, Black Fang\'s joker; a dropout who hangs outside the konbini all night and harasses passers-by "for fun".' },
+    { id: 'oda', name: 'Daigo Oda', street: true, traits: ['tough'], jacket: '#2a1a3a', trim: '#c8202c', look: { skin: '#b87a52', hair: '#151215', hairStyle: 'buzz', h: 190 }, persona: 'Oda Daigo, Black Fang\'s giant. Slow to anger, terrifying once he is.' },
+  ];
+  PP.GANG = GANG;
   function lookOf(d, outfit) {
     const L = { skin: d.skin, hair: d.hair, hairStyle: d.hairStyle, eye: d.eye, glasses: d.glasses, band: d.band, fem: !!d.fem, outfit: outfit === undefined ? (d.fem ? 'sailor' : 'gakuran') : outfit, h: (d.r && d.r.height) || d.h || 175, bulk: d.r ? GK.bulkOf(d.r.strength) : 0 };
     return L;
@@ -47,6 +59,7 @@
     const R0 = GK.SEIRIN_STAFF.riko; mk({ id: 'riko', kind: 'staff', d: { id: 'riko', traits: R0.traits.slice(), persona: R0.persona, bio: R0.bio, fem: true, year: 2 }, name: R0.name, given: 'Riko', family: 'Aida', cls: '2-B', look: Object.assign({}, R0.look), tone: 'serious', club: 'basketball (coach)' });
     const N0 = GK.SEIRIN_STAFF.nigo; mk({ id: 'nigo', kind: 'dog', dog: true, d: { id: 'nigo', traits: ['dog'], persona: N0.persona, bio: N0.bio }, name: N0.name, given: 'Nigō', family: '', look: { dog: true }, tone: 'dog' });
     mk({ id: 'takeda', kind: 'teacher', d: { id: 'takeda', traits: ['punctual', 'polite'], persona: 'Takeda-sensei, homeroom teacher of class 1-B and maths teacher; middle-aged, tired, dry humour, secretly kind.' }, name: 'Takeda-sensei', given: 'Takeda', family: 'sensei', look: { skin: '#e0a878', hair: '#5a5a5a', hairStyle: 'neat', eye: '#2a1c14', glasses: true, outfit: 'gakuran', h: 172 }, tone: 'serious' });
+    mk({ id: 'kamiya', kind: 'teacher', d: { id: 'kamiya', traits: ['tough', 'kind', 'prankster'], persona: 'Kamiya-sensei (Kamiya Daisuke), 23, homeroom teacher of 2-D — the delinquents\' class. An ex-bōsōzoku gang leader who became a teacher "to fix the system from inside": bleached hair, loose tie, rides a motorbike to school, naps on the roof. Crude, loud, terrible at paperwork, but would jump off a building for his students. Settles fights with a headlock and a ramen treat. The delinquents respect him because he beat all of them once.' }, name: 'Kamiya-sensei', given: 'Kamiya', family: 'sensei', look: Object.assign({ skin: '#e8b48a', hair: '#e8c860', hairStyle: 'shaggy', eye: '#2a1c14', glasses: false, outfit: null, h: 182 }, { jersey: '#f4f4f4', trim: '#2a2a30', shorts: '#2a2a30', num: '#2a2a30', n: '', shoe: '#2a2a30', sock: '#f4f4f0' }), tone: 'delinquent' });
     // the stars of other schools (out in town on their own schedules)
     for (const d0 of GK.STARS) { const d = GK.withEdits(JSON.parse(JSON.stringify(d0))); mk({ id: d.id, kind: 'star', d, name: d.name, given: d.name.split(' ')[0], family: d.name.split(' ').slice(1).join(' '), look: lookOf(d), tone: 'cold', school: d.school, club: 'basketball' }); }
     // the other clubs: Kaijō, Shūtoku and Tōō practise in their own gyms in town (their stars are above)
@@ -68,6 +81,15 @@
       const given = (g === 'f' ? GIRL : BOY)[Math.floor(r() * 24)], family = FAM[Math.floor(r() * FAM.length)];
       const baller = (tone === 'sporty' || d.traits.includes('competitive') || club[0] === 'going-home club') && r() < (g === 'm' ? 0.55 : 0.25);
       mk({ id: d.id, kind: 'student', d: GK.withEdits(d), gender: g, name: `${family} ${given}`, given, family, cls, tone, club: club[0], clubSpot: club[1], look: lookOf(d), seatIdx: Math.floor(i / CLASSES.length), townie: r() < 0.3, lunch: null, baller });
+    }
+    // the DELINQUENTS — Seirin's own "behind-the-gym" crew (they skip half their classes), and the Black Fang (黒牙), a
+    // bōsōzoku gang that owns the streets at night
+    for (const g of GANG) {
+      const d = Object.assign({ traits: g.traits.slice(), fem: !!g.fem, persona: g.persona, eye: '#2a1c14' }, g.look);
+      const L = lookOf(d, g.street ? null : g.fem ? 'sailor' : 'gakuran');
+      if (g.street) Object.assign(L, { jersey: g.jacket || '#2a1a3a', trim: g.trim || '#c8a8ff', shorts: '#1a1a22', num: g.trim || '#c8a8ff', n: '', shoe: '#151517', sock: '#151517' });
+      else if (!g.fem) Object.assign(L, { open: true, shirt: g.shirt || '#c8202c' });
+      mk({ id: g.id, kind: g.street ? 'citizen' : 'student', role: g.street ? 'delinquent (Black Fang)' : undefined, gang: g.street ? 'street' : 'school', boss: !!g.boss, d, gender: g.fem ? 'f' : 'm', name: g.name, given: g.name.split(' ')[0], family: g.name.split(' ').slice(1).join(' '), cls: g.cls, tone: 'delinquent', club: g.street ? undefined : 'going-home club', look: L, home: 0.5 });
     }
     // townsfolk
     const KINDS = [['salaryman', 'm', 'gakuran'], ['office worker', 'f', null], ['student from another school', 'm', null], ['student from another school', 'f', 'sailor'], ['jogger', 'm', null], ['grandma', 'f', null], ['grandpa', 'm', null], ['kid', 'm', null], ['kid', 'f', null], ['college student', 'f', null], ['college student', 'm', null], ['street baller', 'm', null],
@@ -95,6 +117,13 @@
     (S.companions || []).forEach((id) => { const p = BY[id]; if (p) { p.follow = true; } });
   };
   PP.get = (id) => BY[id];
+  // temporary people for events (a thief, a street musician, a rival gang…): not saved
+  PP.spawn = function (o) { if (BY[o.id]) PP.despawn(BY[o.id]); const p = mk(Object.assign({ kind: 'extra', tone: 'polite', d: { id: o.id, traits: [] }, given: (o.name || '').split(' ')[0], family: '' }, o)); p.extra = true; return p; };
+  PP.despawn = function (p) { if (!p) return; const i = LIST.indexOf(p); if (i >= 0) LIST.splice(i, 1); delete BY[p.id]; };
+  PP.keyOf = (g) => keyOf(g);
+  PP.ensure = (p) => ensure(p);
+  PP.lookOf = (d, outfit) => lookOf(d, outfit);
+  PP.casual = (L, r) => casual(L, r);
   // an avatar edited from the journal shows up right away
   GK.on('lookEdited', (id) => { const p = BY[id]; if (!p || p.dog) return; p.look = GK.lookWithEdits(id, p.baseLook); p.gymLook = null; p._cv = null; });
   PP.all = () => LIST;
@@ -167,10 +196,15 @@
   // returns the target for person p at day/time: { map, x, y, spot, sit } or hidden
   PP.plan = function (p) { return plan0(p) || hid; };
   function plan0(p) {
+    if (p.evGoal && (p.evUntil || 0) > S.day * 1440 + S.t) return p.evGoal;
+    if (p.kind === 'extra') return p.evGoal || hid;
+    if (p.meet && p.meet.day === S.day && S.t >= p.meet.t - 15 && S.t < p.meet.t + 50 && !p.follow) { const g = p.meet.place === 'home' ? null : pt(p.meet.place, p); if (g) return g; }
+    if (p.gang) return gangPlan(p);
     const t = S.t, wd = ST.wd(S.day), late = has(p, 'late') ? 15 : has(p, 'punctual') ? -10 : 0;
     if (p.follow) return { map: ST.me.map, x: ST.me.x, y: ST.me.y, follow: true };
     if (p.kind === 'clerk') return p.shop === 'konbini' || p.shop === 'hospital' || (t >= 9 * 60 && t < 22 * 60) ? counter(p) : hid;
-    if (p.kind === 'dog') { const k = BY.kuroko; return k && k.map && (ST.atSchool(k.map) || k.map === 'town') ? { map: k.map, x: k.x + 0.9, y: k.y + 0.5, dogOf: k } : hid; }
+    if (p.kind === 'dog') { if (!S.flags.nigoFound && S.day < 12) return hid; const k = BY.kuroko; return k && k.map && (ST.atSchool(k.map) || k.map === 'town') ? { map: k.map, x: k.x + 0.9, y: k.y + 0.5, dogOf: k } : hid; }
+    if (p.id === 'kamiya') { if (wd >= 5) return t > 19 * 60 && t < 23 * 60 ? pt(rot(p, ['Ramen Hanabi', 'Riverside', 'Konbini'], 2), p) : hid; if (t < 7 * 60 + 40 || t > 19 * 60) return hid; if (t < 8 * 60 + 25) return pt('Front gate', p); if (t < 12 * 60 + 20) return pt((S.day % 3) ? 'Staff room' : 'Rooftop', p); if (t < 13 * 60 + 10) return pt('Rooftop', p); if (t < 15 * 60 + 20) return pt('Staff room', p); return pt((S.day % 2) ? 'Behind the gym' : 'Outdoor court', p); }
     if (p.kind === 'teacher') { if (wd >= 5 || t < 7.5 * 60 || t > 18 * 60) return hid; if ((t >= 8.5 * 60 && t < 12 * 60 + 20) || (t >= 13 * 60 + 10 && t < 15 * 60 + 20)) return pt('Class 1-B', p); return pt('Staff room', p); }
     if (p.kind === 'star') { const g = starPlan(p, t, wd); if (!g.hidden) return g; return clubPlan(p, t, wd); }
     if (p.kind === 'rival') return clubPlan(p, t, wd);
@@ -238,11 +272,13 @@
   const TOWN_SPOTS = ['Station plaza', 'Shopping street', 'Central park', 'Riverside', 'Park court', 'Arena plaza', 'Shrine', 'Maji Burger', 'Konbini', 'Game Center', 'Café Lemon', 'Ramen Hanabi', 'Karaoke UTA', 'Sports Kanda'];
   const FAV = { kagami: ['Maji Burger', 'Riverside court', 'Park court'], kuroko: ['Maji Burger', 'Maji Burger', 'Riverside court', 'Central park'], hyuga: ['Sports Kanda', 'Ramen Hanabi'], izuki: ['Café Lemon', 'Shopping street'], koganei: ['Game Center', 'Karaoke UTA'], mitobe: ['Game Center', 'Konbini'], tsuchida: ['Café Lemon', 'Station plaza'], furihata: ['Maji Burger', 'Game Center'], fukuda: ['Ramen Hanabi', 'Park court'], kawahara: ['Karaoke UTA', 'Maji Burger'], kiyoshi: ['Shrine', 'Central park'], riko: ['Sports Kanda', 'Café Lemon'] };
   function rot(p, list, hours) { const k = Math.floor(S.t / 60 / (hours || 1.5)) + S.day * 13 + p.id.length * 7; return list[k % list.length]; }
-  function weekendTown(p, t) { if (t < 10 * 60 || t > 20 * 60) return hid; return pt(rot(p, FAV[p.id] || TOWN_SPOTS, 2), p); }
-  function eveningTown(p, t) { if (t > 21 * 60 + 30) return hid; if (p.kind === 'seirin' && (p.id === 'kagami' || p.id === 'kuroko') && t < 21 * 60) return pt('Maji Burger', p); return (S.day + p.id.length) % 3 === 0 ? pt(rot(p, FAV[p.id] || TOWN_SPOTS, 1), p) : hid; }
+  const fest = (t) => GK.events && GK.events.festival && t > 17 * 60;
+  function weekendTown(p, t) { if (fest(t) && t < 22 * 60) return pt('Shrine', p); if (t < 10 * 60 || t > 20 * 60) return hid; return pt(rot(p, FAV[p.id] || TOWN_SPOTS, 2), p); }
+  function eveningTown(p, t) { if (t > 21 * 60 + 30) return hid; if (fest(t)) return pt('Shrine', p); if (p.kind === 'seirin' && (p.id === 'kagami' || p.id === 'kuroko') && t < 21 * 60) return pt('Maji Burger', p); return (S.day + p.id.length) % 3 === 0 ? pt(rot(p, FAV[p.id] || TOWN_SPOTS, 1), p) : hid; }
   function citizenPlan(p, t) {
     if (t < 7 * 60 + p.home * 120 || t > 21 * 60 + p.home * 90) return hid;
     if (p.role === 'street baller') return pt(rot(p, ['Park court', 'Riverside court', 'Park court'], 2), p);
+    if (fest(t) && p.home < 0.55 && t < 22 * 60) return pt('Shrine', p);
     if (p.role === 'police officer') return pt(rot(p, ['Koban', 'Station plaza', 'Shopping street'], 2), p);
     if (GK.events && GK.events.rain() && p.home < 0.6) return p.home < 0.3 ? hid : pt(rot(p, ['Konbini', 'Café Lemon', 'Game Center', 'Maji Burger', 'Karaoke UTA', 'Ramen Hanabi'], 1), p);
     if (p.walker) { if (!p.street || p.street.day !== S.day) { const q = PP.streetPoint(GK.rand(8, 312), GK.rand(16, 250), 30); p.street = { day: S.day, x: q.x, y: q.y }; } return { map: 'town', x: p.street.x, y: p.street.y, spot: 'street', walk: true }; }
@@ -257,6 +293,25 @@
     for (let i = 0; i < 40; i++) { const a = Math.random() * 6.283, d = GK.rand(R * 0.3, R), px = GK.clamp(x + Math.cos(a) * d, 2, m.W - 2), py = GK.clamp(y + Math.sin(a) * d, 15, 262); if (STREET.has(m.tiles[Math.floor(py) * m.W + Math.floor(px)]) && !WD.solidAt(m, px, py)) return { x: px, y: py }; }
     return WD.nearestFree('town', x, y);
   };
+  // the delinquents' days: the school crew hangs at the bike lot and behind the gym, skips class on the roof, then hits the
+  // game center; the Black Fang sleep all day and own the night (the konbini, the station, the riverside)
+  function gangPlan(p) {
+    const t = S.t, wd = ST.wd(S.day), k = S.day * 5 + p.id.length;
+    if (p.gang === 'street') {
+      if (t < 18 * 60 + 30 && !(wd >= 5 && t > 14 * 60)) return hid;
+      if (t > 23 * 60 + 50) return hid;
+      return pt(rot(p, ['Konbini', 'Game Center', 'Riverside', 'Station plaza', 'Riverside court', 'Shopping street'], 1.2), p);
+    }
+    if (wd >= 5) return t > 13 * 60 && t < 22 * 60 ? pt(rot(p, ['Game Center', 'Station plaza', 'Konbini', 'Karaoke UTA'], 2), p) : hid;
+    if (t < 7 * 60 + 50 || t > 21 * 60 + 30) return hid;
+    const skip = k % 5 !== 0; // most days, most of class
+    if (t < 8 * 60 + 25) return pt(k % 2 ? 'Bike lot' : 'Behind the gym', p);
+    if (t < 12 * 60 + 20) return skip ? pt(k % 3 ? 'Rooftop' : 'Behind the gym', p) : hid;
+    if (t < 13 * 60 + 10) return pt(k % 2 ? 'Behind the gym' : 'Rooftop', p);
+    if (t < 15 * 60 + 20) return skip && k % 2 ? pt('Rooftop', p) : hid;
+    if (t < 17 * 60 + 30) return pt(k % 3 ? 'Behind the gym' : 'Bike lot', p);
+    return pt(rot(p, ['Game Center', 'Konbini', 'Maji Burger'], 1.5), p);
+  }
   // the other schools' clubs: practice in their gym after school, Saturday mornings too (Aomine skips, of course)
   const COURT_OF = { kaijo: 'Kaijō court', shutoku: 'Shūtoku court', too: 'Tōō court' };
   function clubPlan(p, t, wd) {
@@ -515,7 +570,7 @@
     GK.chat.open({
       members: group.map(PP.member), title: o.title || ST.spot || '', where: `${ST.spot}, ${ST.clock(S.t)}`, listen: true, opener: o.opener, quick, freeze: o.freeze,
       placeholder: group.length > 1 ? 'Talk… (tap a portrait to pick one · *actions* in asterisks)' : 'Say something… *actions* in asterisks',
-      onClose: () => { group.forEach((g) => { g.inTalk = false; g.chat = false; }); o.onClose && o.onClose(); ST.save(); },
+      onClose: () => { group.forEach((g) => { g.inTalk = false; g.chat = false; if (g.despawnLater) PP.despawn(g); }); o.onClose && o.onClose(); ST.save(); },
       onSend: async (text, to, ctl) => PP.turn(group, text, to, ctl),
     });
   };
@@ -554,9 +609,10 @@
     'Each character stays in character (their own card only). Feelings follow the bond numbers; trust is earned slowly; rudeness, cruelty and violence cost far more than kindness gains. Violence is real: victims react with pain/fear/fury; tough ones fight back.',
     'Nobody walks off in the very first exchange unless they are offended, scared or truly busy; students in class can whisper and talk (they may get shushed). Asked to come along during class, they say "after class" (follow:"after") or skip class if that is who they are (follow:"start").',
     'Practice: in the gym before practice starts, Riko can start it right now if asked ("practice": true); otherwise people chat, stretch and shoot around until she calls it.',
+    'Delinquents (yankii) talk rough, test people, extort the weak and respect guts; they back down from someone who stands firm or is clearly stronger, and they fight when insulted. Bystanders can call a teacher/the police ("police": true); anyone can run off ("flee"). Someone can agree to skip class ("skip") or to meet the player later somewhere ("meet").',
     'People have their own lives: they leave when they need to be somewhere ("leave"), nearby people can walk over ("join", only ids listed as NEARBY). They can agree to come along ("follow"), drag the player somewhere ("drag"), challenge or accept a basketball game ("play"), give their number ("number"), start a fight ("fight").',
   ].join('\n');
-  const KEYS = ', "bond": {"id": -10..10}, "mood": {"id": "1-2 words"}, "memory": {"id": "first-person note worth remembering"}, "label": {"id": "friends|rivals|crush|partners|…"}, "relations": [{"a": "id", "b": "id", "delta": -8..8}], "leave": ["id"], "join": ["id"], "follow": {"id": "start|stop|after"}, "drag": {"by": "id", "to": "place"}, "fight": {"with": "id"}, "play": {"with": ["id"], "kind": "1v1|2v2|3v3"}, "number": ["id"], "rep": -3..3, "witness": "one sentence an onlooker would gossip about, or empty", "give_player": [{"from": "id", "item": ""}], "money": 0, "hurt_player": 0';
+  const KEYS = ', "bond": {"id": -10..10}, "mood": {"id": "1-2 words"}, "memory": {"id": "first-person note worth remembering"}, "label": {"id": "friends|rivals|crush|partners|…"}, "relations": [{"a": "id", "b": "id", "delta": -8..8}], "leave": ["id"], "join": ["id"], "follow": {"id": "start|stop|after"}, "drag": {"by": "id", "to": "place"}, "fight": {"with": "id"}, "play": {"with": ["id"], "kind": "1v1|2v2|3v3"}, "number": ["id"], "rep": -3..3, "witness": "one sentence an onlooker would gossip about, or empty", "give_player": [{"from": "id", "item": ""}], "money": 0, "hurt_player": 0, "practice": false, "flee": ["id"], "police": false, "skip": ["id"], "meet": {"id": "", "place": "", "at": "HH:MM"}, "resolve": "one short sentence when the situation in front of them is settled, else empty"';
   PP.turn = async function (group, text, to, ctl) {
     const c = ctl.c, F = GK.fight, pn = GK.llm.playerName(), me = ST.me;
     CUR = group;
@@ -572,7 +628,7 @@
       const known = S.rumors.filter((r) => group.some((g) => r.known.includes(g.id))).slice(-4).map((r) => r.text);
       const r = await GK.llm.group({
         members: group.map((g) => ({ id: g.id, name: nameShown(g) === '???' ? `${g.name} (the player doesn't know their name yet)` : g.name, persona: persona(g) })),
-        setting: `${ST.when()} at ${ST.spot}. The player is ${pn}, a foreign transfer student (first year, class ${ST.YOUR_CLASS}) on Seirin High's basketball club. ${GK.rep.describe()}${known.length ? ' Rumors these people know: ' + known.join('; ') + '.' : ''}${near.length ? ' NEARBY (could join): ' + near.map((p) => `${p.id} = ${nameShown(p) === '???' ? 'someone (' + subOf(p) + ')' : p.name}`).join(', ') + '.' : ''}${combat ? '\nCOMBAT (this turn): ' + combat : F.inFight(c) ? '\nA FIGHT is going on right now.' : ''}`,
+        setting: `${ST.when()} at ${ST.spot}${GK.events ? GK.events.weatherText() : ''}. The player is ${pn}, a foreign transfer student (first year, class ${ST.YOUR_CLASS}) on Seirin High's basketball club. ${GK.rep.describe()}${GK.events ? GK.events.ctxFor(group) : ''}${known.length ? ' Rumors these people know: ' + known.join('; ') + '.' : ''}${near.length ? ' NEARBY (could join): ' + near.map((p) => `${p.id} = ${nameShown(p) === '???' ? 'someone (' + subOf(p) + ')' : p.name}`).join(', ') + '.' : ''}${combat ? '\nCOMBAT (this turn): ' + combat : F.inFight(c) ? '\nA FIGHT is going on right now.' : ''}`,
         context: RULES(), history: c.lines.slice(-14).map((l) => ({ who: l.who === 'player' ? pn : l.who === 'narrator' ? 'Narrator' : (BY[l.who] || {}).name || l.who, text: l.text })), text, to,
         maxWords: 34, extra: `Places for "drag": ${PLACES.join(', ')}. Use "play" only when someone actually agrees to a game right now.`, keys: KEYS, maxTokens: 700,
       });
@@ -600,6 +656,12 @@
     const fightWith = d.fight && BY[d.fight.with];
     if (fightWith && inG(fightWith.id) && !F.inFight(c)) startFight(group, [fightWith], c, 'npc');
     if (d.drag && BY[d.drag.by] && inG(d.drag.by)) setTimeout(() => dragTo(BY[d.drag.by], String(d.drag.to || '')), 1400);
+    if (d.practice && group.some((g) => g.id === 'riko') && ST.canStartPractice && ST.canStartPractice()) setTimeout(() => { GK.chat.close(); ST.training(); }, 1800);
+    (Array.isArray(d.flee) ? d.flee : []).forEach((id) => { const p = BY[id]; if (p && inG(id)) setTimeout(() => { if (c.members.length > 1) { ctl.removeMember(id, 'runs off'); const i = group.indexOf(p); if (i >= 0) group.splice(i, 1); } p.inTalk = false; PP.runAway(p); if (!group.length) ctl.close(); }, 900); });
+    if (d.police) setTimeout(() => { GK.chat.narrate(ST.atSchool(me.map) ? '📣 "WHAT is going on here?!" — a teacher comes running.' : '🚓 A whistle — two officers from the koban come running.'); GK.events && GK.events.police(group); }, 1000);
+    (Array.isArray(d.skip) ? d.skip : []).forEach((id) => { const p = BY[id]; if (p && inG(id)) { p.skipDay = S.day; PP.memory(id, `Skipped class with ${S.name}.`, 1); } });
+    if (d.meet && BY[d.meet.id] && inG(d.meet.id) && d.meet.place) { const m = /(\d{1,2}):(\d{2})/.exec(d.meet.at || ''); const tt = m ? +m[1] * 60 + +m[2] : S.t + 60; if (tt > S.t) { BY[d.meet.id].meet = { day: S.day, t: tt, place: String(d.meet.place) }; GK.chat.narrate(`📅 ${BY[d.meet.id].given}: ${d.meet.place}, ${ST.clock(tt)}`); } }
+    if (d.resolve && GK.events) GK.events.resolve(group, String(d.resolve).slice(0, 160));
     if (d.play && Array.isArray(d.play.with) && d.play.with.length) { const who = d.play.with.map((id) => BY[id]).filter((p) => p && inG(p.id) && !p.dog); if (who.length) setTimeout(() => { GK.chat.close(); PP.pickup(who, d.play.kind || '1v1'); }, 1600); }
     return () => { if (F.inFight(c)) F.afterTurn(c); };
   }
@@ -635,6 +697,12 @@
     if (skipping) PP.witness(`${p.name} skipped class with ${S.name}`, p.map, p.x, p.y, [p], 7);
   }
   PP.startFollow = startFollow;
+  PP.runAway = function (p) {
+    if (!p || !p.map) return; const me = ST.me, m = WD.get(p.map), a = Math.atan2(p.y - me.y, p.x - me.x);
+    let q = null; for (let i = 0; i < 8 && !q; i++) { const aa = a + GK.rand(-0.7, 0.7), d = GK.rand(14, 24), x = p.x + Math.cos(aa) * d, y = p.y + Math.sin(aa) * d; if (x > 1 && y > 1 && x < m.W - 1 && y < m.H - 1 && !WD.solidAt(m, x, y)) q = { x, y }; }
+    if (!q) return;
+    p.evGoal = { map: p.map, x: q.x, y: q.y, spot: 'fled' + Math.random().toFixed(3) }; p.evUntil = S.day * 1440 + S.t + 20; p.runT = 6; p.runV = 5.4; p.planKey = null; p.follow = false; p.state = 'walk'; p.path = null;
+  };
   function stopFollow(p) { p.follow = false; S.companions = (S.companions || []).filter((x) => x !== p.id); p.planKey = null; GK.emit('toast', `${p.name} heads off on their own`, 2.2); }
   // dragged somewhere: you both end up there
   function dragTo(p, place) {

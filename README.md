@@ -217,7 +217,33 @@ Each call sends a small, compact prompt (who they are, where you are, a few rece
 
 **Why not give every student a brain?** Forty students thinking all the time would burn credits for nothing. Instead, the crowd is **simulated for free**: schedules, gossip groups, rumours that spread person to person, and reactions to what they witness. The AI only wakes up for the one person you're talking to. **Remember** turns a nobody into a real character with a written sheet, and only those get saved.
 
-## Story mode (0.6)
+## New in 0.7
+
+**Matches:**
+- **SP moves:** each player can have one special technique. Tap the **SP** button when it's ready.
+  - Direct Pass, No-Fly Zone, Mirror Match, Logo Launch, Formless Shot, Ankle Breaker, Meteor Jam, Brick Wall & Roll, Full-Court Press, Tip-Out Frenzy.
+  - Each has a cooldown (30 s to 1 min) and a cinematic cut-in, and is much stronger inside the Zone.
+  - Choose yours in Customize.
+- **Character-dependent opinions:** whether a grudge or your reputation stops someone passing to you depends on who they are (win-first, kind and team-first players barely care; selfish ones do).
+- **Kuroko plays like Kuroko:** no dribbling, all passing.
+- **The Zone** only counts triggers once adrenaline is full, drains a little less second breath, and leaves you at 30% adrenaline.
+- **More action codes** for talks on the court: deny (face-guard), post, screen, SP now, timeout, sub in, hack (intentional foul), calm, help.
+
+**Quick play:**
+- **🏆 Tournament** on the title screen: an 8-school bracket you play through.
+- **Shōhoku** is in the team picker.
+- Away teams' gyms use their colours.
+- No reputation changes.
+
+**Story:**
+- **Tokyo instead of a town:** narrow neon-signed buildings on every lot, utility poles and wires, a scramble crossing, traffic and trains.
+- **Crowds** that follow you around, and faster walking for everyone.
+- **The school** gets an outdoor court and a cafeteria hall.
+- **Three other schools' gyms** in town.
+- **Practice** starts once the team is together.
+- **Random events, weather, festivals, tournaments and delinquents** (see Story mode below).
+
+## Story mode (0.6–0.7)
 
 **Title → 📖 Story** → pick one of **5 slots**. Each slot is its own life, with its own people, phone, reputation, HP, money, chat log and stats.
 
@@ -233,6 +259,23 @@ Each call sends a small, compact prompt (who they are, where you are, a few rece
 - **Sundays at 10:00, practice games** against Kaijō, Shūtoku, Tōō, Yōsen, Rakuzan or a random school.
 - **Nights:** the town is open. Stay out past 1:00 and you pass out.
 - **Time** runs at one minute every half second, and crawls while you're in a conversation.
+- **0.7, practice start:**
+  - Practice begins when everyone at school today has reached the gym. You can chat until then.
+  - Talk to Riko (**🏀 Start practice**) to begin early.
+  - Half an hour after everyone's in, she yells and starts it anyway.
+  - Arrive more than 30 minutes late and they're already running laps.
+- **0.7, events:** something happens about once an in-game hour, around you.
+  - **At school:** the bread rush, shakedowns behind the gym, bullying, confessions, a love letter in your shoe locker, the fire drill, the uniform check, club recruitment, Kise and his fans at practice, Momoi, the puppy in the box, and the **Monday 8:40 rooftop declaration**.
+  - **In the city:** pickpockets to chase, the Black Fang gang, gang fights, bōsōzoku convoys, street performers, lost tourists, a cat in a tree.
+  - **Every other Saturday:** the **shrine festival** or a **3-on-3 streetball tournament**.
+  - **Rain** some days.
+- **0.7, delinquents:**
+  - Gōda's behind-the-gym crew at school; the Black Fang in the streets at night.
+  - **Kamiya-sensei**, an ex-gang teacher.
+- **Canon notes:**
+  - The rooftop declaration, Kise's recruiting visit, Momoi's visit and Nigō follow Kuroko no Basuke's first arc.
+  - Shōhoku's roster follows Slam Dunk.
+  - The yankii and sukeban crews and the ex-biker teacher are original characters in the spirit of delinquent manga like GTO.
 
 **The places:**
 - **Home:** your room, the living room, kitchen, bathroom and entrance.
@@ -368,9 +411,12 @@ The web game lives in `app/src/main/assets/web/` (plain JavaScript with no build
 | `js/info.js` | The character info screen: portrait import, the pixel avatar editor, triggers, traits, playstyle, radar, Zone song, an AI-read description (with AI auto-fill) |
 | `js/llm.js` | OpenRouter calls (`say`, `json`, model list), only used when you talk |
 | `js/menu.js` | Title screen, character customization, radar editor, music, AI settings, matchups, the coach |
-| `js/world.js` | Every place: the room builder (furniture kept inside walls and away from doors), the school floors, the gym, home, the town (chunk-rendered), shop interiors, collision, pathfinding |
+| `js/world.js` | Every place: the room builder (furniture kept inside walls and away from doors), the school floors, the gym, the cafeteria, home, the Tokyo streets (chunk-rendered, infill buildings, poles and wires), rival school gyms, shop interiors, traffic and trains, collision, pathfinding |
 | `js/story.js` | Story mode: 5 slots, the clock, the day (class, practice, Sunday games, sleep), moving and doors, the HUD, rendering |
-| `js/story_people.js` | Everyone in the story: schedules, life on the map, relationships, traits in action, conversations with action codes, pickup games, the journal, phone contacts |
+| `js/story_people.js` | Everyone in the story: schedules, life on the map, relationships, traits in action, conversations with action codes, pickup games, the journal, phone contacts, the delinquent crews, crowds that follow you |
+| `js/story_events.js` | The event director (about 20 random and scheduled events), weather, the festival and fireworks, the streetball tournament |
+| `js/sp.js` | SP moves: the catalogue, cooldowns, effects, cut-ins, AI use |
+| `js/tourney.js` | Quick-play tournaments: bracket, simulated games, saving |
 | `js/minigames.js` | The one-minute cognitive games (classes and practice drills) |
 | `js/cast.js` | Personality traits, the Seirin club, the other schools' stars, team kits, avatar/trait edits, rosters for the team picker |
 | `js/codes.js` | Action codes (what people agree to happens in matches), court talk with everyone, fights on the court |

@@ -291,7 +291,8 @@
     ST.syncMe(); ST.save();
     const home = o.mine.map((id) => P.rosterEntry(id)).filter(Boolean);
     const away = o.theirsRoster || o.theirs.map((id) => P.rosterEntry(id)).filter(Boolean);
-    S.pendingMatch = Object.assign({}, S.pendingMatch && S.pendingMatch.kind === o.kind ? S.pendingMatch : {}, { kind: o.kind, n: o.n, mine: o.mine, theirs: o.theirs || null, oppName: o.oppName || null, court: o.court, startT: S.t, startDay: S.day });
+    S.pendingMatch = Object.assign({}, S.pendingMatch && S.pendingMatch.kind === o.kind ? S.pendingMatch : {}, { kind: o.kind, n: o.n, mine: o.mine, theirs: o.theirs || null, oppName: o.oppName || null, court: o.court, startT: S.t, startDay: S.day, street3: !!S.pendingStreet3, bet: S.pendingBet || 0 });
+    S.pendingStreet3 = false; S.pendingBet = 0;
     ST.on = false; $('#game').classList.remove('school', 'story'); const hud = $('#storyHud'); if (hud) hud.style.display = 'none'; const bl = $('#storyBubbles'); if (bl) bl.innerHTML = '';
     GK.mode = 'story-match';
     GK.start({ yourNum: 16, mode: o.n, minutes: o.minutes || 2, homeTeam: 'seirin', awayTeam: 'seirinB', homeRoster: home, awayRoster: away, homeDef: o.homeDef || GK.TEAMS.seirin, awayDef: o.awayDef || GK.TEAMS.seirinB, court: o.court, radar: S.radar, skipMatchups: true, seed: S.day * 1000 + Math.floor(S.t) });
@@ -305,6 +306,7 @@
         S.stats.trainings++; S.flags.firstTraining = true;
       }
       P.afterGame(m, pm, win);
+      if (GK.events) GK.events.afterMatch(m, pm);
     }
     S.pendingMatch = null;
     // back where you were, a little later
@@ -386,7 +388,7 @@
     const m = WD.get(p.map);
     let best = null, bd = 1.5;
     for (const o of m.obj) {
-      if (!(o.bed || o.vend || o.shop || o.karaoke || o.hoopgame || o.fridge)) continue;
+      if (!(o.bed || o.vend || o.shop || o.karaoke || o.hoopgame || o.fridge || o.stall)) continue;
       const cx = GK.clamp(p.x, o.x, o.x + o.w), cy = GK.clamp(p.y, o.y, o.y + o.h), d = Math.hypot(cx - p.x, cy - p.y);
       if (d < bd) { bd = d; best = o; }
     }
@@ -410,6 +412,8 @@
     if (o.vend) { if (S.money < 150) return GK.emit('toast', 'Not enough money (¥150)'); S.money -= 150; GK.fight.heal(5); GK.emit('sfx', 'catch'); GK.emit('toast', `🥤 ¥150 — a cold drink. ¥${S.money} left`, 2.2); return; }
     if (o.hoopgame) { if (S.money < 100) return GK.emit('toast', 'Not enough money (¥100)'); S.money -= 100; GK.mini.run('react', { title: 'Arcade hoops', sub: 'Shoot on green — ¥100', secs: 30 }, (f) => { GK.emit('toast', f > 0.7 ? '🏆 New high score! The kids behind you clap.' : 'Not bad.', 2.5); if (f > 0.7) GK.people.witnessHere(`${S.name} crushed the arcade basketball machine`); }); return; }
     if (o.karaoke) return GK.people.karaoke();
+    if (o.stall) return GK.events.stall(o);
+    if (o.shop && GK.events && GK.events.onShop(o)) return;
     if (o.shop) {
       const list = SHOP[o.shop] || []; GK.paused = true;
       const card = GK.hud.modal(`<h2>${esc(WD.get(ST.me.map).name)}</h2><p class="muted small">You have ¥${S.money}</p><div class="col">${list.map(([n, c, hp], i) => `<button class="btn ghost" data-i="${i}">${esc(n)} <small>¥${c}</small></button>`).join('')}<button class="btn" data-back id="shOk">Done</button></div>`);
@@ -456,6 +460,7 @@
   }
   ST.pressA = function () {
     if (GK.paused || GK.chat.active) return;
+    if (ST.near && GK.events && GK.events.onTalk(ST.near)) return;
     if (ST.near) return GK.people.talkTo(ST.near);
     if (ST.thing) return useThing(ST.thing);
     const sp = WD.spotObj(ST.me.map, ST.me.x, ST.me.y);
@@ -468,7 +473,7 @@
     const hp = GK.fight.hp(); $('#sHp').textContent = `❤️ ${hp}`; $('#sHp').classList.toggle('low', hp < 40);
     $('#sMoney').textContent = `¥${S.money}`;
     const sp = !ST.near && !ST.thing && WD.spotObj(ST.me.map, ST.me.x, ST.me.y);
-    const label = ST.near ? 'TALK' : ST.thing ? (ST.thing.bed ? (ST.thing.home ? 'SLEEP' : 'REST') : ST.thing.vend ? 'DRINK' : ST.thing.karaoke ? 'SING' : ST.thing.hoopgame ? 'PLAY' : ST.thing.fridge ? 'EAT' : 'BUY') : sp && sp.type === 'court' ? 'COURT' : 'SAY';
+    const label = ST.near ? 'TALK' : ST.thing ? (ST.thing.stall ? 'STALL' : ST.thing.bed ? (ST.thing.home ? 'SLEEP' : 'REST') : ST.thing.vend ? 'DRINK' : ST.thing.karaoke ? 'SING' : ST.thing.hoopgame ? 'PLAY' : ST.thing.fridge ? 'EAT' : 'BUY') : sp && sp.type === 'court' ? 'COURT' : 'SAY';
     $('#sAL').textContent = label; $('#sA').classList.toggle('dim', label === 'SAY');
     const w = $('#sWho'); w.textContent = ST.near ? GK.people.label(ST.near) : '';
     const g = $('#sGoal'); g.textContent = goalText(); g.classList.toggle('on', !!g.textContent);
@@ -521,7 +526,7 @@
     items.push({ y: p.y, q: p, me: true });
     for (const o of m.obj) if (WD.isLive(o) && vis(o.x * PS, o.y * PS)) items.push({ y: o.y + 0.9, live: o });
     items.sort((a, b) => a.y - b.y);
-    const bub = [], night = nightK();
+    const bub = [], night = nightK(), rainy = m.outdoor && GK.events && GK.events.rain();
     for (const it of items) {
       if (it.live) { WD.drawLive(x, it.live, Math.round(it.live.x * PS - cx), Math.round(it.live.y * PS - cy), night > 0.3); continue; }
       const q = it.q, X = Math.round(q.x * PS - cx), Y = Math.round(q.y * PS - cy);
@@ -541,13 +546,16 @@
         if (st && st.met) { x.fillStyle = GK.people.bondColor(st.bond); x.fillRect(X - 1, top - 4, 3, 3); }
         if (q.follow) { x.fillStyle = '#7cff8a'; x.fillRect(X - 3, top - 7, 7, 1); }
       }
+      if (q.evMark) { x.font = 'bold 11px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'bottom'; x.fillStyle = '#16161c'; x.fillText(q.evMark, X + 1, top - 3 + Math.sin(performance.now() / 180) * 1.5); x.fillStyle = q.evMark === '❗' ? '#ffd84a' : '#ffffff'; x.fillText(q.evMark, X, top - 4 + Math.sin(performance.now() / 180) * 1.5); }
+      if (rainy && !q.inTalk) { const uc = it.me ? '#2a6ae8' : ['#c8202c', '#2a2a30', '#f4f4f4', '#3aa86a', '#e8b830', '#7a3a9a'][(q.id || 'x').length % 6]; x.fillStyle = 'rgba(0,0,0,0.3)'; x.beginPath(); x.ellipse(X + 1, top - 1, 9, 4, 0, Math.PI, 0); x.fill(); x.fillStyle = uc; x.beginPath(); x.ellipse(X, top - 2, 9, 4.2, 0, Math.PI, 0); x.fill(); x.fillStyle = 'rgba(255,255,255,0.3)'; x.fillRect(X - 5, top - 5, 4, 1); x.fillStyle = '#3a3a40'; x.fillRect(X, top - 2, 1, 7); }
       if (q.bub && q.bubT > 0) bub.push({ q, X, Y: top - 6 });
-      if (!it.me && q.state === 'idle' && !q.sit && !q.inTalk && /court|Court/.test(q.spotName || '') && (q.baller || q.kind === 'seirin' || q.kind === 'rival' || q.kind === 'star' || q.role === 'street baller')) {
+      if (!it.me && q.state === 'idle' && !q.sit && !q.inTalk && !q.laps && /court|Court/.test(q.spotName || '') && (q.baller || q.kind === 'seirin' || q.kind === 'rival' || q.kind === 'star' || q.role === 'street baller')) {
         const tt = performance.now() / 1000 * 3.2 + (q.anim || 0), bz = Math.abs(Math.sin(tt)) * 9, bx = X + (vw.flip ? -6 : 6);
         x.fillStyle = 'rgba(0,0,0,0.25)'; x.fillRect(bx - 2, Y - 1, 4, 1); x.fillStyle = '#e8702a'; x.beginPath(); x.arc(bx, Y - 3 - bz, 2.6, 0, 7); x.fill(); x.fillStyle = '#7a3010'; x.fillRect(bx - 2, Y - 3 - bz, 4, 0.8);
       }
     }
     WD.overlay(x, m, cx, cy, BW, BH);
+    if (GK.events) { GK.events.draw(x, m, cx, cy); GK.events.drawRain(x, m, BW, BH); }
     // light: late afternoon goes orange, evening goes dark (lamps glow in town)
     if (m.outdoor) {
       const t = ST.S.t;
@@ -560,6 +568,7 @@
         for (const bd of m.buildings) if (bd.kind === 'shop' && vis(bd.x0 * PS, bd.y1 * PS)) { const X = (bd.x0 + bd.x1) / 2 * PS - cx, Y = bd.y1 * PS - cy; const g = x.createRadialGradient(X, Y, 4, X, Y, 70); g.addColorStop(0, `rgba(255,240,200,${0.22 * night})`); g.addColorStop(1, 'rgba(255,240,200,0)'); x.fillStyle = g; x.fillRect(X - 70, Y - 70, 140, 140); }
         x.globalCompositeOperation = 'source-over';
       }
+      if (GK.events) GK.events.sky(x, m, BW, BH);
     }
     // speech bubbles (DOM)
     const layer = $('#storyBubbles'); if (layer) {
