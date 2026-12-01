@@ -597,3 +597,10 @@ textarea { width: 100%; font-family: inherit; font-size: 14px; padding: 8px; bor
 #btnTalk { right: 182px; bottom: 98px; }
 #btnZone { right: 182px; bottom: 140px; }
 #passRow { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 206px); }
+
+/* 0.5.1: pass by pushing SHOOT toward a teammate — dots around SHOOT at each teammate's real direction */
+#passMarkers .pdot { position: fixed; width: 14px; height: 14px; margin: -7px 0 0 -7px; background: var(--dot); border: 2px solid #111; box-shadow: 0 0 0 1px rgba(255,255,255,0.8); transform: rotate(45deg); transition: transform 0.1s; pointer-events: none; }
+#passMarkers .pdot.sel { transform: rotate(45deg) scale(1.6); box-shadow: 0 0 0 2px #fff, 0 0 12px var(--dot); }
+#btnTalk { right: 136px; bottom: 122px; } #btnZone { right: 176px; bottom: 120px; } #btnCall { right: 156px; bottom: 74px; }
+#btns { width: 196px; height: 178px; }
+#passRow { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 186px); }

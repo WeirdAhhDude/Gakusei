@@ -3,7 +3,7 @@
 'use strict';
 window.GK = window.GK || {};
 (function (GK) {
-  GK.VERSION = '0.5.0';
+  GK.VERSION = '0.5.1';
   // ---------------------------------------------------------------- math
   GK.clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   GK.lerp = (a, b, t) => a + (b - a) * t;

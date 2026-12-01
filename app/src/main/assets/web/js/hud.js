@@ -64,13 +64,12 @@
       cdSet('#btnRush', u.rushCd);
       const dribCd = role.sec === 'DRIBBLE' ? Math.max(0, u.invCdFor() - (m.time - u.invAt)) : 0;
       cdSet('#btnSec', role.sec === 'STEAL' ? u.stealCd : dribCd, role.sec === 'DRIBBLE');
-      $('#btnPass').classList.toggle('gone', !!(!u.hasBall || u.benched));
-      $('#btnPass').classList.toggle('down', !!GK.input.passHold);
-      if (GK.input.target) $('#btnPass').style.setProperty('--tc', GK.input.target.d.dot || '#fff');
+      GK.input.markers();
     }
     $('#btnMain').classList.toggle('hot', !!(u && u.state === 'gather'));
-    $('#btnMain').classList.toggle('pass', role.main === 'PASS');
-    if (role.main === 'PASS' && GK.input.target) $('#btnMain').style.setProperty('--tc', GK.input.target.d.dot || '#fff');
+    const passing = GK.input.mainRole === 'pass' && GK.input.passHold && u && u.hasBall;
+    $('#btnMain').classList.toggle('pass', !!passing);
+    if (passing && GK.input.target) $('#btnMain').style.setProperty('--tc', GK.input.target.d.dot || '#fff');
     // teammate chips (tap = pick your pass target)
     renderChips(m);
     // bubbles & floats

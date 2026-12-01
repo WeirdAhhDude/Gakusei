@@ -20,7 +20,7 @@
     const u = m.user, hb = u && u.hasBall;
     const defense = u && m.poss >= 0 && m.poss !== u.team.i && !hb;
     return {
-      main: hb ? 'SHOOT' : 'JUMP',
+      main: hb ? (I.mainRole === 'pass' && I.passHold ? 'PASS' : 'SHOOT') : 'JUMP',
       sec: hb ? 'DRIBBLE' : defense || !m.ball.holder ? 'STEAL' : 'BALL!',
       guard: hb ? 'SHIELD' : defense ? 'DEFEND' : 'SCREEN',
     };
@@ -63,25 +63,57 @@
   };
   I.passDown = function () {
     const u = U(); if (!u || !u.hasBall) return;
-    I.passHold = true; I.mode = 'pass'; I.passT0 = now(); I.target = I.aimMate(u);
+    I.passHold = true; I.kbPass = true; I.mode = 'pass'; I.passT0 = now(); I.target = I.aimMate(u);
   };
   I.passUp = function () {
-    const u = U(); const held = now() - I.passT0; I.passHold = false;
+    const u = U(); const held = now() - I.passT0; I.passHold = false; I.kbPass = false;
     if (!u || !u.hasBall) { I.mode = 'shot'; return; }
     const t = I.aimMate(u) || I.target; I.mode = 'shot';
     if (t) u.passTo(t, false, held < 0.16 ? null : I.power());
     I.target = null;
   };
+  // PASS with the SHOOT button: hold SHOOT and push it out toward a teammate (his real direction on the screen) — it
+  // becomes a pass to him; how long you've been holding SHOOT sets the power. Don't push it out = your normal shot.
+  const screenAng = (u, p) => { const m = GK.match, a = GK.render.toScreen(m, u.x, u.y, 1), b = GK.render.toScreen(m, p.x, p.y, 1); return Math.atan2(b.y - a.y, b.x - a.x); };
+  I.mateToward = function (u, a) {
+    let best = null, be = 0.75; // within ~43° of where you push
+    for (const p of I.mates()) { const e = Math.abs(GK.angDiff(a, screenAng(u, p))); if (e < be) { be = e; best = p; } }
+    return best;
+  };
+  I.slideMain = function (dx, dy) { // finger offset from the SHOOT button's centre
+    const u = U(); if (!u || !u.hasBall || (I.mainRole !== 'shot' && I.mainRole !== 'pass')) return;
+    const d = Math.hypot(dx, dy);
+    if (d > 26) {
+      const pick = I.mateToward(u, Math.atan2(dy, dx));
+      if (pick) { if (I.target !== pick) { I.target = pick; GK.emit('sfx', 'tick'); } I.mainRole = 'pass'; I.mode = 'pass'; I.passHold = true; }
+    } else if (d < 18 && I.mainRole === 'pass') { I.mainRole = 'shot'; I.mode = 'shot'; I.target = null; I.passHold = false; }
+  };
+  // little dots around SHOOT in each teammate's colour, at his real direction — push toward one to pass to him
+  I.markers = function () {
+    const box = $('#passMarkers'), u = U(); if (!box) return;
+    const on = !!(u && u.hasBall && I.holdMain && (I.mainRole === 'shot' || I.mainRole === 'pass'));
+    box.classList.toggle('on', on); if (!on) { if (box.innerHTML) box.innerHTML = ''; return; }
+    const ms = I.mates(), r = $('#btnMain').getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    if (box.children.length !== ms.length) box.innerHTML = ms.map((p) => `<i class="pdot" style="--dot:${p.d.dot || '#fff'}"></i>`).join('');
+    const W = window.innerWidth, Hh = window.innerHeight;
+    ms.forEach((p, i) => { const a = screenAng(u, p), el = box.children[i]; el.style.left = GK.clamp(cx + Math.cos(a) * 66, 10, W - 10) + 'px'; el.style.top = GK.clamp(cy + Math.sin(a) * 66, 10, Hh - 10) + 'px'; el.classList.toggle('sel', I.target === p); });
+  };
   I.mainDown = function () {
     const u = U(); if (!u) return;
     if (!u.hasBall) { I.mainRole = 'jump'; u.jump(stickDir()); return; } // you fly where the left stick points (centred = straight up)
+    I.passT0 = now(); I.target = null; I.passHold = false;
     I.mainRole = 'shot'; I.mode = 'shot'; I.holdMain = true;
     if (u.state === 'gather' && u.held) { u.held = false; u.meterT = 0; return; } // from the pump fake: a fresh release
     u.gather();
   };
   I.mainUp = function () {
-    const u = U(); I.holdMain = false; if (!u) return;
+    const u = U(); I.holdMain = false; if (!u) { I.passHold = false; return; }
     if (I.mainRole === 'jump') return;
+    if (I.mainRole === 'pass') { // pushed out toward a teammate: throw it (power = how long SHOOT was held)
+      const t = I.target; I.passHold = false; I.mode = 'shot'; I.mainRole = null; I.target = null;
+      if (t && u.hasBall) u.passTo(t, false, I.power());
+      return;
+    }
     if (u.state === 'gather' && u.hasBall && !u.held) {
       const r = I.releaseQ(u);
       if (u.shoot(r.q)) GK.emit('release', { p: u, label: r.label, q: r.q });
@@ -138,9 +170,7 @@
       const up = (e) => { if (e.pointerId !== id) return; id = null; el.classList.remove('down'); onUp(aimed); };
       el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
     };
-    aimBtn($('#btnMain'), I.mainDown, () => {}, I.mainUp);
-    const pb = $('#btnPass');
-    if (pb) { pb.addEventListener('pointerdown', (e) => { e.preventDefault(); pb.setPointerCapture(e.pointerId); pb.classList.add('down'); I.passDown(); }); const pu = () => { pb.classList.remove('down'); if (I.passHold) I.passUp(); }; pb.addEventListener('pointerup', pu); pb.addEventListener('pointercancel', pu); }
+    aimBtn($('#btnMain'), I.mainDown, () => {}, I.mainUp, I.slideMain);
     // SECONDARY: DRIBBLE (hold = dribble in place, release = quick move you can bend) / STEAL (aim + release) / BALL! (call for it)
     aimBtn($('#btnSec'),
       () => { const u = U(); if (!u) return; const role = I.role().sec; I.secRole = role; I.secT0 = now(); if (role === 'DRIBBLE') { u.dribbleHold(true); u.cone = { kind: 'dribble', a: stickAng(u), r: 1.6 }; } else if (role === 'STEAL') u.cone = { kind: 'steal', a: stickAng(u), r: 1.3, grow: true }; else GK.ai.call('ball'); },
@@ -195,7 +225,7 @@
     const kb = I.kb();
     let sx = I.stick.x, sy = I.stick.y, mag = I.stick.mag, sprint = mag > 0.92;
     if (kb.mag) { sx = kb.x; sy = kb.y; mag = I.keys.shift ? 1 : 0.8; sprint = !!I.keys.shift; }
-    if (I.passHold && u.hasBall) { I.target = I.aimMate(u) || I.target; mag = 0; sprint = false; } // the stick aims the pass; your feet stay put
+    if (I.passHold && u.hasBall) { if (I.kbPass) I.target = I.aimMate(u) || I.target; mag = 0; sprint = false; } // aiming a pass: your feet stay put
     const w = R().s2w(sx, sy);
     u.in.mx = w.x; u.in.my = w.y; u.in.mag = mag; u.in.sprint = sprint;
     u.in.stance = (I.holdGuard || u.autoStanceT > 0) && m.phase === 'live';

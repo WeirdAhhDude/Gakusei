@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.1: passing from the SHOOT button
+
+- **Passing works from SHOOT again (no PASS button):**
+  - Hold SHOOT and push it out toward a teammate's real direction on screen to pass to him.
+  - How long you held SHOOT sets the power.
+  - Holding without pushing is your normal shot.
+  - Dots in each teammate's colour around SHOOT show the directions.
+
 ## 0.5.0: Mirehollow dialogs, playstyles, a 5-stat radar, harsher breath
 
 - **Dialogs, Mirehollow's way**
