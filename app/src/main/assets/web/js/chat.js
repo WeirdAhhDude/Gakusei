@@ -17,6 +17,7 @@
   // ---------------------------------------------------------------- the chat log (everything anyone said to you, saved)
   const LOG = (GK.chatlog = { list: GK.store.get('chatlog', []) });
   let saveT = null;
+  LOG.reload = () => { clearTimeout(saveT); LOG.list = GK.store.get('chatlog', []); }; // (a story slot has its own log)
   LOG.push = function (e) {
     e.t = Date.now(); LOG.list.push(e); if (LOG.list.length > 600) LOG.list.splice(0, LOG.list.length - 600);
     clearTimeout(saveT); saveT = setTimeout(() => GK.store.set('chatlog', LOG.list), 400);
@@ -41,8 +42,22 @@
   CH.portrait = function (mem) {
     if (mem.portrait) return { src: mem.portrait, art: true };
     if (!mem.look) return { src: '', art: false };
+    if (mem.look.dog) return { src: dogBust(), art: false };
     return { src: GK.sprites.bust(mem.look, mem.outfit).toDataURL(), art: false };
   };
+
+  // Nigō's portrait: a husky puppy with Kuroko's eyes
+  let DOG = null;
+  function dogBust() {
+    if (DOG) return DOG;
+    const c = document.createElement('canvas'); c.width = 40; c.height = 40; const x = c.getContext('2d');
+    const R = (X, Y, w, hh, col) => { x.fillStyle = col; x.fillRect(X, Y, w, hh); };
+    R(8, 22, 24, 16, '#2a2a32'); R(12, 26, 16, 12, '#f0f0f4');                         // body & chest
+    R(9, 6, 22, 18, '#2a2a32'); R(13, 12, 14, 12, '#f0f0f4'); R(11, 2, 5, 6, '#2a2a32'); R(24, 2, 5, 6, '#2a2a32'); R(12, 4, 3, 3, '#f8c8d0'); R(25, 4, 3, 3, '#f8c8d0'); // head & ears
+    R(14, 13, 4, 4, '#7ab8e8'); R(22, 13, 4, 4, '#7ab8e8'); R(15, 14, 2, 2, '#1a2a4a'); R(23, 14, 2, 2, '#1a2a4a'); R(15, 13, 1, 1, '#ffffff'); R(23, 13, 1, 1, '#ffffff'); // Kuroko's eyes
+    R(18, 18, 4, 3, '#151515'); R(19, 21, 2, 2, '#c84a5a');                              // nose & tongue
+    DOG = c.toDataURL(); return DOG;
+  }
 
   function init() {
     if (el) return;

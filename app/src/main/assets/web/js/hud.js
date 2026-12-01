@@ -281,7 +281,8 @@
     card.querySelector('#pMu').onclick = () => H.matchups(m, () => { H.close(); GK.paused = false; });
     card.querySelector('#pCo').onclick = () => { H.close(); GK.paused = false; H.coach(); };
     card.querySelector('#pSnd').onchange = (e) => { S.sound = e.target.checked; GK.saveSettings(); };
-    card.querySelector('#pQuit').onclick = () => { GK.paused = false; H.close(); GK.match = null; GK.music && GK.music.stop(); if (GK.mode === 'school-match') { GK.school.resume(); } else H.title(); };
+    card.querySelector('#pQuit').onclick = () => { GK.paused = false; H.close(); const mm = GK.match; GK.match = null; GK.music && GK.music.stop(); if (GK.mode === 'story-match') { GK.story.afterMatch(mm, true); } else if (GK.mode === 'school-match') { GK.school.resume(); } else H.title(); };
+    if (GK.mode === 'story-match') card.querySelector('#pQuit').textContent = 'Leave the game (back to the story)';
   };
   H.logView = function (m, back) {
     const card = H.modal(`<h2>Match log</h2><div class="log">${m.log.slice().reverse().map((l) => `<div><i>${l.period > 1 ? 'OT ' : ''}${GK.fmtClock(l.t)}</i> <b>${l.score}</b> ${esc(l.text)}</div>`).join('') || '<p class="muted">Nothing yet.</p>'}</div><div class="row end"><button class="btn" data-back id="lgB">Back</button></div>`, 'wide');
@@ -290,6 +291,7 @@
 
   // ---- the final whistle: box score and what your teammates think
   H.final = function (m) {
+    if (GK.mode === 'story' || GK.match !== m) return; // (already back in the story)
     const T = m.teams, win = T[0].score > T[1].score;
     GK.emit('crowd', win ? 'cheer' : 'ooh');
     const cols = ['MIN', 'PTS', 'REB', 'AST', 'STL', 'BLK', 'TO', 'FG', '3P', 'FT', 'PF', '+/-'];
@@ -313,6 +315,7 @@
     card.querySelector('#fLog').onclick = () => H.logView(m, () => H.final(m));
     card.querySelector('#fMenu').onclick = () => { H.close(); GK.match = null; H.title(); };
     if (GK.mode === 'school-match') { const mb = card.querySelector('#fMenu'); mb.textContent = 'Back to school'; mb.onclick = () => { H.close(); GK.match = null; GK.music && GK.music.stop(); GK.school.resume(); }; }
+    if (GK.mode === 'story-match') { const mb = card.querySelector('#fMenu'); mb.textContent = 'Continue ▶'; mb.onclick = () => { H.close(); GK.match = null; GK.music && GK.music.stop(); GK.story.afterMatch(m); }; card.querySelector('#fAgain').style.display = 'none'; }
     card.querySelector('#fAgain').onclick = () => { H.close(); GK.start(m.settings); };
   };
 

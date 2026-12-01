@@ -93,7 +93,7 @@
   // ---------------------------------------------------------------- music: sections, your Zone song, imports
   H.music = function (back) {
     const M = GK.music;
-    const card = H.modal(`<h2>Music</h2><p class="muted small">Each song can play in any section: <b>G</b> = during games, <b>Z</b> = in the Zone, <b>W</b> = the world (school, menus). Your Zone song is the one that fades in when YOU enter the Zone (characters can have their own in their info). Import your own songs from the phone.</p>
+    const card = H.modal(`<h2>Music</h2><p class="muted small">Each song can play in any section: <b>G</b> = during games, <b>Z</b> = in the Zone, <b>W</b> = the world (story, menus). Your Zone song is the one that fades in when YOU enter the Zone (characters can have their own in their info). Import your own songs from the phone.</p>
       <div class="slist"></div>
       <div class="row"><label class="btn ghost">＋ Import a song<input type="file" accept="audio/*" id="mImp" hidden></label><span class="muted small" id="mMsg"></span></div>
       <div class="row end"><button class="btn" data-back id="mOk">Done</button></div>`, 'wide');
@@ -166,7 +166,7 @@
       <div class="row wrap"><button class="btn small" id="abPick">Choose auto-backup file…</button><button class="btn small ghost" id="abNow">Back up now</button><button class="btn small ghost" id="abLoad">Load from it</button></div>
       <p class="muted small">The game rewrites this one file every few minutes and when you leave the app. In the file picker, choose <b>Google Drive</b> (or another cloud app) and that's your cloud save.</p>` : '<p class="muted small">Auto-backup files need the Android app; restore points and export/import work here too.</p>'}
       <div class="row wrap"><button class="btn small ghost" id="bPts">⏪ Restore points</button><button class="btn small ghost" id="bExp">Export backup</button><label class="btn small ghost">Import backup<input type="file" id="bImp" accept=".json,application/json,text/plain,*/*" hidden></label></div>
-      <p class="muted small">A backup holds everything: your character, radar, settings (never your API key), career, trust, reputation, the school, remembered people, chats, texts, portraits. Imported songs aren't included (they're big) — keep the files.</p>
+      <p class="muted small">A backup holds everything: your character, radar, settings (never your API key), career, trust, reputation, all five story slots (people, phones, relationships, stats), avatar edits, chats, texts, portraits. Imported songs aren't included (they're big) — keep the files.</p>
       <div class="row end"><button class="btn" data-back id="bOk">Done</button></div>`, 'wide');
     const refresh = () => { const n = card.querySelector('#abName'); if (!n) return; n.textContent = B.autoName() || 'none'; const l = GK.store.get('lastAutoBackup', null); card.querySelector('#abLast').textContent = l ? `${l.ok ? 'last saved' : 'FAILED'} ${new Date(l.t).toLocaleString()}` : ''; };
     if (native) { refresh(); GK.on('autobackup', refresh); card.querySelector('#abPick').onclick = () => B.chooseAuto(); card.querySelector('#abNow').onclick = () => { B._lastAuto = 0; B.autoSave(true); H.toast('💾 Backing up…'); }; card.querySelector('#abLoad').onclick = async () => { try { importText(await B.readAuto()); } catch (e) { H.toast('Could not read the auto-backup file.'); } }; }
@@ -265,6 +265,7 @@
 (function (GK) {
   const H = GK.hud, $ = (s) => document.querySelector(s), esc = GK.esc;
   H.title = function () {
+    if (GK.story && GK.story.on) GK.story.stop();
     const ST = GK.settings;
     GK.mode = 'title';
     $('#hud').classList.add('hidden'); document.querySelector('#game').classList.remove('school');
@@ -304,7 +305,9 @@
       <p><b>DRIBBLE</b>: hold = dribble in place, release = crossover you can bend (its untouchable window has a cooldown: 5 s → 1 s with an elite handle). <b>STEAL</b>: tap = it goes for the ball handler by itself, hold = longer reach and a longer lunge. RUSH then STEAL = huge reach, but a miss leaves you stuck. Cooldown 5 s → 1 s with elite defence. Over the ball handler: <b>green O</b> = you can strip him now, <b>red X</b> = he's untouchable.</p>
       <p><b>Breath</b>: a low 2nd breath slows you and shortens every burst. 1st breath at zero = you stop and gasp until it's back to 30%. 2nd breath at zero = you faint.</p>
       <p><b>JUMP</b>: where the stick points. RUSH then JUMP = higher with a bigger catch window (rebounds). <b>RUSH</b>: a steerable burst, 3 s cooldown. <b>DEFEND</b>: stance; on offense SCREEN (runners bounce off you); with the ball SHIELD (slow, back turned).</p>
-      <p><b>BENCH</b> (top): ask the coach for a rest. <b>📣</b> calls, <b>Ⓐ</b> team talk, <b>Z</b> test Zone.</p></div>
+      <p><b>DEFENCE</b>: guarding the ball handler, your feet follow his on their own — barely with a poor DEFENCE stat, almost glued on at 100. High DEFENCE also keeps your ankles intact. The circle over the ball handler: <b>green</b> = in reach & ready, <b>white</b> = stealable but too far, <b>orange</b> = your steal is cooling down, <b>red ✕</b> = he's in his untouchable crossover window. Losing a duel freezes you for 2 s (blue).</p>
+      <p><b>BENCH</b> (top): ask the coach for a rest. <b>📣</b> calls, <b>Ⓐ</b> talk to everyone on the court (tap a portrait to pick one, or switch To: team / them) — what they agree to really happens (feeding you the ball, doubling someone, hard fouls…), and a *punch* starts a fight. <b>Z</b> test Zone.</p>
+      <p><b>STORY</b>: walk anywhere (the joystick appears where you touch). <b>Ⓐ</b> talk / use (beds, shops, vending machines, courts); <b>hold Ⓐ</b> = say something to everyone around. Class 8:30 in 1-B, practice 15:30 in the gym (weekdays), practice games on Sundays at 10:00. Sleep at home.</p></div>
       <div class="row end"><button class="btn" data-back id="hOk">Back</button></div>`);
     card.querySelector('#hOk').onclick = back;
   };

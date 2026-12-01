@@ -58,10 +58,15 @@ window.GK = window.GK || {};
   GK.emit = (ev, data) => (listeners[ev] || []).forEach((f) => f(data));
 
   // ---------------------------------------------------------------- storage & settings
+  // story slots keep their own phone, reputation, HP and chat log: those keys get the slot's prefix while it's open
+  const SCOPED = new Set(['threads', 'numbers', 'inbox', 'rep', 'hp', 'chatlog']);
+  const sk = (k) => (GK.store.scope && SCOPED.has(k) ? GK.store.scope + ':' + k : k);
   GK.store = {
-    get(k, def) { try { const v = localStorage.getItem('gk_' + k); return v == null ? def : JSON.parse(v); } catch (e) { return def; } },
-    set(k, v) { try { localStorage.setItem('gk_' + k, JSON.stringify(v)); } catch (e) { /* private mode */ } },
-    del(k) { try { localStorage.removeItem('gk_' + k); } catch (e) { /* */ } },
+    scope: null,
+    get(k, def) { try { const v = localStorage.getItem('gk_' + sk(k)); return v == null ? def : JSON.parse(v); } catch (e) { return def; } },
+    set(k, v) { try { localStorage.setItem('gk_' + sk(k), JSON.stringify(v)); } catch (e) { /* private mode */ } },
+    del(k) { try { localStorage.removeItem('gk_' + sk(k)); } catch (e) { /* */ } },
+    raw: { get(k, def) { try { const v = localStorage.getItem('gk_' + k); return v == null ? def : JSON.parse(v); } catch (e) { return def; } }, del(k) { try { localStorage.removeItem('gk_' + k); } catch (e) { /* */ } } },
     keys() { const out = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('gk_')) out.push(k.slice(3)); } } catch (e) { /* */ } return out; },
   };
   // ---------------------------------------------------------------- IndexedDB (imported portraits & songs are too big for localStorage)

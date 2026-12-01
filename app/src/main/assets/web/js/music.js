@@ -152,5 +152,5 @@
     }
   };
   // the world outside games has its own loop (called from the school frame and the title)
-  setInterval(() => { if (!GK.match || GK.mode === 'school' || GK.mode === 'title') M.update(null, 0.25); }, 250);
+  setInterval(() => { if (!GK.match || GK.mode === 'school' || GK.mode === 'story' || GK.mode === 'title') M.update(null, 0.25); }, 250);
 })(window.GK);

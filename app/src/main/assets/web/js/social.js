@@ -52,6 +52,7 @@
   PH.giveNumber = (id) => { const n = PH.numbers(); if (n[id]) return false; n[id] = true; GK.store.set('numbers', n); return true; };
   // who's in your contacts: the team and the coach from the start; students once you've swapped numbers
   PH.contacts = function () {
+    if (GK.story && GK.story.on && GK.people) return GK.people.contacts(); // the story: only people who gave you their number
     const out = TEAM().map((d) => ({ id: d.id, name: d.name, look: lookOfRoster(d), outfit: null, sub: `${d.pos} · #${d.num}`, persona: `${d.pos} on the Kōyō Gakuen basketball team; ${d.preset}; plays like "${(GK.PLAYSTYLES[d.playstyle] || {}).label || '—'}"; trust in the player ${(GK.store.get('trust', {})[d.id] != null ? GK.store.get('trust', {})[d.id] : d.trust).toFixed(2)}`, col: d.dot }));
     out.push({ id: 'coach', name: 'Coach Hayami', look: GK.hud.COACH.look, sub: 'Head coach', persona: 'the strict but fair head coach of the basketball team; texts in short, dry sentences', col: '#e8b830' });
     const nums = PH.numbers();
@@ -77,7 +78,7 @@
         PH.log(id, 'me', text);
         let lines = null;
         if (GK.llm.on('aiPhone')) {
-          const r = await GK.llm.group({ members: [{ id, name: c.name, persona: c.persona }], setting: `A text-message conversation on the phone (they're not together). ${GK.school && GK.school.on ? 'It\'s ' + GK.school.clockText() + '.' : ''} Write like a real teenager texts: short, casual, maybe no capitals.`, context: 'Earlier texts in this thread:\n' + PH.thread(id).slice(-12).map((m) => (m.from === 'me' ? GK.llm.playerName() : c.name) + ': ' + m.text).join('\n'), text, maxWords: 30 });
+          const r = await GK.llm.group({ members: [{ id, name: c.name, persona: c.persona }], setting: `A text-message conversation on the phone (they're not together). ${GK.story && GK.story.on ? 'It\'s ' + GK.story.when() + '.' : GK.school && GK.school.on ? 'It\'s ' + GK.school.clockText() + '.' : ''} Write like a real teenager texts: short, casual, maybe no capitals.`, context: 'Earlier texts in this thread:\n' + PH.thread(id).slice(-12).map((m) => (m.from === 'me' ? GK.llm.playerName() : c.name) + ': ' + m.text).join('\n'), text, maxWords: 30 });
           if (r) lines = r.lines.length ? r.lines : [{ who: id, say: '…' }];
         }
         if (!lines) lines = Math.random() < 0.15 ? [] : [{ who: id, say: GK.pick(OFF.reply) }];

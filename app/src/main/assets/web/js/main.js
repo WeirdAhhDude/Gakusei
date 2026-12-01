@@ -10,10 +10,10 @@
   };
   GK.onPause = function () {
     GK.backup && GK.backup.autoSave(true);
-    if (GK.mode !== 'school' && GK.match && !GK.match.autoplay && GK.match.phase !== 'over' && !document.querySelector('#modal').classList.contains('on') && !(GK.chat && GK.chat.active)) GK.hud.pause();
+    if (GK.mode !== 'school' && GK.mode !== 'story' && GK.match && !GK.match.autoplay && GK.match.phase !== 'over' && !document.querySelector('#modal').classList.contains('on') && !(GK.chat && GK.chat.active)) GK.hud.pause();
   };
   // texts arrive while you're at school
-  setInterval(() => { if (GK.mode === 'school' && GK.phone) GK.phone.tick(); }, 5000);
+  setInterval(() => { if ((GK.mode === 'school' || GK.mode === 'story') && GK.phone) GK.phone.tick(); }, 5000);
   function boot() {
     try {
       GK.render.init(document.querySelector('#world'));

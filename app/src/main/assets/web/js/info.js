@@ -44,7 +44,7 @@
       ${o.radar ? '<h3>Radar</h3><div class="irad"></div>' : ''}
       ${hasZone ? `<h3>Zone song</h3><select id="iZone"><option value="">${o.id === 'you' ? 'My Zone song (Music settings)' : '— none (default) —'}</option>${songs.map((s) => `<option value="${esc(s.id)}" ${pi.zoneSong === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>` : ''}
       ${o.bio ? `<h3>Info</h3><div class="ibio">${o.bio}</div>` : ''}
-      ${o.id !== 'you' ? `<h3>Description <small class="muted">the AI reads this when they talk</small></h3><textarea id="iDesc" rows="3" maxlength="600" placeholder="Anything about who they are, how they talk, what they want…">${esc(ed.desc || '')}</textarea>` : ''}
+      ${o.id !== 'you' ? `<h3>Description <small class="muted">the AI reads this when they talk</small></h3><textarea id="iDesc" rows="3" maxlength="600" placeholder="Anything about who they are, how they talk, what they want…">${esc(ed.desc || '')}</textarea><button class="btn small ghost" id="iFill">✨ Auto-fill with AI${GK.llm.hasKey() ? '' : ' (needs a key)'}</button>` : ''}
       ${o.extra || ''}
       <div class="row end"><button class="btn" data-back id="iOk">Back</button></div></div>`, 'wide infoCard');
     const img = card.querySelector('#iImg'), frame = card.querySelector('.iframe');
@@ -99,6 +99,19 @@
     if (o.radar) { const c = document.createElement('canvas'); c.width = 300; c.height = 300; c.style.width = '150px'; c.style.height = '150px'; card.querySelector('.irad').appendChild(c); const x = c.getContext('2d'); x.setTransform(2, 0, 0, 2, 0, 0); H.drawRadar({ getContext: () => x, width: 150, height: 150 }, o.radar, o.col || '#b8232f'); }
     const z = card.querySelector('#iZone'); if (z) z.onchange = (e) => GK.setEdit(o.id, { zoneSong: e.target.value || null });
     const ds = card.querySelector('#iDesc'); if (ds) ds.onchange = (e) => GK.setEdit(o.id, { desc: e.target.value.trim().slice(0, 600) });
+    // ✨ like Mirehollow's editor: the AI writes the description (and picks traits) from what you already know about them
+    const fill = card.querySelector('#iFill'); if (fill) fill.onclick = async () => {
+      if (!GK.llm.hasKey()) { H.toast('Add an OpenRouter key in AI settings first'); return; }
+      fill.disabled = true; fill.textContent = '✨ Writing…';
+      const T = Object.keys(GK.TRAITS).join(', ');
+      const r = await GK.llm.json(`${GK.llm.world}\nYou flesh out a character for the game. Keep everything already known; invent grounded details where there are gaps. Reply JSON {"desc": 3-4 sentences (personality, how they talk, what they want, one secret or habit), "traits": [2-4 keys from this list ONLY: ${T}]}.`, `Name: ${o.name}. ${o.sub || ''}. What we know: ${(o.bio || '').replace(/<[^>]+>/g, ' ').slice(0, 600)} ${ds.value ? 'Player\'s notes: ' + ds.value : ''}`, { maxTokens: 400 }).catch(() => null);
+      fill.disabled = false; fill.textContent = '✨ Auto-fill with AI';
+      if (!r) { H.toast('The AI didn\'t answer'); return; }
+      if (r.desc) { ds.value = String(r.desc).slice(0, 600); GK.setEdit(o.id, { desc: ds.value }); }
+      const tr = (Array.isArray(r.traits) ? r.traits : []).filter((k) => GK.TRAITS[k]).slice(0, 4);
+      if (tr.length && !o.editable) { GK.setEdit(o.id, { traits: tr }); drawTraits(); }
+      H.toast('✨ Filled in');
+    };
     card.querySelector('#iOk').onclick = () => { if (ds) GK.setEdit(o.id, { desc: ds.value.trim().slice(0, 600) }); (o.back || (() => { H.close(); GK.paused = false; }))(); };
     paint();
   };

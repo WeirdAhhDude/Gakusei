@@ -16,7 +16,7 @@
     const homeKey = opts.homeTeam || 'home', awayKey = opts.awayTeam || 'away';
     const homeAll = (opts.homeRoster || GK.rosterFor(homeKey, opts.seed)).map((d) => GK.withEdits(JSON.parse(JSON.stringify(d))));
     const you = homeAll.find((d) => d.user) || (() => { const y = JSON.parse(JSON.stringify(GK.ROSTER_HOME.find((d) => d.user))); homeAll.unshift(y); return y; })();
-    if (you && GK.settings.radar) GK.applyRadar(you.r, GK.settings.radar); // your radar
+    if (you && (opts.radar || GK.settings.radar)) GK.applyRadar(you.r, opts.radar || GK.settings.radar); // your radar (the story has its own)
     if (you && GK.myLook) { const L = GK.myLook(); ['skin', 'hair', 'hairStyle', 'eye', 'glasses', 'band', 'playstyle', 'fem'].forEach((k) => (you[k] = L[k])); you.fem = L.gender === 'f' || !!L.fem; you.triggers = (L.triggers || []).slice(); you.traits = (L.ptraits || []).slice(); you.r.height = GK.clamp(L.h || you.r.height, 150, 217); you.name = 'You'; if (opts.yourNum) you.num = opts.yourNum; }
     let awayAll = (opts.awayRoster || GK.rosterFor(awayKey, (opts.seed || 1) + 1)).map((d) => GK.withEdits(JSON.parse(JSON.stringify(d))));
     awayAll.forEach((d) => { d.user = false; if (homeAll.some((q) => q.id === d.id)) d.id = d.id + '_2'; }); // the same school on both sides (Seirin vs Seirin)
@@ -28,7 +28,9 @@
     const pickN = (all, wanted, ids) => {
       const on = []; const ok = (d) => !on.includes(d) && !d.user && !d.manager;
       if (ids) ids.forEach((id) => { const d = all.find((q) => q.id === id || q.id === id + '_2'); if (d && !on.includes(d)) on.push(d); });
-      wanted.forEach((pos) => { if (on.filter((d) => !d.user).length >= wanted.length) return; for (const g of GROUP[pos] || [pos]) { const d = all.find((q) => ok(q) && !q.injured && q.pos === g); if (d) { on.push(d); return; } } const d = all.find((q) => ok(q) && !q.injured) || all.find(ok); if (d) on.push(d); });
+      const ovr = (d) => Object.values(GK.radarOf(d.r)).reduce((a, v) => a + v, 0);
+      const best = (f) => all.filter(f).sort((a, c) => ovr(c) - ovr(a))[0];
+      wanted.forEach((pos) => { if (on.filter((d) => !d.user).length >= wanted.length) return; for (const g of GROUP[pos] || [pos]) { const d = best((q) => ok(q) && !q.injured && q.pos === g); if (d) { on.push(d); return; } } const d = best((q) => ok(q) && !q.injured) || all.find(ok); if (d) on.push(d); });
       return on;
     };
     const homeOrder = { 1: [], 2: ['PG'], 3: ['PG', 'C'], 4: ['PG', 'SG', 'C'], 5: ['PG', 'SG', 'PF', 'C'] }[n];
@@ -248,6 +250,7 @@
     requestAnimationFrame(GK.loop);
     const m = GK.match;
     const dtReal = Math.min(0.1, (now - (last || now)) / 1000); last = now;
+    if (GK.mode === 'story' && GK.story && GK.story.on) { GK.story.frame(dtReal); return; }
     if (GK.mode === 'school' && GK.school && GK.school.on) { GK.school.frame(dtReal); return; }
     if (!m) return;
     if (!GK.paused && !GK.freeze) {
