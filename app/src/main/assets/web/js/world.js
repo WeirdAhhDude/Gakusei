@@ -15,7 +15,7 @@
   const T = { void: 0, grass: 1, path: 2, tile: 3, wood: 4, hall: 5, bath: 6, gym: 7, water: 8, deck: 9, track: 10, field: 11, concrete: 12, wall: 13, fence: 14, stairs: 15, mat: 16, sand: 17, roofEdge: 18, road: 19, walk: 20, roof: 21, carpet: 22, dirt: 23, cross: 24, rail: 25, bridge: 26, tatami: 27, asphalt: 28, plaza: 29, hedge: 30 };
   WD.T = T;
   const BLOCK = new Set([T.void, T.wall, T.fence, T.water, T.roofEdge, T.roof, T.rail, T.hedge]);
-  const FLOOR_OF = { class: T.wood, staff: T.hall, principal: T.wood, stairs: T.stairs, wcm: T.bath, wcf: T.bath, genkan: T.tile, nurse: T.hall, cafeteria: T.hall, hall: T.hall, dojo: T.mat, art: T.wood, lit: T.wood, changing: T.bath, library: T.wood, lab: T.hall, music: T.wood, hut: T.concrete, bedroom: T.wood, living: T.wood, kitchen: T.tile, entry: T.tile, bathroom: T.bath, storage: T.concrete, locker: T.bath, shop: T.tile, burger: T.tile, karaoke: T.carpet, booth: T.carpet, ramen: T.wood, arcade: T.carpet, cafe: T.wood, ward: T.hall, lobby: T.tile, council: T.carpet, gymfloor: T.gym };
+  const FLOOR_OF = { class: T.wood, staff: T.hall, principal: T.wood, stairs: T.stairs, wcm: T.bath, wcf: T.bath, genkan: T.tile, nurse: T.hall, cafeteria: T.hall, store: T.hall, canteen: T.tile, hall: T.hall, dojo: T.mat, art: T.wood, lit: T.wood, changing: T.bath, library: T.wood, lab: T.hall, music: T.wood, hut: T.concrete, bedroom: T.wood, living: T.wood, kitchen: T.tile, entry: T.tile, bathroom: T.bath, storage: T.concrete, locker: T.bath, shop: T.tile, burger: T.tile, karaoke: T.carpet, booth: T.carpet, ramen: T.wood, arcade: T.carpet, cafe: T.wood, ward: T.hall, lobby: T.tile, council: T.carpet, gymfloor: T.gym };
 
   // ================================================================ the builder
   function B(id, W, H, G) {
@@ -77,8 +77,8 @@
       const w = ix1 - ix0, hh = iy1 - iy0;
       b.put('board', ix0 + 1, iy0, w - 2, 0.4, { solid: false });
       b.put('tdesk', ix0 + Math.floor(w / 2) - 1, iy0 + 1, 2, 0.8);
-      const cols = GK.clamp(Math.floor((w - 0.6) / 1.75), 2, 5), rows = GK.clamp(Math.floor((hh - 3.6) / 1.45), 1, 4), gap = (w - cols * 0.9) / (cols + 1);
-      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) b.put('desk', ix0 + gap + c * (0.9 + gap), iy0 + 2.4 + r * 1.45, 0.9, 0.7, { seat: true });
+      const cols = GK.clamp(Math.floor((w - 0.4) / 1.6), 2, 5), rows = GK.clamp(Math.floor((hh - 2.9) / 1.25), 1, 4), gap = (w - cols * 0.9) / (cols + 1);
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) b.put('desk', ix0 + gap + c * (0.9 + gap), iy0 + 2.2 + r * 1.25, 0.9, 0.7, { seat: true });
       b.put('lockers', ix0, iy0 + 1.6, 0.5, Math.max(1, hh - 3.6)); // along the side wall, never across a door
     },
     staff: (b, ix0, iy0, ix1, iy1) => { const w = ix1 - ix0; for (let i = 0; i < Math.floor((w - 1) / 2); i++) { b.put('desk', ix0 + 1 + i * 2, iy0 + 2, 1.6, 0.8); b.put('desk', ix0 + 1 + i * 2, iy0 + 3, 1.6, 0.8); } b.put('shelf', ix0, iy0, w, 0.6); b.put('coffee', ix1 - 1, iy1 - 1.2, 1, 1); },
@@ -88,6 +88,14 @@
     genkan: (b, ix0, iy0, ix1, iy1) => { const w = ix1 - ix0; for (let i = 0; i < Math.floor((w - 1) / 2.6); i++) b.put('getabako', ix0 + 0.6 + i * 2.6, iy0 + 1.2, 1.8, 0.6); b.put('umbrella', ix1 - 1, iy0, 0.8, 0.8); b.put('notice', ix0, iy0, 2, 0.3, { solid: false }); },
     nurse: (b, ix0, iy0, ix1, iy1) => { for (let i = 0; i < 2; i++) b.put('bed', ix0 + 0.3 + i * 2.3, iy0 + 0.6, 1.2, 2.2, { bed: true }); b.put('curtain', ix0 + 1.7, iy0 + 0.4, 0.2, 2.6, { solid: false }); b.put('desk', ix1 - 1.6, iy1 - 1.2, 1.4, 0.8); b.put('cabinet', ix1 - 0.7, iy0, 0.6, 1.6); },
     cafeteria: (b, ix0, iy0, ix1, iy1) => { const w = ix1 - ix0; b.put('counter', ix0, iy0, w, 0.7); for (let r = 0; r < 2; r++) for (let c = 0; c < Math.floor((w - 1) / 4); c++) b.put('table', ix0 + 0.8 + c * 4, iy0 + 1.6 + r * 2.2, 3, 0.9); b.put('vending', ix1 - 1, iy1 - 1, 0.9, 0.8, { col: '#e8b830', vend: true }); },
+    store: (b, ix0, iy0, ix1, iy1) => { const w = ix1 - ix0; b.put('counter', ix0 + 1, iy0, w - 2, 0.8, { col: '#e8b830', shop: 'store' }); b.put('breadrack', ix0 + 2, iy0 + 0.9, w - 4, 0.5, { solid: false, keep: true }); b.put('table', ix0 + 0.8, iy0 + 3, 3, 0.9); b.put('table', ix1 - 3.8, iy0 + 3, 3, 0.9); b.put('vending', ix1 - 1, iy1 - 1, 0.9, 0.8, { col: '#e8b830', vend: true }); },
+    canteen: (b, ix0, iy0, ix1, iy1) => {
+      const w = ix1 - ix0;
+      b.put('counter', ix0 + 2, iy0, w - 8, 0.9, { col: '#d8d0c0', shop: 'canteen' }); b.put('menuboard', ix0 + 3, iy0 - 0.95, w - 10, 0.8, { solid: false, keep: true, text: 'カレー · うどん · 定食 · CURRY · UDON · SET MEAL' });
+      b.put('ticket', ix1 - 5, iy0, 1.2, 0.8, { col: '#2a6ae8' }); b.put('vending', ix1 - 3.4, iy0, 0.9, 0.8, { col: '#c8202c', vend: true }); b.put('vending', ix1 - 2.4, iy0, 0.9, 0.8, { col: '#f4f4f4', vend: true });
+      for (let r = 0; r < 3; r++) for (let c = 0; c < Math.floor((w - 2) / 5); c++) b.put('table', ix0 + 1.5 + c * 5, iy0 + 3 + r * 3, 3.4, 1.1);
+      b.put('plant', ix0, iy1 - 1, 0.6, 0.6); b.put('plant', ix1 - 0.7, iy1 - 1, 0.6, 0.6);
+    },
     stairs: (b, ix0, iy0, ix1, iy1, o) => b.put('steps', ix0, iy0 + 1, ix1 - ix0, iy1 - iy0 - 1, { solid: false, dir: o.dir }),
     dojo: (b, ix0, iy0, ix1) => { b.put('kamiza', ix0 + 1.5, iy0, 4, 0.6); b.put('rack', ix0, iy0 + 2, 0.5, 3.6); },
     art: (b, ix0, iy0, ix1, iy1) => { b.put('easel', ix0 + 0.5, iy0 + 1.5, 0.8, 0.8); b.put('easel', ix0 + 2.2, iy0 + 1.5, 0.8, 0.8); b.put('table', ix0, iy1 - 2.4, ix1 - ix0, 0.9); },
@@ -107,12 +115,12 @@
     // --- gym
     gymfloor: (b, ix0, iy0, ix1, iy1, o) => {
       const cx0 = o.court[0], cy0 = o.court[1];
-      b.put('court2', cx0, cy0, 28, 15, { solid: false });
+      b.put('court2', cx0, cy0, 28, 15, { solid: false, paint: o.paint, floor: o.floor, crest: o.crest });
       b.put('hoopW', cx0 - 1.2, cy0 + 6.5, 0.5, 2, { keep: true }); b.put('hoopE', cx0 + 28.7, cy0 + 6.5, 0.5, 2, { keep: true });
       b.put('bleach', cx0 + 2, iy0, 24, 2.2, { keep: true });
       b.put('benchrow', cx0 + 4, cy0 + 16.2, 7, 0.6); b.put('benchrow', cx0 + 17, cy0 + 16.2, 7, 0.6);
       b.put('cart', ix1 - 1.4, iy1 - 2.4, 1, 1.2); b.put('scorer', cx0 + 12.5, cy0 + 16, 3, 0.8);
-      b.put('banner', cx0 + 9, iy0 - 0.95, 10, 0.8, { solid: false, keep: true, text: '誠凛高校 バスケットボール部' });
+      b.put('banner', cx0 + 9, iy0 - 0.95, 10, 0.8, { solid: false, keep: true, text: o.banner || '誠凛高校 バスケットボール部', col: o.bannerCol });
     },
     storage: (b, ix0, iy0, ix1, iy1) => { b.put('cart', ix0, iy0, 1, 1.2); b.put('mats', ix0 + 1.4, iy0, 2, 1.2); b.put('cart', ix0, iy1 - 1.3, 1, 1.2); },
     locker: (b, ix0, iy0, ix1) => { for (let i = 0; i < Math.floor((ix1 - ix0) / 1.8); i++) b.put('lockers', ix0 + i * 1.8, iy0, 1.4, 0.6); b.put('bench', ix0 + 0.6, iy0 + 2, 3, 0.6); },
@@ -138,7 +146,7 @@
   const So = (name, type, x0, x1) => [name, type, x0, SB.cy1 - 1, x1, SB.y1, 'N'];  // south of the corridor
   const SCHOOL_ROOMS = {
     '1F': [N('Class 1-A', 'class', 26, 36), N('Class 1-B', 'class', 35, 45), N('Class 1-C', 'class', 44, 54), N('Staff room', 'staff', 53, 64), N("Principal's office", 'principal', 63, 74),
-      So('West stairs', 'stairs', 26, 31), So("Boys' toilets", 'wcm', 30, 35), So("Girls' toilets", 'wcf', 34, 39), So('Entrance (genkan)', 'genkan', 38, 51), So("Nurse's office", 'nurse', 50, 57), So('Cafeteria', 'cafeteria', 56, 70), So('East stairs', 'stairs', 69, 74)],
+      So('West stairs', 'stairs', 26, 31), So("Boys' toilets", 'wcm', 30, 35), So("Girls' toilets", 'wcf', 34, 39), So('Entrance (genkan)', 'genkan', 38, 51), So("Nurse's office", 'nurse', 50, 57), So('School store', 'store', 56, 70), So('East stairs', 'stairs', 69, 74)],
     '2F': [N('Class 2-A', 'class', 26, 36), N('Class 2-B', 'class', 35, 45), N('Class 2-C', 'class', 44, 54), N('Class 3-A', 'class', 53, 64), N('Class 3-B', 'class', 63, 74),
       So('West stairs', 'stairs', 26, 31), So("Boys' toilets", 'wcm', 30, 35), So("Girls' toilets", 'wcf', 34, 39), So('Library', 'library', 38, 52), So('Science lab', 'lab', 51, 59), So('Music room', 'music', 58, 70), So('East stairs', 'stairs', 69, 74)],
   };
@@ -170,6 +178,16 @@
     b.fill(58, 66, 95, 90, T.field);
     for (let y = 66; y < 90; y++) for (let x = 58; x < 95; x++) { const dx = (x + 0.5 - 76.5) / 17.5, dy = (y + 0.5 - 78) / 11.5, r = Math.hypot(dx, dy); if (r > 0.78 && r < 1.0) b.set(x, y, T.track); }
     b.fill(88, 50, 95, 56, T.concrete); b.area('Behind the gym', 88, 50, 95, 56);
+    // ---- the OUTDOOR COURT (south-west): asphalt, a fence, two hoops — the casual players' court
+    b.fill(3, 62, 24, 65, T.path);
+    b.fill(3, 65, 39, 88, T.asphalt); b.put('court3', 7, 69, 28, 15, { solid: false, keep: true }); b.put('fence2', 3, 65, 36, 0.4, { keep: true });
+    b.put('hoopW', 6.3, 75.5, 0.5, 2, { keep: true }); b.put('hoopE', 35.2, 75.5, 0.5, 2, { keep: true });
+    b.put('bench', 9, 85.6, 2, 0.6); b.put('bench', 29, 85.6, 2, 0.6); b.put('vending', 37.6, 85.4, 0.9, 0.8, { col: '#2a6ae8', vend: true });
+    b.spots.push({ name: 'Outdoor court', type: 'court', street: true, x0: 3, y0: 65, x1: 39, y1: 88 });
+    // ---- the CAFETERIA HALL (north of the main building), reached round the west end
+    b.fill(41, 20, 47, 25, T.path); b.fill(23, 23, 47, 25, T.path); b.fill(23, 25, 26, 41, T.path);
+    b.building(30, 7, 58, 21, { name: 'Cafeteria hall', door: [43, 20], wide: true, to: 'canteen', at: [13, 14.2], roof: '#9a8a7a', sign: '食堂 CAFETERIA', front: '#e8e0d0', doorFloor: T.path, kind: 'canteen' });
+    b.portals[b.portals.length - 1].out = [44, 22.4];
     // fences around the grounds, the gate gap at the bottom
     for (let x = 0; x < 96; x++) { b.set(x, 0, T.fence); b.set(x, 91, x >= 40 && x < 56 ? T.path : T.fence); }
     for (let y = 0; y < 92; y++) { b.set(0, y, T.fence); b.set(95, y, T.fence); }
@@ -203,7 +221,7 @@
     for (let x = 41; x < 48; x++) b.set(x, SB.y1 - 1, T.tile); // the main doors (out of the genkan onto the courtyard)
     b.fill(45, 44, 48, 46, T.tile);
     // trees, benches, a fountain, vending machines, the gate, bike racks, a flagpole
-    [[4, 8], [6, 25], [18, 8], [20, 14], [18, 26], [3, 15], [22, 3], [28, 48], [34, 48], [66, 48], [72, 48], [28, 60], [72, 60], [41, 66], [55, 66], [41, 74], [55, 74], [36, 84], [60, 84], [8, 30], [24, 33], [2, 66], [6, 72], [12, 80], [20, 86], [28, 70], [32, 78], [86, 60], [56, 24], [40, 24], [30, 22], [48, 22]].forEach(([x, y], i) => b.put('tree', x, y, 1, 1, { tall: true, pink: i % 3 !== 2 }));
+    [[4, 8], [6, 25], [18, 8], [20, 14], [18, 26], [3, 15], [22, 3], [28, 48], [34, 48], [66, 48], [72, 48], [28, 60], [72, 60], [41, 66], [55, 66], [41, 74], [55, 74], [41, 84], [60, 84], [8, 30], [1, 90], [86, 60], [60, 22], [28, 3], [60, 4], [27, 21]].forEach(([x, y], i) => b.put('tree', x, y, 1, 1, { tall: true, pink: i % 3 !== 2 }));
     [[7, 22], [17, 22], [10, 9], [17, 17], [30, 52], [68, 52], [30, 57], [68, 57], [36, 60], [62, 60], [26, 66], [34, 66]].forEach(([x, y]) => b.put('bench', x, y, 2, 0.6));
     b.put('fountain', 48, 52, 4, 4); b.put('vending', 26, 45, 1, 0.9, { col: '#c8202c', vend: true }); b.put('vending', 27.1, 45, 1, 0.9, { col: '#2a6ae8', vend: true }); b.put('vending', 72.9, 45, 1, 0.9, { col: '#f4f4f4', vend: true });
     b.put('gatepost', 38.6, 89, 1.2, 2); b.put('gatepost', 56.2, 89, 1.2, 2); b.put('gatesign', 40, 89.4, 3.4, 0.8, { solid: false, keep: true });
@@ -238,6 +256,28 @@
     b.portal([0, 14, 1, 16], '1F', [76.6, 36.5], 'out to the grounds', { door: true });
     return b;
   } };
+  // ---------------------------------------------------------------- the cafeteria hall
+  DEFS.canteen = { name: 'Seirin High · cafeteria', W: 26, H: 16, build() {
+    const b = B('canteen', 26, 16); b.fill(0, 0, 26, 16, T.void);
+    b.room('Cafeteria', 'canteen', 0, 0, 26, 16, [[12, 15, 'S'], [13, 15, 'S']]);
+    b.portal([12, 15, 14, 16], '1F', [44, 22.4], 'out to the grounds', { door: true });
+    b.entry = [13, 14.2]; return b;
+  } };
+  // ---------------------------------------------------------------- other schools' gyms (in town): the same gym, their floor, their banner
+  const RIVAL_GYM = { kaijo: ['Kaijō', '海常高校 バスケットボール部', '#c89a62', '#2a5ad8', '#e8c890', 'rgba(42,90,216,0.55)', '海'], shutoku: ['Shūtoku', '秀徳高校 バスケットボール部', '#d8b07a', '#e88a18', '#f0cc98', 'rgba(244,150,32,0.6)', '秀'], too: ['Tōō', '桐皇学園 バスケットボール部', '#b88a58', '#24242a', '#d0a070', 'rgba(36,36,42,0.6)', '桐'] };
+  WD.RIVAL_GYM = RIVAL_GYM;
+  for (const key of Object.keys(RIVAL_GYM)) {
+    const [short, banner, floor, col, court, paint, crest] = RIVAL_GYM[key], id = 'gym_' + key;
+    DEFS[id] = { name: `${short} · gym`, W: 40, H: 30, school: key, build() {
+      const b = B(id, 40, 30); b.fill(0, 0, 40, 30, T.void);
+      b.room(`${short} gym`, 'gymfloor', 0, 2, 40, 28, [[0, 14, 'W'], [0, 15, 'W']], { court: [6, 6.5], banner, bannerCol: col, floor: court, paint, crest });
+      b.room(`${short} storage`, 'storage', 33, 2, 40, 7, [[34, 6, 'S'], [35, 6, 'S']]);
+      b.room(`${short} locker room`, 'locker', 0, 22, 7, 28, [[3, 22, 'N'], [4, 22, 'N']]);
+      b.spots.push({ name: `${short} court`, type: 'court', x0: 6, y0: 6.5, x1: 34, y1: 21.5 });
+      b.portal([0, 14, 1, 16], 'town', null, 'outside', { door: true, back: true });
+      b.entry = [2.2, 15]; b.floorCol = floor; return b;
+    } };
+  }
   // ---------------------------------------------------------------- your apartment
   DEFS.home = { name: 'Home', W: 18, H: 14, build() {
     const b = B('home', 18, 14); b.fill(0, 0, 18, 14, T.void);
@@ -278,7 +318,7 @@
     [107, 97, 121, 107, 'burger', 'MAJI BURGER', '#c8202c', true], [123, 97, 135, 107, 'konbini', 'KONBINI 24', '#3a9a5a', true], [137, 97, 153, 107, 'karaoke', 'KARAOKE ♪ UTA', '#7a3a9a', true],
     [107, 117, 119, 127, 'ramen', 'ラーメン 花火', '#8a5a30', false], [121, 117, 137, 127, 'arcade', 'GAME CENTER', '#2a6ae8', false], [139, 117, 151, 127, 'sports', 'SPORTS KANDA', '#e88a2a', false], [153, 117, 161, 127, 'cafe', 'CAFÉ LEMON', '#6a4a3a', false],
   ];
-  DEFS.town = { name: 'Town', W: 320, H: 280, G: 1, outdoor: true, build() {
+  DEFS.town = { name: 'Tokyo · Seirin ward', W: 320, H: 280, G: 1, outdoor: true, build() {
     const W0 = 320, H0 = 280, b = B('town', W0, H0, 1);
     b.fill(0, 0, W0, H0, T.grass);
     // the train line along the top, the river along the bottom
@@ -300,6 +340,7 @@
     office(4, 16, 30, 32, '#7a7a82', 'apartment'); office(44, 16, 64, 32, '#8a8a8a'); office(68, 16, 95, 32, '#7a6a6a');
     b.fill(106, 14, 226, 34, T.plaza);
     b.building(146, 15, 186, 25, { name: 'Seirin Station', roof: '#5a6a7a', front: '#e8e4dc', sign: '誠凛駅 STATION', kind: 'station' });
+    b.building(188, 26, 194, 31, { name: 'Koban', roof: '#e8e8e8', front: '#f4f4f4', sign: '交番 KOBAN', kind: 'koban' }); b.area('Koban', 186, 26, 196, 34);
     b.put('clock', 165, 28, 1, 1); b.put('busstop', 120, 30, 3, 1); b.put('taxi', 200, 29, 3.4, 1.6); b.put('taxi', 206, 29, 3.4, 1.6);
     [[110, 17], [126, 17], [200, 17], [216, 17], [112, 28], [214, 28]].forEach(([x, y]) => b.put('tree', x, y, 1, 1, { tall: true, pink: true }));
     b.area('Station plaza', 106, 14, 226, 34);
@@ -315,7 +356,8 @@
     // r2: the parking lot, offices, the SHOPPING STREET (a covered arcade between two rows of shops), the mall
     b.fill(2, 96, 32, 142, T.asphalt); b.area('Parking lot', 2, 96, 32, 142);
     for (let y = 98; y < 138; y += 5) for (let x = 4; x < 30; x += 4) if (GK.seeded(x * 7 + y)() < 0.7) b.put('car', x, y, 2, 3.4, { col: ['#c8202c', '#f4f4f4', '#2a2a30', '#2a6ae8', '#c8c8c8', '#e8b830'][(x + y) % 6] });
-    office(44, 98, 96, 118, '#6a6a72'); office(44, 122, 96, 140, '#8a7066');
+    const school = (x0, y0, x1, y1, key, sign, roof) => { const dx = Math.floor((x0 + x1) / 2) - 1; b.building(x0, y0, x1, y1, { name: GK.TEAMS[key].name, roof, front: '#e8e2d6', sign, kind: 'school', door: [dx, y1 - 1], wide: true, to: 'gym_' + key, doorFloor: T.walk }); b.portals[b.portals.length - 1].out = [dx + 1, y1 + 0.9]; b.fill(dx, y1, dx + 2, y1 + 3, T.walk); };
+    school(44, 98, 96, 118, 'shutoku', '秀徳高校 SHŪTOKU', '#8a7a5a'); office(44, 122, 96, 140, '#8a7066');
     b.fill(106, 96, 162, 142, T.plaza); b.area('Shopping street', 106, 96, 162, 142);
     for (const [x0, y0, x1, y1, inner, sign, col, south] of SHOPS) {
       const dx = Math.floor((x0 + x1) / 2) - 1;
@@ -327,7 +369,7 @@
     b.put('vending', 155, 98, 0.9, 0.8, { col: '#c8202c', vend: true }); b.put('vending', 156.1, 98, 0.9, 0.8, { col: '#2a6ae8', vend: true });
     b.put('fountain', 130, 131, 4, 4); [[112, 134], [146, 134]].forEach(([x, y]) => b.put('bench', x, y, 2, 0.6)); [[108, 130], [158, 130], [108, 139], [158, 139]].forEach(([x, y]) => b.put('tree', x, y, 1, 1, { tall: true }));
     b.building(172, 98, 224, 140, { name: 'Mall', roof: '#7a6a7a', front: '#e4e0e8', sign: 'MALL · ショッピング', kind: 'mall' });
-    office(236, 98, 288, 140, '#7a7a7a'); office(300, 98, 318, 140, '#6a7a6a');
+    school(236, 98, 288, 138, 'kaijo', '海常高校 KAIJŌ', '#5a7aa8'); office(300, 98, 318, 140, '#6a7a6a');
     // r3: houses, SEIRIN HIGH's front (walk through its gate → the school), apartments
     [[4, 152, '#6a5a4a'], [17, 152, '#5a6a7a'], [4, 166, '#7a5a5a'], [17, 166, '#5a7a5a'], [4, 180, '#6a6a8a'], [17, 180, '#8a7a5a']].forEach(([x, y, c]) => house(x, y, 10, 8, c));
     b.building(44, 152, 96, 178, { name: 'Seirin High', roof: '#8a9aa8', front: '#e8e2d6', sign: '誠凛高校 SEIRIN', kind: 'school' });
@@ -335,7 +377,7 @@
     b.portal([61, 179, 73, 181], '1F', [48, 87], 'Seirin High', { school: true });
     [[46, 184], [54, 184], [80, 184], [88, 184]].forEach(([x, y]) => b.put('tree', x, y, 1, 1, { tall: true, pink: true }));
     b.area('Seirin High (front gate)', 42, 150, 98, 196);
-    office(236, 152, 262, 190, '#7a6a6a', 'apartment'); office(266, 152, 288, 190, '#6a6a7a', 'apartment'); office(300, 152, 318, 190, '#8a7a6a', 'apartment');
+    school(236, 152, 288, 190, 'too', '桐皇学園 TŌŌ', '#4a4a52'); office(300, 152, 318, 190, '#8a7a6a', 'apartment');
     // the CENTRAL PARK (c2+c3, r3+r4): a full outdoor court, the pond, the SHRINE
     b.fill(106, 150, 226, 244, T.grass); b.area('Central park', 106, 150, 226, 244);
     b.fill(106, 192, 226, 195, T.path); b.fill(164, 150, 167, 244, T.path);
@@ -358,11 +400,37 @@
     b.spots.push({ name: 'Riverside court', type: 'court', street: true, x0: 126, y0: 253, x1: 148, y1: 264 });
     [[110, 255], [118, 257], [156, 255], [168, 257], [182, 255], [196, 257], [210, 255], [6, 255], [20, 257], [34, 255], [60, 257], [80, 255], [240, 255], [256, 257], [272, 255], [300, 257]].forEach(([x, y]) => b.put('tree', x, y, 1, 1, { tall: true, pink: true }));
     b.area('Riverside', 0, 252, 320, 264);
-    // street furniture: lamps along the sidewalks, a few vending machines
-    for (const [y, x0, x1] of ROADS_H) for (let x = x0 + 6; x < x1 - 4; x += 12) { if (b.at(x, y - 1) === T.grass || b.at(x, y - 1) === T.dirt || b.at(x, y - 1) === T.plaza) b.put('lamp', x, y - 1, 0.4, 0.4); }
-    for (const [x, y0, y1] of ROADS_V) for (let y = y0 + 6; y < y1 - 4; y += 14) { if (b.at(x - 1, y) === T.grass || b.at(x - 1, y) === T.plaza) b.put('lamp', x - 1, y, 0.4, 0.4); }
-    [[33, 74], [97, 70], [161, 182], [225, 120], [289, 160], [41, 190], [169, 60]].forEach(([x, y]) => { if (b.at(x, y) === T.grass || b.at(x, y) === T.walk || b.at(x, y) === T.plaza) b.put('vending', x - 0.4, y, 0.9, 0.8, { col: ['#c8202c', '#2a6ae8', '#f4f4f4'][(x + y) % 3], vend: true }); });
-    b.area('Town', 0, 0, W0, H0);
+    // ---- TOKYO: every free lot in the commercial / residential blocks gets a narrow building (a zakkyo with its vertical
+    // signs, a little shop, an izakaya, a clinic…), the rest is paved; green stays in the park, the shrine, the riverside
+    const R = GK.seeded(4242);
+    const GREEN = [[106, 150, 226, 244], [0, 250, 320, 266], [42, 150, 98, 196], [234, 14, 320, 88]];
+    const green = (x, y) => GREEN.some(([a, b2, c, d]) => x >= a && x < c && y >= b2 && y < d);
+    const objAt = (x0, y0, x1, y1) => b.obj.some((o) => o.x < x1 && o.x + o.w > x0 && o.y < y1 && o.y + o.h > y0);
+    const freeLot = (x0, y0, w, h) => { for (let y = y0 - 1; y < y0 + h + 2; y++) for (let x = x0 - 1; x < x0 + w + 1; x++) { if (b.at(x, y) !== T.grass || green(x, y)) return false; } return !objAt(x0 - 1, y0 - 1, x0 + w + 1, y0 + h + 2); };
+    const SIGNS = ['居酒屋', '歯科', '不動産', 'カラオケ', '美容室', 'ラーメン', '薬局', '書店', 'クリーニング', 'パチンコ', 'カフェ', '整骨院', '学習塾', '焼肉', '寿司', '喫茶', '質屋', 'ゲーム', '漫画喫茶', '牛丼', 'ホテル', '花屋', '眼科', '銀行'];
+    const NEON = ['#ff3a6a', '#3ae8ff', '#ffd23a', '#7aff5a', '#c85aff', '#ff8a2a', '#ffffff'];
+    const ROOFS = ['#6a6a72', '#7a7270', '#5a6068', '#807a70', '#5e5a62', '#706a5a', '#8a8278', '#4e5258'];
+    for (let y = 14; y < 250; y++) for (let x = 0; x < 318; x++) {
+      if (b.at(x, y) !== T.grass || green(x, y)) continue;
+      const w = 5 + Math.floor(R() * 7), h = 5 + Math.floor(R() * 5);
+      if (!freeLot(x, y, w, h)) continue;
+      const k = Math.floor(R() * SIGNS.length), tall = h >= 7;
+      b.building(x, y, x + w, y + h, { roof: ROOFS[Math.floor(R() * ROOFS.length)], front: ['#d8d2c6', '#c8ccd0', '#e0d8c8', '#b8b4ac', '#d0c4b4'][Math.floor(R() * 5)], kind: tall ? 'zakkyo' : 'office', kanban: { text: SIGNS[k], col: NEON[Math.floor(R() * NEON.length)], side: R() < 0.5 ? 0 : 1 }, sign: R() < 0.35 ? SIGNS[(k + 5) % SIGNS.length] : null, lanterns: SIGNS[k] === '居酒屋' || SIGNS[k] === '焼肉' || SIGNS[k] === 'ラーメン' });
+      x += w + 1;
+    }
+    for (let y = 14; y < 250; y++) for (let x = 0; x < W0; x++) if (b.at(x, y) === T.grass && !green(x, y)) b.set(x, y, T.walk);
+    // the SCRAMBLE crossing in front of the station (and a big screen over it)
+    b.put('scramble', 162, 34, 8, 8, { solid: false, keep: true });
+    b.put('bigscreen', 172, 15, 10, 3, { solid: false, keep: true });
+    // street furniture: lamps, utility poles (with their tangle of wires), vending machines everywhere
+    const okLamp = (t) => t === T.grass || t === T.dirt || t === T.plaza || t === T.walk;
+    for (const [y, x0, x1] of ROADS_H) for (let x = x0 + 6; x < x1 - 4; x += 12) { if (okLamp(b.at(x, y - 1))) b.put('lamp', x, y - 1, 0.4, 0.4); }
+    for (const [x, y0, y1] of ROADS_V) for (let y = y0 + 6; y < y1 - 4; y += 14) { if (okLamp(b.at(x - 1, y))) b.put('lamp', x - 1, y, 0.4, 0.4); }
+    b.wires = [];
+    for (const [y, x0, x1] of ROADS_H) { let prev = null; for (let x = x0 + 3; x < x1 - 2; x += 9) { if (b.at(x, y + 7) !== T.walk || green(x, y + 8)) { prev = null; continue; } const o = b.put('pole', x, y + 7.3, 0.4, 0.4, { solid: false }); if (prev) b.wires.push([prev.x, prev.y, o.x, o.y]); prev = o; } }
+    for (const [x, y0, y1] of ROADS_V) { let prev = null; for (let y = y0 + 4; y < y1 - 2; y += 10) { if (b.at(x + 7, y) !== T.walk || green(x + 8, y)) { prev = null; continue; } const o = b.put('pole', x + 7.3, y, 0.4, 0.4, { solid: false }); if (prev) b.wires.push([prev.x, prev.y, o.x, o.y]); prev = o; } }
+    [[33, 74], [97, 70], [161, 182], [225, 120], [289, 160], [41, 190], [169, 60], [105, 38], [233, 50], [97, 120], [33, 160], [161, 60], [289, 110], [225, 200], [41, 236], [169, 236], [233, 236]].forEach(([x, y], i) => { const t = b.at(x, y); if (t === T.walk || t === T.plaza) { b.put('vending', x - 0.4, y, 0.9, 0.8, { col: ['#c8202c', '#2a6ae8', '#f4f4f4'][(x + y) % 3], vend: true }); if (i % 2 === 0 && b.at(x + 1, y) === t) b.put('vending', x + 0.6, y, 0.9, 0.8, { col: ['#3aa86a', '#e8b830', '#c8202c'][(x + y) % 3], vend: true }); } });
+    b.area('Streets', 0, 0, W0, H0);
     return b;
   } };
   WD.DEFS = DEFS;
@@ -376,7 +444,7 @@
   function drawTile(x, m, tx, ty, X, Y) {
     const t = m.tiles[ty * m.W + tx];
     if (t === T.wall || t === T.fence || t === T.roof) return;
-    x.fillStyle = TCOL[t] || '#888'; x.fillRect(X, Y, PS, PS);
+    x.fillStyle = (t === T.gym && m.floorCol) || TCOL[t] || '#888'; x.fillRect(X, Y, PS, PS);
     const n0 = hash(tx, ty), n1 = hash(tx + 31, ty * 7);
     switch (t) {
       case T.grass: case T.field:
@@ -446,13 +514,20 @@
     else if (bd.door) { const DX = bd.door[0] * PS - ox, DW = bd.wide ? 2 * PS : PS; x.fillStyle = '#3a2a22'; x.fillRect(DX + 2, Y + h - fh + 6, DW - 4, fh - 6); x.fillStyle = 'rgba(255,230,160,0.35)'; x.fillRect(DX + 3, Y + h - fh + 7, DW - 6, 3); }
     if (bd.sign) { x.font = 'bold 9px "Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif'; const tw = x.measureText(bd.sign).width + 10, sx = X + w / 2 - tw / 2, sy = fy - 12; x.fillStyle = 'rgba(0,0,0,0.3)'; x.fillRect(sx + 2, sy + 2, tw, 13); x.fillStyle = bd.kind === 'shop' ? roof : '#f4efe4'; x.fillRect(sx, sy, tw, 13); x.fillStyle = bd.kind === 'shop' ? '#ffffff' : '#2a2a2a'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(bd.sign, X + w / 2, sy + 7); }
     if (bd.home) { x.fillStyle = '#ffd84a'; x.fillRect(bd.door[0] * PS - ox + 4, Y + h - fh - 6, 8, 4); }
+    if (bd.kanban) { // a vertical sign hanging off the front corner (tategata kanban)
+      const K = bd.kanban, chars = [...K.text], kh = chars.length * 9 + 6, kx = K.side ? X + w - 12 : X + 3, ky = fy - kh + fh - 4;
+      x.fillStyle = 'rgba(0,0,0,0.35)'; x.fillRect(kx + 2, ky + 2, 10, kh); x.fillStyle = '#1a1a22'; x.fillRect(kx - 1, ky - 1, 12, kh + 2); x.fillStyle = K.col; x.fillRect(kx, ky, 10, kh);
+      x.fillStyle = '#16161c'; x.font = 'bold 8px "Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; chars.forEach((c, i) => x.fillText(c, kx + 5, ky + 7 + i * 9));
+      if (!bd.door) { x.fillStyle = '#3a3a40'; x.fillRect(X + w / 2 - 5, Y + h - 10, 10, 8); x.fillStyle = 'rgba(255,230,160,0.35)'; x.fillRect(X + w / 2 - 4, Y + h - 9, 8, 2); }
+    }
+    if (bd.lanterns) for (let k = 0; k < 2; k++) { const lx = X + w / 2 - 14 + k * 24, ly = Y + h - 12; x.fillStyle = '#2a1a1a'; x.fillRect(lx + 2, ly - 2, 1, 2); x.fillStyle = '#d82a2a'; x.fillRect(lx, ly, 6, 8); x.fillStyle = '#ffd8a0'; x.fillRect(lx + 1, ly + 3, 4, 1); }
   }
   const rr = (x, X, Y, w, h, col, edge) => { x.fillStyle = 'rgba(0,0,0,0.16)'; x.fillRect(Math.round(X) + 1, Math.round(Y) + 2, Math.round(w) + 2, Math.round(h) + 2); x.fillStyle = edge || 'rgba(0,0,0,0.45)'; x.fillRect(Math.round(X) - 1, Math.round(Y) - 1, Math.round(w) + 2, Math.round(h) + 2); x.fillStyle = col; x.fillRect(Math.round(X), Math.round(Y), Math.round(w), Math.round(h)); };
-  function courtLines(x, X, Y, w, h, full) {
+  function courtLines(x, X, Y, w, h, full, paint) {
     x.strokeStyle = 'rgba(255,255,255,0.9)'; x.lineWidth = 1; x.strokeRect(X + 0.5, Y + 0.5, w, h);
     if (full) { x.beginPath(); x.moveTo(X + w / 2 + 0.5, Y); x.lineTo(X + w / 2 + 0.5, Y + h); x.stroke(); x.beginPath(); x.arc(X + w / 2, Y + h / 2, 1.8 * PS, 0, 7); x.stroke(); }
     const keys = full ? [[X, 1], [X + w, -1]] : [[X, 1]];
-    for (const [kx, d] of keys) { x.fillStyle = 'rgba(184,35,47,0.5)'; const kw = 5.8 * PS, kh = 4.9 * PS; x.fillRect(d > 0 ? kx : kx - kw, Y + h / 2 - kh / 2, kw, kh); x.strokeRect((d > 0 ? kx : kx - kw) + 0.5, Y + h / 2 - kh / 2 + 0.5, kw, kh); x.beginPath(); x.arc(kx + d * 1.6 * PS, Y + h / 2, 6.75 * PS, d > 0 ? -1.35 : Math.PI - 1.35, d > 0 ? 1.35 : Math.PI + 1.35); x.stroke(); }
+    for (const [kx, d] of keys) { x.fillStyle = paint || 'rgba(184,35,47,0.5)'; const kw = 5.8 * PS, kh = 4.9 * PS; x.fillRect(d > 0 ? kx : kx - kw, Y + h / 2 - kh / 2, kw, kh); x.strokeRect((d > 0 ? kx : kx - kw) + 0.5, Y + h / 2 - kh / 2 + 0.5, kw, kh); x.beginPath(); x.arc(kx + d * 1.6 * PS, Y + h / 2, 6.75 * PS, d > 0 ? -1.35 : Math.PI - 1.35, d > 0 ? 1.35 : Math.PI + 1.35); x.stroke(); }
   }
   function drawObj(x, o, ox, oy) {
     const X = o.x * PS - ox, Y = o.y * PS - oy, w = o.w * PS, h = o.h * PS;
@@ -494,7 +569,7 @@
       case 'table2': rr(x, X, Y, w, h, o.col || '#d8c8a8'); x.fillStyle = 'rgba(255,255,255,0.25)'; x.fillRect(X + 2, Y + 2, w - 4, 2); break;
       case 'counter': rr(x, X, Y, w, h, o.col || '#9a9a98'); x.fillStyle = '#e8e4dc'; x.fillRect(X, Y, w, 3); break;
       case 'steps': break;
-      case 'court2': x.fillStyle = '#e0b478'; x.fillRect(X, Y, w, h); for (let k = 0; k < h; k += 3) { x.fillStyle = 'rgba(120,70,20,0.08)'; x.fillRect(X, Y + k, w, 1); } courtLines(x, X, Y, w, h, true); x.fillStyle = 'rgba(200,32,44,0.55)'; x.beginPath(); x.arc(X + w / 2, Y + h / 2, 1.8 * PS, 0, 7); x.fill(); x.fillStyle = '#ffffff'; x.font = 'bold 18px serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('誠', X + w / 2, Y + h / 2 + 1); break;
+      case 'court2': x.fillStyle = o.floor || '#e0b478'; x.fillRect(X, Y, w, h); for (let k = 0; k < h; k += 3) { x.fillStyle = 'rgba(120,70,20,0.08)'; x.fillRect(X, Y + k, w, 1); } courtLines(x, X, Y, w, h, true, o.paint); x.fillStyle = o.paint || 'rgba(200,32,44,0.55)'; x.beginPath(); x.arc(X + w / 2, Y + h / 2, 1.8 * PS, 0, 7); x.fill(); x.fillStyle = '#ffffff'; x.font = 'bold 18px serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(o.crest || '誠', X + w / 2, Y + h / 2 + 1); break;
       case 'court3': courtLines(x, X, Y, w, h, true); break;
       case 'court4': x.strokeStyle = 'rgba(255,255,255,0.85)'; x.strokeRect(X + 0.5, Y + 0.5, w, h); x.fillStyle = 'rgba(232,184,48,0.35)'; x.fillRect(X + w / 2 - 2.45 * PS, Y, 4.9 * PS, 5.8 * PS); x.beginPath(); x.arc(X + w / 2, Y + 1.6 * PS, 6.75 * PS, 0.15, Math.PI - 0.15); x.stroke(); break;
       case 'hoopW': case 'hoopE': rr(x, X, Y, w, h, '#e8eef4'); x.strokeStyle = '#ee6a22'; x.beginPath(); x.arc(o.type === 'hoopW' ? X + w + 5 : X - 5, Y + h / 2, 4.5, 0, 7); x.stroke(); break;
@@ -504,7 +579,7 @@
       case 'scorer': rr(x, X, Y, w, h, '#20242c'); x.fillStyle = '#e8b830'; x.fillRect(X + 4, Y + 3, w - 8, 2); break;
       case 'cart': rr(x, X, Y, w, h, '#7a7a80'); for (let k = 0; k < 4; k++) { x.fillStyle = '#e87a2a'; x.beginPath(); x.arc(X + 4 + (k % 2) * 8, Y + 5 + Math.floor(k / 2) * 9, 3.5, 0, 7); x.fill(); } break;
       case 'mats': rr(x, X, Y, w, h, '#2a5aa8'); break;
-      case 'banner': x.fillStyle = '#c8202c'; x.fillRect(X, Y, w, 11); x.fillStyle = '#fff'; x.font = 'bold 8px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(o.text || '', X + w / 2, Y + 6); break;
+      case 'banner': x.fillStyle = o.col || '#c8202c'; x.fillRect(X, Y, w, 11); x.fillStyle = '#fff'; x.font = 'bold 8px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(o.text || '', X + w / 2, Y + 6); break;
       case 'stage': rr(x, X, Y, w, h, '#7a3a30'); x.fillStyle = '#b82a30'; x.fillRect(X, Y, w, 6); break;
       case 'kamiza': rr(x, X, Y, w, h, '#6a4020'); x.fillStyle = '#e8e4dc'; x.fillRect(X + w / 2 - 6, Y + 2, 12, 5); break;
       case 'rack': rr(x, X, Y, w, h, '#5a3a20'); x.fillStyle = '#c8b888'; for (let k = 4; k < h; k += 8) x.fillRect(X + 1, Y + k, 6, 2); break;
@@ -527,7 +602,9 @@
       case 'lowtable': rr(x, X, Y, w, h, '#a87848'); break;
       case 'fridge': rr(x, X, Y, w, h, '#e8eef4'); x.fillStyle = '#9aa'; x.fillRect(X + w - 4, Y + 3, 1, 6); break;
       case 'tub': rr(x, X, Y, w, h, '#f4f8fc'); x.fillStyle = '#9ad0f0'; x.fillRect(X + 3, Y + 3, w - 6, h - 6); break;
-      case 'menuboard': x.fillStyle = '#1a1a1a'; x.fillRect(X, Y, w, 11); x.fillStyle = '#e8b830'; x.font = 'bold 7px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('BURGER · SHAKE · FRIES', X + w / 2, Y + 6); break;
+      case 'menuboard': x.fillStyle = '#1a1a1a'; x.fillRect(X, Y, w, 11); x.fillStyle = '#e8b830'; x.font = 'bold 7px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(o.text || 'BURGER · SHAKE · FRIES', X + w / 2, Y + 6); break;
+      case 'breadrack': for (let k = 2; k < w - 4; k += 7) { x.fillStyle = ['#d89a4a', '#e8c070', '#c8783a'][(k / 7 | 0) % 3]; x.fillRect(X + k, Y + 1, 5, 4); x.fillStyle = 'rgba(255,255,255,0.3)'; x.fillRect(X + k + 1, Y + 1, 3, 1); } break;
+      case 'ticket': rr(x, X, Y, w, h, o.col || '#2a6ae8'); x.fillStyle = '#e8f4ff'; x.fillRect(X + 3, Y + 2, w - 6, 4); x.fillStyle = '#e8b830'; for (let k = 0; k < 3; k++) x.fillRect(X + 3 + k * 5, Y + 8, 3, 2); break;
       case 'gondola': rr(x, X, Y, w, h, '#e8e4dc'); for (let k = 3; k < h; k += 5) { x.fillStyle = ['#c8202c', '#2a6ae8', '#e8b830', '#3aa86a'][(k / 5 | 0) % 4]; x.fillRect(X + 2, Y + k, w - 4, 3); } break;
       case 'fridge2': rr(x, X, Y, w, h, '#c8e4f4'); for (let k = 2; k < w; k += 7) { x.fillStyle = ['#e8202c', '#3aa86a', '#f4f4f4', '#e8b830'][(k / 7 | 0) % 4]; x.fillRect(X + k, Y + 3, 4, h - 6); } break;
       case 'magazine': rr(x, X, Y, w, h, '#d8d0c0'); break;
@@ -553,10 +630,15 @@
       case 'lantern': rr(x, X, Y, w, h, '#a8a8a0'); x.fillStyle = '#ffe8a0'; x.fillRect(X + 4, Y + 3, w - 8, 4); break;
       case 'saisen': rr(x, X, Y, w, h, '#6a4020'); x.fillStyle = '#e8c040'; x.fillRect(X + 4, Y + 3, w - 8, 2); break;
       case 'lamp': x.fillStyle = '#4a4a52'; x.fillRect(X + 2, Y - 22, 2, 26); x.fillStyle = '#f4f0d0'; x.fillRect(X, Y - 24, 6, 3); break;
+      case 'pole': x.fillStyle = '#8a8478'; x.fillRect(X + 2, Y - 40, 3, 44); x.fillStyle = '#6a6458'; x.fillRect(X - 4, Y - 36, 15, 2); x.fillRect(X - 2, Y - 30, 11, 2); x.fillStyle = '#5a5e62'; x.fillRect(X + 5, Y - 26, 5, 6); x.fillStyle = '#e8d040'; x.fillRect(X + 2, Y - 6, 3, 1); x.fillStyle = '#1a1a1a'; x.fillRect(X + 2, Y - 5, 3, 1); break;
+      case 'scramble': { // diagonal zebras across the intersection + the usual ones around it
+        x.save(); x.beginPath(); x.rect(X, Y, w, h); x.clip(); x.strokeStyle = 'rgba(240,240,240,0.85)'; x.lineWidth = 5; x.setLineDash([4, 5]);
+        x.beginPath(); x.moveTo(X + 6, Y + 6); x.lineTo(X + w - 6, Y + h - 6); x.moveTo(X + w - 6, Y + 6); x.lineTo(X + 6, Y + h - 6); x.stroke(); x.setLineDash([]); x.restore(); break; }
+      case 'bigscreen': { rr(x, X, Y - 18, w, h + 6, '#1a1a22'); x.fillStyle = '#2a3a6a'; x.fillRect(X + 3, Y - 15, w - 6, h); x.fillStyle = '#ff3a6a'; x.fillRect(X + 6, Y - 12, w * 0.3, h - 6); x.fillStyle = '#3ae8ff'; x.font = 'bold 8px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('WINTER CUP · 誠凛', X + w * 0.62, Y - 15 + h / 2); break; }
     }
   }
   // which objects are drawn live (they stand up over people)
-  const LIVE = new Set(['tree', 'lamp', 'flagpole', 'clock', 'torii']);
+  const LIVE = new Set(['tree', 'lamp', 'flagpole', 'clock', 'torii', 'pole']);
   WD.isLive = (o) => LIVE.has(o.type);
   // ---------------------------------------------------------------- the map image: whole (small maps) or in chunks (the town)
   const CH = 32;
@@ -599,6 +681,82 @@
     drawObj(x, o, o.x * PS - sx, o.y * PS - sy);
   };
 
+  // ================================================================ Tokyo overhead: the wires between the poles (drawn over people)
+  WD.overlay = function (x, m, cx, cy, BW, BH) {
+    if (!m.wires) return;
+    x.strokeStyle = 'rgba(18,18,22,0.7)'; x.lineWidth = 1;
+    for (const [x0, y0, x1, y1] of m.wires) {
+      const X0 = x0 * PS - cx + 3, X1 = x1 * PS - cx + 3, Y0 = y0 * PS - cy, Y1 = y1 * PS - cy;
+      if (Math.max(X0, X1) < -20 || Math.min(X0, X1) > BW + 20 || Math.max(Y0, Y1) < -60 || Math.min(Y0, Y1) > BH + 60) continue;
+      for (const [dy, sag] of [[-35, 7], [-29, 9], [-24, 5]]) { x.beginPath(); x.moveTo(X0, Y0 + dy); x.quadraticCurveTo((X0 + X1) / 2, (Y0 + Y1) / 2 + dy + sag, X1, Y1 + dy); x.stroke(); }
+    }
+  };
+  // ================================================================ traffic: cars on every lane (they drive on the left and stop for
+  // you), and the train along the line at the top of the map
+  const TR = (WD.traffic = { cars: [], lanes: [], train: null, trainT: 12 });
+  TR.init = function () {
+    if (TR.lanes.length) return;
+    const R = GK.seeded(77), COLS = ['#f4f4f4', '#2a2a30', '#c8c8cc', '#c8202c', '#2a4a8a', '#8a8a90', '#f4f4f4', '#3a5a3a'];
+    for (const [y, x0, x1] of ROADS_H) { TR.lanes.push({ h: true, dir: 1, c: y + 2.6, a: x0, b: x1 }); TR.lanes.push({ h: true, dir: -1, c: y + 5.4, a: x0, b: x1 }); }
+    for (const [x, y0, y1] of ROADS_V) { TR.lanes.push({ h: false, dir: 1, c: x + 5.4, a: y0, b: y1 }); TR.lanes.push({ h: false, dir: -1, c: x + 2.6, a: y0, b: y1 }); }
+    for (const L of TR.lanes) {
+      const n = Math.max(1, Math.round((L.b - L.a) / 75));
+      for (let i = 0; i < n; i++) {
+        const r = R(), type = r < 0.16 ? 'taxi' : r < 0.24 ? 'truck' : r < 0.28 ? 'bus' : r < 0.33 ? 'bike' : 'car';
+        TR.cars.push({ L, s: L.a + (L.b - L.a) * (i + R() * 0.6) / n, v: 0, vmax: type === 'bike' ? 7 : type === 'bus' || type === 'truck' ? 8 : 10 + R() * 3, type, len: type === 'bus' ? 9 : type === 'truck' ? 6 : type === 'bike' ? 1.8 : 4.2, col: type === 'taxi' ? '#e8b830' : type === 'bus' ? '#3aa86a' : type === 'truck' ? '#e8e4dc' : COLS[Math.floor(R() * COLS.length)] });
+      }
+    }
+  };
+  const carXY = (c) => (c.L.h ? { x: c.s, y: c.L.c } : { x: c.L.c, y: c.s });
+  TR.update = function (dt, me, people) {
+    TR.init();
+    const byLane = new Map(); for (const c of TR.cars) { if (!byLane.has(c.L)) byLane.set(c.L, []); byLane.get(c.L).push(c); }
+    for (const [L, list] of byLane) {
+      list.sort((a, b) => (a.s - b.s) * L.dir);
+      for (let i = 0; i < list.length; i++) {
+        const c = list[i], nxt = list[(i + 1) % list.length];
+        let gap = nxt === c ? 1e9 : (nxt.s - c.s) * L.dir; if (gap < 0) gap += L.b - L.a;
+        let want = c.vmax; if (gap < c.len / 2 + nxt.len / 2 + 3) want = Math.min(want, Math.max(0, nxt.v - 1)); else if (gap < 14) want = Math.min(want, nxt.v + 2);
+        // stop for you (and for anyone standing right in the lane)
+        const P = carXY(c), check = (q) => { const ahead = L.h ? (q.x - P.x) * L.dir : (q.y - P.y) * L.dir, side = L.h ? Math.abs(q.y - P.y) : Math.abs(q.x - P.x); return ahead > 0 && ahead < c.len / 2 + 4.5 && side < 1.5; };
+        if (me && check(me)) { want = 0; if (c.v > 2 && !c.honkT) { c.honkT = 3; GK.emit('sfx', 'whistle'); } }
+        if (people) for (const q of people) if (Math.abs(q.x - P.x) < 8 && Math.abs(q.y - P.y) < 8 && check(q)) { want = 0; break; }
+        c.honkT = Math.max(0, (c.honkT || 0) - dt);
+        c.v += GK.clamp(want - c.v, -9 * dt, 3 * dt);
+        c.s += c.v * dt * L.dir;
+        if (L.dir > 0 && c.s > L.b + 4) c.s = L.a - 4; if (L.dir < 0 && c.s < L.a - 4) c.s = L.b + 4;
+      }
+    }
+    // the train: every so often, a long silver-and-green one
+    if (TR.train) { TR.train.x += TR.train.v * dt; if (TR.train.x < -120 || TR.train.x > 440) TR.train = null; }
+    else if ((TR.trainT -= dt) <= 0) { TR.trainT = GK.rand(25, 60); const dir = Math.random() < 0.5 ? 1 : -1; TR.train = { x: dir > 0 ? -100 : 420, v: dir * 22, y: dir > 0 ? 7.2 : 10.2, n: 6 }; }
+  };
+  TR.draw = function (x, m, cx, cy, BW, BH, night) {
+    if (m.id !== 'town') return;
+    TR.init();
+    for (const c of TR.cars) {
+      const P = carXY(c), X = P.x * PS - cx, Y = P.y * PS - cy; if (X < -160 || X > BW + 160 || Y < -160 || Y > BH + 160) continue;
+      const hz = c.L.h, Lw = c.len * PS, Wd = (c.type === 'bike' ? 0.7 : c.type === 'bus' || c.type === 'truck' ? 2.3 : 1.75) * PS, w = hz ? Lw : Wd, h = hz ? Wd : Lw, X0 = Math.round(X - w / 2), Y0 = Math.round(Y - h / 2);
+      x.fillStyle = 'rgba(0,0,0,0.3)'; x.fillRect(X0 + 2, Y0 + 3, w, h);
+      x.fillStyle = '#15151a'; x.fillRect(X0 - 1, Y0 - 1, w + 2, h + 2); x.fillStyle = c.col; x.fillRect(X0, Y0, w, h);
+      const f = c.L.dir; // windscreens toward the front
+      x.fillStyle = 'rgba(40,60,85,0.8)';
+      if (c.type === 'bike') { x.fillStyle = '#e8e4dc'; x.fillRect(X0 + (hz ? w / 2 - 2 : 1), Y0 + (hz ? 1 : h / 2 - 2), 4, 4); }
+      else if (hz) { x.fillRect(f > 0 ? X0 + w - 18 : X0 + 6, Y0 + 3, 12, h - 6); if (c.type === 'car' || c.type === 'taxi') x.fillRect(f > 0 ? X0 + 6 : X0 + w - 14, Y0 + 3, 8, h - 6); if (c.type === 'bus') for (let k = 8; k < w - 20; k += 14) { x.fillStyle = 'rgba(200,230,255,0.6)'; x.fillRect(X0 + k, Y0 + 2, 10, 3); x.fillRect(X0 + k, Y0 + h - 5, 10, 3); } }
+      else { x.fillRect(X0 + 3, f > 0 ? Y0 + h - 18 : Y0 + 6, w - 6, 12); if (c.type === 'car' || c.type === 'taxi') x.fillRect(X0 + 3, f > 0 ? Y0 + 6 : Y0 + h - 14, w - 6, 8); }
+      if (c.type === 'taxi') { x.fillStyle = '#c8202c'; x.fillRect(Math.round(X) - 3, Math.round(Y) - 2, 6, 4); }
+      if (night > 0.2) { x.fillStyle = `rgba(255,245,200,${0.7 * night})`; const hx = hz ? (f > 0 ? X0 + w : X0 - 3) : X0 + 2, hy = hz ? Y0 + 2 : (f > 0 ? Y0 + h : Y0 - 3); if (hz) { x.fillRect(hx, hy, 3, 3); x.fillRect(hx, Y0 + h - 5, 3, 3); } else { x.fillRect(hx, hy, 3, 3); x.fillRect(X0 + w - 5, hy, 3, 3); } }
+    }
+    const t = TR.train; if (t) {
+      for (let k = 0; k < t.n; k++) {
+        const X = (t.x - Math.sign(t.v) * k * 20.5) * PS - cx, Y = t.y * PS - cy - 12; if (X < -340 || X > BW + 20) continue;
+        x.fillStyle = 'rgba(0,0,0,0.3)'; x.fillRect(X + 3, Y + 4, 20 * PS, 2.6 * PS); x.fillStyle = '#1a1a1e'; x.fillRect(X - 1, Y - 1, 20 * PS + 2, 2.6 * PS + 2);
+        x.fillStyle = '#d8dce0'; x.fillRect(X, Y, 20 * PS, 2.6 * PS); x.fillStyle = '#3aa86a'; x.fillRect(X, Y + 2.6 * PS - 9, 20 * PS, 4);
+        for (let w = 10; w < 20 * PS - 14; w += 22) { x.fillStyle = night > 0.3 ? 'rgba(255,240,190,0.85)' : 'rgba(60,90,120,0.8)'; x.fillRect(X + w, Y + 6, 14, 10); }
+      }
+    }
+  };
+
   // ================================================================ the API
   WD.maps = {};
   WD.get = function (id) {
@@ -616,7 +774,8 @@
     return m.name;
   };
   WD.spotObj = function (id, x, y) { const m = WD.get(id); return m.spots.find((s) => s.type !== 'area' && x >= s.x0 && x < s.x1 && y >= s.y0 && y < s.y1) || m.spots.find((s) => s.type === 'area' && x >= s.x0 && x < s.x1 && y >= s.y0 && y < s.y1) || null; };
-  WD.find = function (name) { for (const id of Object.keys(DEFS)) { const m = WD.get(id), s = m.spots.find((q) => q.name === name); if (s) return { map: id, s }; } return null; };
+  const FOUND = {};
+  WD.find = function (name) { if (name in FOUND) return FOUND[name]; for (const id of Object.keys(DEFS)) { const m = WD.get(id), s = m.spots.find((q) => q.name === name); if (s) return (FOUND[name] = { map: id, s }); } return (FOUND[name] = null); };
   WD.portalAt = (id, x, y) => WD.get(id).portals.find((p) => x >= p.r[0] && x < p.r[2] && y >= p.r[1] && y < p.r[3]);
   WD.freePoint = function (id, x0, y0, x1, y1, tries = 50) {
     const m = WD.get(id);

@@ -14,7 +14,7 @@
   ST.WEEK = WEEK;
   ST.wd = (day) => ((day - 1) % 7 + 7) % 7;          // 0 = Monday (day 1 is a Monday in April)
   ST.clock = (t) => `${String(Math.floor(t / 60) % 24).padStart(2, '0')}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
-  const SCHOOL = new Set(['1F', '2F', 'roof', 'gym']);
+  const SCHOOL = new Set(['1F', '2F', 'roof', 'gym', 'canteen']);
   ST.atSchool = (map) => SCHOOL.has(map || (ST.S && ST.S.map));
   ST.YOUR_CLASS = '1-B';
   // the part of the day
@@ -116,6 +116,8 @@
     events();
     if (!GK.chat.active) moveMe(dt);
     GK.people.update(dt);
+    if (ST.me.map === 'town') WD.traffic.update(dt, ST.me, GK.people.onThisMap());
+    GK.events && GK.events.update(dt);
     ST.saveT = (ST.saveT || 0) + dt; if (ST.saveT > 20) { ST.saveT = 0; ST.syncMe(); ST.save(); }
   }
 
@@ -139,11 +141,9 @@
       if (per === 'class' && !d.am && S.t < 12 * 60) ST.classSession('am');
       else if (per === 'class2' && !d.pm && S.t < 15 * 60) ST.classSession('pm');
     }
-    // the gym: practice (weekdays) or the practice game (Sunday)
-    if (me.map === 'gym' && !GK.chat.active) {
-      if (wd < 5 && S.t >= 15 * 60 + 15 && S.t < 19 * 60 && !d.train) ST.training();
-      else if (wd === 6 && S.t >= 9 * 60 + 40 && S.t < 12 * 60 + 30 && !d.game) ST.practiceGame();
-    }
+    // the gym: practice (weekdays — once everyone's there) or the practice game (Sunday)
+    if (me.map === 'gym' && wd < 5 && S.t >= 15 * 60 && S.t < 19 * 60 && !d.train) practiceTick(d);
+    else if (me.map === 'gym' && !GK.chat.active && wd === 6 && S.t >= 9 * 60 + 40 && S.t < 12 * 60 + 30 && !d.game) ST.practiceGame();
   }
   function passOut() {
     const S = ST.S; GK.chat.active && GK.chat.close();
@@ -179,16 +179,68 @@
     };
   };
 
+  // ---------------------------------------------------------------- practice starts when the team is all there
+  // Everyone who's at school today (skippers don't count) has to be in the gym. Until it starts you can talk to anyone;
+  // talking to Riko lets you start it; 30 minutes after everyone's in, Riko loses it and starts it herself. Show up more
+  // than 30 minutes late and they're already running laps.
+  const PRACTICE_AT = 15 * 60 + 20;
+  ST.practiceState = function () {
+    const S = ST.S, d = S.done[S.day] || {}, P = GK.people;
+    const exp = P.team().concat(P.get('riko') ? [P.get('riko')] : []).filter((p) => { if (p.follow) return true; const g = P.plan(p); return !g.hidden && g.map === 'gym'; });
+    const here = exp.filter((p) => p.map === 'gym' && (p.follow || p.state !== 'walk' || p.laps));
+    return { exp, here, ready: !!exp.length && here.length >= exp.length, d };
+  };
+  ST.canStartPractice = function () {
+    const S = ST.S; if (!S || ST.me.map !== 'gym') return false;
+    const wd = ST.wd(S.day), d = S.done[S.day] || {};
+    return wd < 5 && S.t >= PRACTICE_AT - 5 && S.t < 19 * 60 && !d.train;
+  };
+  function practiceTick(d) {
+    const S = ST.S, P = GK.people, t = S.t, riko = P.get('riko');
+    if (t < PRACTICE_AT) { if (!d.earlyNote) { d.earlyNote = true; GK.emit('toast', '🏀 Practice is at 15:20 — the team\'s still in class', 3); } return; }
+    if (d.gymIn == null) {
+      d.gymIn = t;
+      if (t > PRACTICE_AT + 30) { // you're over half an hour late: they're already running
+        P.atPractice(); P.laps(true); d.lateStart = t + 6;
+        if (riko) setTimeout(() => P.bubble(riko, GK.pick(['THERE you are! Everyone\'s been running for half an hour!', 'LATE! Look at them — they\'re on lap forty because of you!']), 3.5), 300);
+        GK.emit('banner', { text: 'YOU\'RE LATE', sub: 'The team is already running laps', kind: 'ref' });
+      }
+    }
+    if (d.lateStart != null) { if (t >= d.lateStart && !GK.chat.active) { P.laps(false); ST.training({ late: true }); } return; }
+    const st = ST.practiceState();
+    if (d.readyAt == null && (st.ready || t > PRACTICE_AT + 70)) {
+      d.readyAt = Math.max(t, d.gymIn);
+      if (riko && riko.map === 'gym') P.bubble(riko, st.ready ? GK.pick(['Everyone\'s here! Warm up — we start soon.', 'Okay, everyone\'s in. Stretch! I\'ll call it.']) : 'Whoever isn\'t here yet is running double tomorrow!', 3.4);
+    }
+    if (d.readyAt != null && t - d.readyAt >= 30) {
+      if (GK.chat.active) GK.chat.close();
+      GK.emit('shake', 5); GK.emit('banner', { text: 'RIKO: "LINE UP!!"', sub: 'Thirty minutes of chit-chat is enough', kind: 'big' });
+      if (riko) P.bubble(riko, 'WHAT ARE YOU ALL DOING?! PRACTICE. STARTS. NOW!!', 3);
+      setTimeout(() => { if (!d.train && ST.on) ST.training({ yelled: true }); }, 900);
+      d.readyAt = 1e9;
+    }
+  }
+  ST.practiceGoal = function () {
+    const S = ST.S, d = S.done[S.day] || {};
+    if (ST.me.map !== 'gym') return '🏀 Practice — the gym';
+    if (S.t < PRACTICE_AT) return '🏀 Practice at 15:20';
+    if (d.lateStart != null) return '🏃 They\'re running laps…';
+    const st = ST.practiceState();
+    if (d.readyAt == null) return `🏀 Waiting for the team (${st.here.length}/${st.exp.length}) — talk to Riko to start`;
+    return `🏀 Talk to Riko to start · she starts in ${Math.max(0, Math.ceil(30 - (S.t - d.readyAt)))} min`;
+  };
   // ---------------------------------------------------------------- practice: Riko's drills (two cognitive games), then a scrimmage
   const DRILLS = [['eagle', 'Eagle Eye drill', '"Track the ball. Izuki-kun does this in his sleep."'], ['react', 'Whistle starts', '"First step wins the game. Go on the whistle!"'], ['plays', 'Set plays', '"Memorise the play — if you mess it up, laps!"'], ['memory', 'Floor reading', '"Where were the defenders? Show me."'], ['math', 'Clock math', '"Score, time, fouls — do the math in your head. Fast!"']];
-  ST.training = function () {
-    const S = ST.S, d = S.done[S.day]; if (d.train) return; d.train = true;
-    const first = !S.flags.firstTraining, late = S.t > 15 * 60 + 40;
-    GK.people.atPractice();
+  ST.training = function (o = {}) {
+    const S = ST.S, d = S.done[S.day] = S.done[S.day] || {}; if (d.train) return; d.train = true;
+    if (GK.chat.active) GK.chat.close();
+    const first = !S.flags.firstTraining, late = !!o.late;
+    GK.people.laps(false); GK.people.atPractice();
     const riko = GK.people.get('riko'), team = GK.people.team().filter((p) => p.map === 'gym');
     const opener = first
       ? [{ who: 'riko', say: 'Alright, line up! You — the transfer student. I\'m Aida Riko, the coach. Yes, the coach.' }, { who: 'riko', say: 'First, take your shirt off. *studies you* …hm. I\'ll be reading your numbers from now on.' }]
-      : late ? [{ who: 'riko', say: GK.pick(['You\'re LATE. Twenty extra laps after this.', 'Do you know what time it is? Triple menu for you.']) }]
+      : late ? [{ who: 'riko', say: GK.pick(['You\'re LATE. Everyone ran without you — twenty extra laps after this.', 'Do you know what time it is? They\'ve been running for half an hour. Triple menu for you.']) }]
+      : o.yelled ? [{ who: 'riko', say: GK.pick(['Thirty minutes of chatting?! Are we a tea club?! LINE UP!', 'I said WARM UP, not GOSSIP! Drills! NOW!']) }]
       : [{ who: 'riko', say: GK.pick(['Okay everyone, drills first, then we play!', 'Warm up done? Good. Today\'s menu is brutal.', 'Listen up! Drills, then a scrimmage.']) }];
     if (late) { GK.people.bond('riko', -3); team.filter((p) => GK.hasTrait(p.d, 'punctual')).forEach((p) => GK.people.bond(p.id, -1)); }
     GK.people.converse([riko].concat(team.slice(0, 3)), { title: 'PRACTICE', meet: true, opener, freeze: true, quick: [{ label: 'Let\'s go ▶', cls: 'go', fn: (c) => c.close() }], onClose: () => runDrills(first) });
@@ -273,7 +325,7 @@
     const p = ST.me, I = GK.input, kb = I.kb();
     let sx = I.stick.x, sy = I.stick.y, mag = I.stick.mag;
     if (kb.mag) { sx = kb.x; sy = kb.y; mag = I.keys.shift ? 1 : 0.8; }
-    const run = mag > 0.92, v = (run ? 4.4 : 2.4) * Math.min(1, mag / 0.8) * (GK.fight.hp() < 30 ? 0.7 : 1);
+    const run = mag > 0.92, v = (run ? 6.2 : 3.4) * Math.min(1, mag / 0.8) * (GK.fight.hp() < 30 ? 0.7 : 1) * (ST.S.weather === 'rain' && WD.get(p.map).outdoor ? 0.92 : 1);
     const L = Math.hypot(sx, sy) || 1, tx = mag > 0.1 ? sx / L * v : 0, ty = mag > 0.1 ? sy / L * v : 0;
     p.vx += (tx - p.vx) * Math.min(1, dt * 12); p.vy += (ty - p.vy) * Math.min(1, dt * 12);
     const m = WD.get(p.map), R = 0.24;
@@ -283,7 +335,7 @@
     if (free(p.x, ny)) p.y = ny; else p.vy = 0;
     p.speed = Math.hypot(p.vx, p.vy); if (p.speed > 0.3) p.face = Math.atan2(p.vy, p.vx);
     p.anim += dt * (p.speed > 0.3 ? 3 + p.speed * 1.6 : 1.5);
-    p.run = run && p.speed > 3.5;
+    p.run = run && p.speed > 4.6;
     ST.portalCd = Math.max(0, ST.portalCd - dt);
     const pt = ST.portalCd <= 0 && WD.portalAt(p.map, p.x, p.y);
     if (pt) usePortal(pt);
@@ -347,6 +399,8 @@
     cafe: [['☕ Coffee', 380, 5], ['🍰 Cake', 520, 12]],
     sports: [['🏀 New ball', 3500, 0], ['👟 Shoes (look cool)', 12000, 0], ['🩹 Tape & ice', 600, 25]],
     karaoke: [['🎤 1 hour of karaoke', 800, 0]],
+    canteen: [['🍛 Katsu curry', 450, 28], ['🍜 Kitsune udon', 320, 20], ['🍱 Set meal of the day', 500, 30], ['🍵 Free tea', 0, 2]],
+    store: [['🥖 Yakisoba bread', 150, 12], ['🍈 Melon bread', 130, 9], ['🥛 Strawberry milk', 100, 4], ['🍙 Onigiri', 120, 6]],
   };
   function useThing(o) {
     const S = ST.S;
@@ -422,7 +476,7 @@
   function goalText() {
     const S = ST.S, wd = ST.wd(S.day), d = S.done[S.day] || {}, per = ST.period(S.t, wd);
     if (wd < 5 && per === 'class' && !d.am && S.t < 12 * 60) return `📚 Class ${ST.YOUR_CLASS} (1F)`;
-    if (wd < 5 && S.t >= 15 * 60 && S.t < 19 * 60 && !d.train) return '🏀 Practice — the gym';
+    if (wd < 5 && S.t >= 15 * 60 && S.t < 19 * 60 && !d.train) return ST.practiceGoal();
     if (wd === 6 && S.t >= 9 * 60 + 30 && S.t < 12 * 60 + 30 && !d.game) return '🏀 Practice game — the gym';
     if (S.t >= 23 * 60 || S.t < 6 * 60) return '🛏 It\'s late — go home and sleep';
     return '';
@@ -458,6 +512,7 @@
     const cx = GK.clamp(p.x * PS - BW / 2, -40, m.W * PS - BW + 40), cy = GK.clamp(p.y * PS - BH * 0.46, -60, m.H * PS - BH * 0.62);
     x.fillStyle = p.map === 'roof' ? '#6a8ab8' : '#16181e'; x.fillRect(0, 0, BW, BH);
     WD.draw(x, m, cx, cy, BW, BH);
+    WD.traffic.draw(x, m, cx, cy, BW, BH, nightK());
     const vis = (X, Y) => X > cx - 40 && X < cx + BW + 40 && Y > cy - 40 && Y < cy + BH + 70;
     // people, you, trees and lamps — sorted by depth
     const items = [];
@@ -487,7 +542,12 @@
         if (q.follow) { x.fillStyle = '#7cff8a'; x.fillRect(X - 3, top - 7, 7, 1); }
       }
       if (q.bub && q.bubT > 0) bub.push({ q, X, Y: top - 6 });
+      if (!it.me && q.state === 'idle' && !q.sit && !q.inTalk && /court|Court/.test(q.spotName || '') && (q.baller || q.kind === 'seirin' || q.kind === 'rival' || q.kind === 'star' || q.role === 'street baller')) {
+        const tt = performance.now() / 1000 * 3.2 + (q.anim || 0), bz = Math.abs(Math.sin(tt)) * 9, bx = X + (vw.flip ? -6 : 6);
+        x.fillStyle = 'rgba(0,0,0,0.25)'; x.fillRect(bx - 2, Y - 1, 4, 1); x.fillStyle = '#e8702a'; x.beginPath(); x.arc(bx, Y - 3 - bz, 2.6, 0, 7); x.fill(); x.fillStyle = '#7a3010'; x.fillRect(bx - 2, Y - 3 - bz, 4, 0.8);
+      }
     }
+    WD.overlay(x, m, cx, cy, BW, BH);
     // light: late afternoon goes orange, evening goes dark (lamps glow in town)
     if (m.outdoor) {
       const t = ST.S.t;
@@ -496,6 +556,7 @@
         x.fillStyle = `rgba(10,14,40,${0.62 * night})`; x.fillRect(0, 0, BW, BH);
         x.globalCompositeOperation = 'lighter';
         for (const o of m.obj) if (o.type === 'lamp' && vis(o.x * PS, o.y * PS)) { const X = o.x * PS - cx + 3, Y = o.y * PS - cy - 6; const g = x.createRadialGradient(X, Y + 10, 2, X, Y + 10, 46); g.addColorStop(0, `rgba(255,220,140,${0.28 * night})`); g.addColorStop(1, 'rgba(255,220,140,0)'); x.fillStyle = g; x.fillRect(X - 46, Y - 36, 92, 92); }
+        for (const bd of m.buildings) if (bd.kanban && vis((bd.x0 + bd.x1) / 2 * PS, bd.y1 * PS)) { const X = (bd.kanban.side ? bd.x1 * PS - 7 : bd.x0 * PS + 8) - cx, Y = bd.y1 * PS - cy - 40; const g = x.createRadialGradient(X, Y, 2, X, Y, 34); g.addColorStop(0, hexA(bd.kanban.col, 0.42 * night)); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(X - 34, Y - 34, 68, 68); }
         for (const bd of m.buildings) if (bd.kind === 'shop' && vis(bd.x0 * PS, bd.y1 * PS)) { const X = (bd.x0 + bd.x1) / 2 * PS - cx, Y = bd.y1 * PS - cy; const g = x.createRadialGradient(X, Y, 4, X, Y, 70); g.addColorStop(0, `rgba(255,240,200,${0.22 * night})`); g.addColorStop(1, 'rgba(255,240,200,0)'); x.fillStyle = g; x.fillRect(X - 70, Y - 70, 140, 140); }
         x.globalCompositeOperation = 'source-over';
       }
@@ -507,6 +568,7 @@
     }
     hudFrame();
   }
+  const hexA = (h, a) => { const n = parseInt(h.slice(1), 16); return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`; };
   const nightK = () => { const t = ST.S.t; return t >= 18 * 60 + 30 ? GK.clamp((t - 18.5 * 60) / 90, 0, 1) : t < 5 * 60 + 30 ? 1 : t < 6 * 60 + 30 ? 1 - (t - 5.5 * 60) / 60 : 0; };
   // Nigō: a husky puppy (blue eyes, of course)
   function drawDog(x, q, X, Y) {

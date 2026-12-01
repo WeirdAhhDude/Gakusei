@@ -19,6 +19,7 @@
   const TONES = ['cheerful', 'shy', 'sarcastic', 'serious', 'gossip', 'delinquent', 'airhead', 'nerd', 'sporty', 'cold', 'polite', 'dramatic'];
   const CLUBS = [['volleyball', 'Sports field'], ['swimming', 'Pool'], ['track', 'Sports field'], ['kendo', 'Kendo dojo'], ['art', 'Art club'], ['literature', 'Literature club'], ['music', 'Music room'], ['science', 'Science lab'], ['going-home club', null], ['going-home club', null], ['library committee', 'Library'], ['student council', 'Staff room']];
   const CLASSES = ['1-A', '1-B', '1-C', '2-A', '2-B', '2-C', '3-A', '3-B'];
+  const OTHER_CLASSES = ['1-D', '2-D', '3-C', '3-D'];
   const SKINS = ['#f8dcc0', '#f4d2b2', '#f0c8a0', '#e8b48a', '#e0a878', '#d0966a', '#b87a52', '#8a5a3a'];
   const HAIRS = ['#151215', '#151215', '#1c1a1e', '#2a1e18', '#3a2a22', '#4a3020', '#6a4228', '#8a5a30', '#c89a50', '#e8c860', '#b83a2a', '#2a3048', '#d8d4cc'];
   const EYES = ['#2a1c14', '#3a2a1a', '#4a3a2a', '#5a8ad8', '#6a9a5a', '#8a6a3a', '#9a5ad8'];
@@ -48,9 +49,16 @@
     mk({ id: 'takeda', kind: 'teacher', d: { id: 'takeda', traits: ['punctual', 'polite'], persona: 'Takeda-sensei, homeroom teacher of class 1-B and maths teacher; middle-aged, tired, dry humour, secretly kind.' }, name: 'Takeda-sensei', given: 'Takeda', family: 'sensei', look: { skin: '#e0a878', hair: '#5a5a5a', hairStyle: 'neat', eye: '#2a1c14', glasses: true, outfit: 'gakuran', h: 172 }, tone: 'serious' });
     // the stars of other schools (out in town on their own schedules)
     for (const d0 of GK.STARS) { const d = GK.withEdits(JSON.parse(JSON.stringify(d0))); mk({ id: d.id, kind: 'star', d, name: d.name, given: d.name.split(' ')[0], family: d.name.split(' ').slice(1).join(' '), look: lookOf(d), tone: 'cold', school: d.school, club: 'basketball' }); }
-    // 90 students
-    for (let i = 0; i < 90; i++) {
-      const g = r() < 0.5 ? 'f' : 'm', club = CLUBS[Math.floor(r() * CLUBS.length)], cls = CLASSES[i % CLASSES.length];
+    // the other clubs: Kaijō, Shūtoku and Tōō practise in their own gyms in town (their stars are above)
+    for (const key of ['kaijo', 'shutoku', 'too']) {
+      GK.makeSchoolTeam(key, S.seed + key.length * 13).filter((d) => !GK.STARS.some((x) => x.id === d.id)).slice(0, 5).forEach((d0, i) => {
+        const d = Object.assign(d0, { id: `rv_${key}_${i}` }); mk({ id: d.id, kind: 'rival', d, name: d.name, given: d.name.split(' ')[0], family: d.name.split(' ').slice(1).join(' '), look: lookOf(d), tone: GK.pick(['serious', 'cold', 'sporty', 'cheerful', 'sarcastic']), school: key, club: 'basketball' });
+      });
+    }
+    // 160 students: 88 sit in the eight classrooms you can walk into, the rest are in classes held in the annex (you see
+    // them in the morning, at the break, at lunch and after school)
+    for (let i = 0; i < 160; i++) {
+      const g = r() < 0.5 ? 'f' : 'm', club = CLUBS[Math.floor(r() * CLUBS.length)], cls = i < 88 ? CLASSES[i % CLASSES.length] : OTHER_CLASSES[i % OTHER_CLASSES.length];
       const d = { id: 'st' + i, traits: [], fem: g === 'f', skin: SKINS[Math.floor(r() * SKINS.length)], hair: HAIRS[Math.floor(r() * (r() < 0.85 ? 7 : HAIRS.length))], hairStyle: (g === 'f' ? GIRLHAIR : BOYHAIR)[Math.floor(r() * (g === 'f' ? GIRLHAIR : BOYHAIR).length)], eye: EYES[Math.floor(r() * EYES.length)], glasses: r() < 0.14, h: g === 'f' ? 148 + Math.floor(r() * 20) : 160 + Math.floor(r() * 24) };
       const nt = r() < 0.3 ? 0 : r() < 0.7 ? 1 : 2; for (let k = 0; k < nt; k++) { const t = STUDENT_TRAITS[Math.floor(r() * STUDENT_TRAITS.length)]; if (!d.traits.includes(t)) d.traits.push(t); }
       const tone = TONES[Math.floor(r() * TONES.length)];
@@ -58,16 +66,21 @@
       if (tone === 'delinquent' && !d.traits.includes('hotheaded') && r() < 0.6) d.traits.push('hotheaded');
       if (tone === 'gossip' && !d.traits.includes('gossip')) d.traits.push('gossip');
       const given = (g === 'f' ? GIRL : BOY)[Math.floor(r() * 24)], family = FAM[Math.floor(r() * FAM.length)];
-      mk({ id: d.id, kind: 'student', d: GK.withEdits(d), gender: g, name: `${family} ${given}`, given, family, cls, tone, club: club[0], clubSpot: club[1], look: lookOf(d), seatIdx: Math.floor(i / CLASSES.length), townie: r() < 0.3, lunch: null });
+      const baller = (tone === 'sporty' || d.traits.includes('competitive') || club[0] === 'going-home club') && r() < (g === 'm' ? 0.55 : 0.25);
+      mk({ id: d.id, kind: 'student', d: GK.withEdits(d), gender: g, name: `${family} ${given}`, given, family, cls, tone, club: club[0], clubSpot: club[1], look: lookOf(d), seatIdx: Math.floor(i / CLASSES.length), townie: r() < 0.3, lunch: null, baller });
     }
     // townsfolk
-    const KINDS = [['salaryman', 'm', 'gakuran'], ['office worker', 'f', null], ['student from another school', 'm', null], ['student from another school', 'f', 'sailor'], ['jogger', 'm', null], ['grandma', 'f', null], ['grandpa', 'm', null], ['kid', 'm', null], ['kid', 'f', null], ['college student', 'f', null], ['college student', 'm', null], ['street baller', 'm', null]];
-    for (let i = 0; i < 90; i++) {
+    const KINDS = [['salaryman', 'm', 'gakuran'], ['office worker', 'f', null], ['student from another school', 'm', null], ['student from another school', 'f', 'sailor'], ['jogger', 'm', null], ['grandma', 'f', null], ['grandpa', 'm', null], ['kid', 'm', null], ['kid', 'f', null], ['college student', 'f', null], ['college student', 'm', null], ['street baller', 'm', null],
+      ['salaryman', 'm', 'gakuran'], ['office worker', 'f', null], ['shopper', 'f', null], ['tourist', 'm', null], ['tourist', 'f', null], ['delivery rider', 'm', null], ['housewife', 'f', null], ['college student', 'f', null], ['salaryman', 'm', 'gakuran'], ['police officer', 'm', null], ['idol otaku', 'm', null], ['high-school girl', 'f', 'sailor']];
+    for (let i = 0; i < 200; i++) {
       const [kind, g, out] = KINDS[i % KINDS.length], old = /grand/.test(kind), kid = kind === 'kid';
       const d = { id: 'ct' + i, traits: r() < 0.4 ? [STUDENT_TRAITS[Math.floor(r() * STUDENT_TRAITS.length)]] : [], fem: g === 'f', skin: SKINS[Math.floor(r() * SKINS.length)], hair: old ? '#c8c8c8' : HAIRS[Math.floor(r() * HAIRS.length)], hairStyle: (g === 'f' ? GIRLHAIR : BOYHAIR)[Math.floor(r() * 9)], eye: EYES[Math.floor(r() * EYES.length)], glasses: old || r() < 0.2, h: kid ? 128 + Math.floor(r() * 18) : old ? 150 + Math.floor(r() * 16) : g === 'f' ? 152 + Math.floor(r() * 18) : 164 + Math.floor(r() * 22) };
       const L = lookOf(d, out); if (!out) casual(L, r);
+      if (kind === 'police officer') Object.assign(L, { jersey: '#2a3a6a', trim: '#e8e8e8', shorts: '#1e2a4a', glasses: false });
+      if (kind === 'delivery rider') Object.assign(L, { jersey: '#3aa86a', trim: '#f4f4f4' });
+      if (kind === 'salaryman') Object.assign(L, { hairStyle: r() < 0.5 ? 'neat' : 'slick' });
       const given = (g === 'f' ? GIRL : BOY)[Math.floor(r() * 24)], family = FAM[Math.floor(r() * FAM.length)];
-      mk({ id: d.id, kind: 'citizen', role: kind, d, gender: g, name: `${family} ${given}`, given, family, tone: TONES[Math.floor(r() * TONES.length)], look: L, home: r() });
+      mk({ id: d.id, kind: 'citizen', role: kind, d, gender: g, name: `${family} ${given}`, given, family, tone: TONES[Math.floor(r() * TONES.length)], look: L, home: r(), walker: !/street baller|kid|police/.test(kind) && r() < 0.62 });
     }
     // shop staff (they stay behind their counters)
     [['burger', 'clerk_b', 'f'], ['konbini', 'clerk_k', 'm'], ['karaoke', 'clerk_ka', 'f'], ['ramen', 'clerk_r', 'm'], ['sports', 'clerk_s', 'm'], ['cafe', 'clerk_c', 'f'], ['arcade', 'clerk_a', 'm'], ['hospital', 'nurse', 'f']].forEach(([map, id, g], i) => {
@@ -152,13 +165,15 @@
   const LUNCH = { glutton: 'Cafeteria', introvert: 'Rooftop', sleepy: 'Rooftop', extrovert: 'Courtyard', gossip: 'Courtyard' };
   const hid = { map: null, hidden: true };
   // returns the target for person p at day/time: { map, x, y, spot, sit } or hidden
-  PP.plan = function (p) {
+  PP.plan = function (p) { return plan0(p) || hid; };
+  function plan0(p) {
     const t = S.t, wd = ST.wd(S.day), late = has(p, 'late') ? 15 : has(p, 'punctual') ? -10 : 0;
     if (p.follow) return { map: ST.me.map, x: ST.me.x, y: ST.me.y, follow: true };
     if (p.kind === 'clerk') return p.shop === 'konbini' || p.shop === 'hospital' || (t >= 9 * 60 && t < 22 * 60) ? counter(p) : hid;
     if (p.kind === 'dog') { const k = BY.kuroko; return k && k.map && (ST.atSchool(k.map) || k.map === 'town') ? { map: k.map, x: k.x + 0.9, y: k.y + 0.5, dogOf: k } : hid; }
     if (p.kind === 'teacher') { if (wd >= 5 || t < 7.5 * 60 || t > 18 * 60) return hid; if ((t >= 8.5 * 60 && t < 12 * 60 + 20) || (t >= 13 * 60 + 10 && t < 15 * 60 + 20)) return pt('Class 1-B', p); return pt('Staff room', p); }
-    if (p.kind === 'star') return starPlan(p, t, wd);
+    if (p.kind === 'star') { const g = starPlan(p, t, wd); if (!g.hidden) return g; return clubPlan(p, t, wd); }
+    if (p.kind === 'rival') return clubPlan(p, t, wd);
     if (p.kind === 'citizen') return citizenPlan(p, t, wd);
     // Seirin, Riko, students
     if (p.id === 'kiyoshi' && !S.flags.kiyoshiBack) return t >= 7 * 60 && t < 21 * 60 ? pt('Room 304', p) : hid;
@@ -168,33 +183,57 @@
       if (seirin || p.townie) return weekendTown(p, t, wd);
       return hid;
     }
+    if (p.skipDay === S.day && t < 15 * 60 + 20) return p.tone === 'delinquent' ? pt(rot(p, ['Behind the gym', 'Rooftop', 'Game Center'], 2), p) : hid; // skipping today
     if (t < 7 * 60 + 30 + late) return hid;
-    if (t < 8 * 60 + 25 + late) return p.seat ? Object.assign({}, p.seat, { spot: 'Class ' + p.cls }) : pt('Courtyard', p);
-    if (t < 12 * 60 + 20) return p.seat ? Object.assign({}, p.seat, { spot: 'Class ' + p.cls, sit: true }) : hid;
+    if (t < 8 * 60 + 12 + late) return pt(morningSpot(p), p);
+    if (t < 8 * 60 + 25 + late) return p.seat ? Object.assign({}, p.seat, { spot: 'Class ' + p.cls }) : pt('Corridor', p);
+    if (t >= 10 * 60 + 20 && t < 10 * 60 + 32 && (p.id.charCodeAt(p.id.length - 1) + S.day) % 3 !== 0) return pt(breakSpot(p), p); // the short break
+    if (t < 12 * 60 + 20) return p.seat ? Object.assign({}, p.seat, { spot: classSpot(p), sit: true }) : hid;
     if (t < 13 * 60 + 10) return pt(lunchSpot(p), p);
-    if (t < 15 * 60 + 20) return p.seat ? Object.assign({}, p.seat, { spot: 'Class ' + p.cls, sit: true }) : hid;
+    if (t >= 14 * 60 + 10 && t < 14 * 60 + 20 && (p.id.charCodeAt(0) + S.day) % 2 === 0) return pt(breakSpot(p), p);
+    if (t < 15 * 60 + 20) return p.seat ? Object.assign({}, p.seat, { spot: classSpot(p), sit: true }) : hid;
     if (seirin) {
       if (t < 19 * 60 + 30) { if (has(p, 'lazy') && (S.day * 7 + p.id.length) % 4 === 0) return weekendTown(p, t, wd); return pt('Court', p); }
       if (t < 20 * 60 + 10 && (has(p, 'workhorse') || (S.day + p.id.length) % 3 === 0)) return pt('Court', p);
       return eveningTown(p, t);
     }
     if (t < 17 * 60 + 30 && p.clubSpot) return pt(p.clubSpot, p);
+    if (t < 18 * 60 && p.baller) return pt('Outdoor court', p);
     if (t < 17 * 60 + 30 && p.club === 'going-home club' && p.townie) return eveningTown(p, t);
     return p.townie && t < 21 * 60 ? eveningTown(p, t) : hid;
-  };
+  }
   function counter(p) {
     const m = WD.get(p.shop), o = m.obj.find((q) => q.shop || q.type === 'counter');
     if (!o) return { map: p.shop, x: m.W / 2, y: 2 };
     return { map: p.shop, x: o.x + o.w / 2, y: o.y - 0.5 < 1.2 ? o.y + o.h + 0.6 : o.y - 0.5, spot: 'counter', face: Math.PI / 2 };
   }
+  // before homeroom: the shoe lockers, the courtyard, the front path — friends in their usual corners
+  const MORNING_OF = { kagami: 'Outdoor court', kuroko: 'Outdoor court', nigo: 'Outdoor court', hyuga: 'Entrance (genkan)', izuki: 'Entrance (genkan)', riko: 'Entrance (genkan)', koganei: 'Courtyard', mitobe: 'Courtyard', tsuchida: 'Front path', furihata: 'Courtyard', fukuda: 'Courtyard', kawahara: 'Courtyard' };
+  function morningSpot(p) {
+    if (MORNING_OF[p.id]) return MORNING_OF[p.id];
+    if (p.baller && p.id.length % 2) return 'Outdoor court';
+    if (p.tone === 'delinquent') return GK.pick ? ['Behind the gym', 'Bike lot', 'Front path'][(S.day + p.id.length) % 3] : 'Bike lot';
+    const L = ['Courtyard', 'Courtyard', 'Entrance (genkan)', 'Front path', 'Corridor', 'Bike lot', classSpot(p), classSpot(p), 'Cafeteria', 'Park'];
+    return L[(p.id.charCodeAt(p.id.length - 1) * 7 + S.day * 3) % L.length];
+  }
+  function breakSpot(p) {
+    if (p.kind === 'seirin' && p.d.year === 2) return ['Corridor', 'Class 2-B', 'School store'][(S.day + p.id.length) % 3];
+    if (p.kind === 'seirin' || p.id === 'riko') return ['Corridor', 'School store', 'Courtyard'][(S.day + p.id.length) % 3];
+    const L = ['Corridor', 'Corridor', "Boys' toilets", "Girls' toilets", 'School store', 'Courtyard', classSpot(p)];
+    const k = L[(p.id.charCodeAt(p.id.length - 1) + S.day * 5) % L.length];
+    return k === "Boys' toilets" && p.gender === 'f' ? "Girls' toilets" : k === "Girls' toilets" && p.gender === 'm' ? "Boys' toilets" : k;
+  }
+  const classSpot = (p) => (p.seat ? 'Class ' + p.cls : 'Corridor');
   function lunchSpot(p) {
     if (p.lunch && p.lunchDay === S.day) return p.lunch;
     p.lunchDay = S.day;
     for (const k of Object.keys(LUNCH)) if (has(p, k) && Math.random() < 0.7) return (p.lunch = LUNCH[k]);
     if (p.tone === 'delinquent' && Math.random() < 0.6) return (p.lunch = 'Behind the gym');
-    if (p.id === 'kagami' || p.id === 'kuroko') return (p.lunch = GK.pick(['Rooftop', 'Cafeteria', 'Class 1-B']));
-    if (p.id === 'riko' || p.id === 'hyuga') return (p.lunch = GK.pick(['Class 2-B', 'Rooftop']));
-    return (p.lunch = GK.pick(['Cafeteria', 'Cafeteria', 'Courtyard', 'Courtyard', 'Rooftop', 'Park', 'Pool', 'Sports field', 'Library', 'Front path', 'Bike lot', 'Class ' + p.cls]));
+    if (p.id === 'kagami' || p.id === 'kuroko') return (p.lunch = GK.pick(['Rooftop', 'Cafeteria', 'Class 1-B', 'Outdoor court', 'School store']));
+    if (p.id === 'riko' || p.id === 'hyuga') return (p.lunch = GK.pick(['Class 2-B', 'Rooftop', 'Cafeteria']));
+    if (p.kind === 'seirin') return (p.lunch = GK.pick(['Cafeteria', 'Outdoor court', 'Courtyard', 'Rooftop', 'School store', classSpot(p)]));
+    if (p.baller && Math.random() < 0.6) return (p.lunch = 'Outdoor court');
+    return (p.lunch = GK.pick(['Cafeteria', 'Cafeteria', 'Cafeteria', 'School store', 'Courtyard', 'Courtyard', 'Rooftop', 'Park', 'Pool', 'Sports field', 'Library', 'Front path', 'Bike lot', 'Outdoor court', classSpot(p)]));
   }
   const TOWN_SPOTS = ['Station plaza', 'Shopping street', 'Central park', 'Riverside', 'Park court', 'Arena plaza', 'Shrine', 'Maji Burger', 'Konbini', 'Game Center', 'Café Lemon', 'Ramen Hanabi', 'Karaoke UTA', 'Sports Kanda'];
   const FAV = { kagami: ['Maji Burger', 'Riverside court', 'Park court'], kuroko: ['Maji Burger', 'Maji Burger', 'Riverside court', 'Central park'], hyuga: ['Sports Kanda', 'Ramen Hanabi'], izuki: ['Café Lemon', 'Shopping street'], koganei: ['Game Center', 'Karaoke UTA'], mitobe: ['Game Center', 'Konbini'], tsuchida: ['Café Lemon', 'Station plaza'], furihata: ['Maji Burger', 'Game Center'], fukuda: ['Ramen Hanabi', 'Park court'], kawahara: ['Karaoke UTA', 'Maji Burger'], kiyoshi: ['Shrine', 'Central park'], riko: ['Sports Kanda', 'Café Lemon'] };
@@ -204,9 +243,30 @@
   function citizenPlan(p, t) {
     if (t < 7 * 60 + p.home * 120 || t > 21 * 60 + p.home * 90) return hid;
     if (p.role === 'street baller') return pt(rot(p, ['Park court', 'Riverside court', 'Park court'], 2), p);
+    if (p.role === 'police officer') return pt(rot(p, ['Koban', 'Station plaza', 'Shopping street'], 2), p);
+    if (GK.events && GK.events.rain() && p.home < 0.6) return p.home < 0.3 ? hid : pt(rot(p, ['Konbini', 'Café Lemon', 'Game Center', 'Maji Burger', 'Karaoke UTA', 'Ramen Hanabi'], 1), p);
+    if (p.walker) { if (!p.street || p.street.day !== S.day) { const q = PP.streetPoint(GK.rand(8, 312), GK.rand(16, 250), 30); p.street = { day: S.day, x: q.x, y: q.y }; } return { map: 'town', x: p.street.x, y: p.street.y, spot: 'street', walk: true }; }
     if (p.role === 'kid' && t > 16 * 60) return pt(rot(p, ['Central park', 'Riverside', 'Game Center'], 1), p);
     const kise = BY.kise; if (p.gender === 'f' && p.role !== 'grandma' && kise && kise.map === 'town' && kise.spotName === 'Station plaza' && p.id.charCodeAt(2) % 4 === 0) return { map: 'town', x: kise.x + Math.cos(p.home * 6.28) * 1.6, y: kise.y + 1 + Math.sin(p.home * 6.28) * 0.8, fan: true };
     return pt(rot(p, TOWN_SPOTS, 1 + p.home), p);
+  }
+  // somewhere on a sidewalk / plaza / crossing near (x, y) — where the pedestrians go
+  const STREET = new Set([WD.T.walk, WD.T.plaza, WD.T.cross, WD.T.path, WD.T.bridge]);
+  PP.streetPoint = function (x, y, R) {
+    const m = WD.get('town');
+    for (let i = 0; i < 40; i++) { const a = Math.random() * 6.283, d = GK.rand(R * 0.3, R), px = GK.clamp(x + Math.cos(a) * d, 2, m.W - 2), py = GK.clamp(y + Math.sin(a) * d, 15, 262); if (STREET.has(m.tiles[Math.floor(py) * m.W + Math.floor(px)]) && !WD.solidAt(m, px, py)) return { x: px, y: py }; }
+    return WD.nearestFree('town', x, y);
+  };
+  // the other schools' clubs: practice in their gym after school, Saturday mornings too (Aomine skips, of course)
+  const COURT_OF = { kaijo: 'Kaijō court', shutoku: 'Shūtoku court', too: 'Tōō court' };
+  function clubPlan(p, t, wd) {
+    const c = COURT_OF[p.school]; if (!c) return hid;
+    if (p.id === 'aomine' && (S.day + p.id.length) % 4 !== 0) return hid;
+    if (p.id === 'momoi' || p.id === 'aomine' || p.id === 'kise' || p.id === 'kasamatsu' || p.id === 'midorima' || p.id === 'takao' || p.kind === 'rival') {
+      if (wd < 5 && t >= 16 * 60 && t < 19 * 60 + 15) return pt(c, p);
+      if (wd === 5 && t >= 9 * 60 + 30 && t < 12 * 60 + 30) return pt(c, p);
+    }
+    return hid;
   }
   // the stars: rare, on their own clocks
   function starPlan(p, t, wd) {
@@ -231,14 +291,15 @@
     if (from === '2F') return P.find((q) => q.to === (to === 'roof' ? 'roof' : '1F'));
     if (from === 'roof') return P.find((q) => q.to === '2F');
     if (from === 'gym') return P.find((q) => q.to === '1F');
-    if (from === '1F') { if (to === '2F' || to === 'roof') return P.find((q) => q.to === '2F'); if (to === 'gym') return P.find((q) => q.to === 'gym'); return P.find((q) => q.menu === 'gate'); }
+    if (from === 'canteen') return P.find((q) => q.to === '1F');
+    if (from === '1F') { if (to === '2F' || to === 'roof') return P.find((q) => q.to === '2F'); if (to === 'gym') return P.find((q) => q.to === 'gym'); if (to === 'canteen') return P.find((q) => q.to === 'canteen'); return P.find((q) => q.menu === 'gate'); }
     if (from === 'town') { if (school(to)) return P.find((q) => q.to === '1F'); return P.find((q) => q.to === to) || null; }
     return P.find((q) => q.back || q.menu === 'home');
   };
   // where someone coming from map `from` shows up on map `to`
   const arrival = (to, from) => {
     if (to === 'town') { if (ST.atSchool(from)) return [67, 184]; const [x, y] = WD.townDoor(from || 'burger'); return [x, y]; }
-    if (to === '1F') { if (from === '2F' || from === 'roof') return [28.5, 39.6]; if (from === 'gym') return [76.6, 36.5]; return [48, 87]; }
+    if (to === '1F') { if (from === '2F' || from === 'roof') return [28.5, 39.6]; if (from === 'gym') return [76.6, 36.5]; if (from === 'canteen') return [44, 22.4]; return [48, 87]; }
     if (to === '2F') return [28.5, 39.6];
     if (to === 'gym') return [2.2, 15];
     if (to === 'roof') return [70.5, 41.5];
@@ -270,9 +331,27 @@
         p.goal = g; p.path = null; p.state = 'walk'; p.sit = false;
       }
     }
-    // one path search per frame at most
-    const q = LIST.find((p) => p.map === me.map && p.state === 'walk' && !p.path && p.goal && !p.goal.follow && !p.goal.dogOf && !p.goal.fan);
-    if (q) planPath(q);
+    // Tokyo is crowded wherever you are: pedestrians who drift far from you come back around the next corner
+    if (me.map === 'town') {
+      PP.crowdT = (PP.crowdT || 0) - dt;
+      if (PP.crowdT <= 0) {
+        PP.crowdT = 0.4; let n = 0;
+        const W = LIST.filter((p) => p.walker && p.map === 'town' && !p.inTalk && !p.follow && p.goal && p.goal.walk), near = W.filter((p) => Math.hypot(p.x - me.x, p.y - me.y) < 36).length;
+        for (const p of W) {
+          if (n >= 8 || near + n >= 75) break;
+          if (Math.hypot(p.x - me.x, p.y - me.y) < 36) continue;
+          const a = Math.random() * 6.283, d = GK.rand(15, 30), q = PP.streetPoint(me.x + Math.cos(a) * d * 0.6, me.y + Math.sin(a) * d, 5);
+          if (Math.abs(q.x - me.x) < 12 && Math.abs(q.y - me.y) < 22) continue; // not in plain sight
+          p.x = q.x; p.y = q.y; p.path = null; p.state = 'idle'; p.idleT = 0; n++;
+        }
+      }
+    }
+    // path searches: several per frame, inside a small time budget (crowds start walking at every bell)
+    const t0 = performance.now();
+    for (const q of LIST) {
+      if (q.map !== me.map || q.state !== 'walk' || q.path || !q.goal || q.goal.follow || q.goal.dogOf || q.goal.fan) continue;
+      planPath(q); if (performance.now() - t0 > 5) break;
+    }
     for (const p of LIST) if (p.map === me.map) step(p, dt);
     life(dt);
   };
@@ -289,6 +368,7 @@
     p.bubT = Math.max(0, p.bubT - dt);
     p.anim += dt * (p.speed > 0.2 ? 6 : 1.5);
     if (p.recT > 0) { p.recT -= dt; p.speed = 0; return; }
+    if (p.laps && !p.inTalk) { lapStep(p, dt); return; }
     if (p.inTalk) { p.speed = 0; p.face = Math.atan2(ST.me.y - p.y, ST.me.x - p.x); return; }
     // following someone (you, or the dog following Kuroko, or fans around Kise)
     if (p.goal && (p.goal.follow || p.goal.dogOf || p.goal.fan)) {
@@ -296,7 +376,7 @@
       if (p.goal.dogOf && p.goal.dogOf.map !== p.map) { p.map = p.goal.dogOf.map; p.x = tx; p.y = ty; }
       const d = Math.hypot(tx - p.x, ty - p.y), stop = p.goal.follow ? 1.3 : 0.6;
       if (d > 12) { p.x = tx - 0.8; p.y = ty + 0.6; return; }
-      if (d > stop) { const v = Math.min(d * 2, p.dog ? 4.6 : 4.2), nx = p.x + (tx - p.x) / d * v * dt, ny = p.y + (ty - p.y) / d * v * dt; const m = WD.get(p.map); if (!WD.solidAt(m, nx, ny)) { p.x = nx; p.y = ny; } else { p.x += (tx - p.x) * dt; p.y += (ty - p.y) * dt; } p.face = Math.atan2(ty - p.y, tx - p.x); p.speed = v; }
+      if (d > stop) { const v = Math.min(d * 2.2, p.dog ? 6.8 : 6.4), nx = p.x + (tx - p.x) / d * v * dt, ny = p.y + (ty - p.y) / d * v * dt; const m = WD.get(p.map); if (!WD.solidAt(m, nx, ny)) { p.x = nx; p.y = ny; } else { p.x += (tx - p.x) * dt; p.y += (ty - p.y) * dt; } p.face = Math.atan2(ty - p.y, tx - p.x); p.speed = v; }
       else { p.speed = 0; if (p.goal.follow || p.goal.fan) p.face = Math.atan2((p.goal.fan ? BY.kise.y : ST.me.y) - p.y, (p.goal.fan ? BY.kise.x : ST.me.x) - p.x); }
       return;
     }
@@ -307,12 +387,18 @@
         const g = p.goal; p.state = g && g.sit ? 'sit' : 'idle'; p.sit = !!(g && g.sit); p.speed = 0; p.idleT = GK.rand(3, 10); if (p.sit) p.face = -Math.PI / 2; if (g && g.face != null) p.face = g.face; p.spotName = g && g.spot;
         return;
       }
-      const dx = w.x - p.x, dy = w.y - p.y, d = Math.hypot(dx, dy), v = (has(p, 'late') && ST.period(S.t, ST.wd(S.day)) === 'class' ? 2.2 : p.tone === 'sporty' || p.kind === 'seirin' ? 1.55 : p.role === 'grandpa' || p.role === 'grandma' ? 0.8 : 1.25);
+      const dx = w.x - p.x, dy = w.y - p.y, d = Math.hypot(dx, dy), v = p.runT > 0 ? p.runV || 5.2 : (has(p, 'late') && ST.period(S.t, ST.wd(S.day)) === 'class' ? 3.8 : p.tone === 'sporty' || p.kind === 'seirin' || p.kind === 'star' ? 2.6 : p.role === 'grandpa' || p.role === 'grandma' ? 1.3 : p.role === 'kid' || p.role === 'jogger' || p.role === 'delivery rider' ? 3 : 2.2) * (p.walkK || 1);
+      if (p.runT > 0) p.runT -= dt;
       if (d < 0.15) { p.path.shift(); return; }
       p.x += dx / d * Math.min(d, v * dt); p.y += dy / d * Math.min(d, v * dt); p.face = Math.atan2(dy, dx); p.speed = v;
       return;
     }
     p.speed = 0;
+    if (p.state === 'idle' && p.goal && p.goal.walk && !p.chat) { // a pedestrian: keep walking the streets
+      p.idleT -= dt * 3;
+      if (p.idleT <= 0) { p.idleT = GK.rand(1, 10); const me = ST.me, near = me.map === p.map && Math.random() < 0.6, q = near ? PP.streetPoint((p.x + me.x) / 2, (p.y + me.y) / 2, 22) : PP.streetPoint(p.x, p.y, GK.rand(14, 40)); p.path = WD.path(p.map, p.x, p.y, q.x, q.y, 9000); if (p.path && p.path.length) p.state = 'walk'; }
+      return;
+    }
     if (p.state === 'idle' && !p.sit && !p.chat) { // drift around the spot now and then
       p.idleT -= dt;
       if (p.idleT <= 0) { p.idleT = GK.rand(5, 14); if (p.goal && p.goal.spot && Math.random() < 0.45) { const g = pt(p.goal.spot, p); if (g && g.map === p.map) { const f = WD.find(p.goal.spot); const fp = f ? WD.freePoint(f.map, f.s.x0, f.s.y0, f.s.x1, f.s.y1) : null; if (fp) { p.path = WD.path(p.map, p.x, p.y, fp.x, fp.y); if (p.path && p.path.length) p.state = 'walk'; } } } }
@@ -381,14 +467,14 @@
     }
   };
   PP.nearest = (me) => LIST.filter((p) => p.map === me.map && !p.inTalk && Math.hypot(p.x - me.x, p.y - me.y) < 1.7).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0] || null;
-  PP.label = (p) => { const st = PP.st(p.id); return st && st.met ? `${p.name} · ${PP.tier(st.bond)}${st.label ? ' · ' + st.label : ''}` : p.dog ? 'A husky puppy' : p.kind === 'citizen' ? `Someone (${p.role})` : p.kind === 'clerk' ? (p.role || 'staff') : p.kind === 'star' ? 'Someone who looks really strong…' : `Someone from ${p.cls || 'school'}`; };
+  PP.label = (p) => { const st = PP.st(p.id); return st && st.met ? `${p.name} · ${PP.tier(st.bond)}${st.label ? ' · ' + st.label : ''}` : p.dog ? 'A husky puppy' : p.kind === 'citizen' ? `Someone (${p.role})` : p.kind === 'clerk' ? (p.role || 'staff') : p.kind === 'star' ? 'Someone who looks really strong…' : p.kind === 'rival' ? `A player from ${(GK.TEAMS[p.school] || {}).name || 'another school'}` : `Someone from ${p.cls || 'school'}`; };
 
   // ================================================================ talking (the Mirehollow chat)
   const nameShown = (p) => { const st = PP.st(p.id); return st && st.met ? p.name : '???'; };
   // in the gym the club wears its practice kit
   PP.lookNow = (p) => { if (p.map !== 'gym' || p.kind !== 'seirin') return p.look; if (!p.gymLook) { p.gymLook = Object.assign({}, p.look, { outfit: null, jersey: '#f4f2ec', trim: '#1a1a1e', shorts: '#f0eee8', num: '#c8202c', n: p.d.num }); delete p.gymLook.key; SP.lookKey(p.gymLook); } return p.gymLook; };
   PP.member = (p) => { const pi = GK.pinfo(p.id), st = PP.st(p.id), L = PP.lookNow(p); return { id: p.id, name: nameShown(p), look: L, outfit: L.outfit, portrait: pi.portrait, pScale: pi.pScale, pX: pi.pX, pY: pi.pY, sub: subOf(p), col: st && st.met ? PP.bondColor(st.bond) : '#7a8aa8' }; };
-  const subOf = (p) => p.kind === 'seirin' ? `Seirin · #${p.d.num} ${p.d.pos} · ${p.d.year === 1 ? '1st' : '2nd'} year` : p.kind === 'staff' ? 'Seirin · coach' : p.kind === 'star' ? `${(GK.TEAMS[p.school] || {}).name || ''}` : p.kind === 'student' ? `${p.cls} · ${p.club}` : p.kind === 'teacher' ? 'teacher' : p.role || '';
+  const subOf = (p) => p.kind === 'rival' ? `${(GK.TEAMS[p.school] || {}).name || ''} · #${p.d.num} ${p.d.pos}` : p.kind === 'seirin' ? `Seirin · #${p.d.num} ${p.d.pos} · ${p.d.year === 1 ? '1st' : '2nd'} year` : p.kind === 'staff' ? 'Seirin · coach' : p.kind === 'star' ? `${(GK.TEAMS[p.school] || {}).name || ''}` : p.kind === 'student' ? `${p.cls} · ${p.club}` : p.kind === 'teacher' ? 'teacher' : p.role || '';
   const greet = (p, first, rep) => {
     if (p.dog) return '*wags its tail and stares at you with Kuroko\'s eyes*';
     if (has(p, 'mute')) return GK.pick(['*nods at you*', '*waves, smiling*', '*tilts his head*']);
@@ -420,11 +506,12 @@
     if (o.meet) group.forEach((g) => (ensure(g).met = true));
     const pickWho = () => group.find((g) => g.id === GK.chat.to) || group[0];
     const atCourt = (WD.spotObj(ST.me.map, ST.me.x, ST.me.y) || {}).type === 'court' || ST.me.map === 'gym';
-    const quick = o.quick || [
+    const rikoStart = !o.quick && group.some((g) => g.id === 'riko') && ST.canStartPractice && ST.canStartPractice();
+    const quick = o.quick || (rikoStart ? [{ label: '🏀 Start practice', cls: 'go', fn: (c) => { c.send('Coach, everyone\'s ready — can we start practice?'); setTimeout(() => { GK.chat.close(); ST.training(); }, 1800); } }] : []).concat([
       { label: '📱 Number', fn: (c) => askNumber(pickWho(), c) },
       { label: atCourt ? '🏀 1-on-1?' : '🚶 Come with me', fn: (c) => (atCourt ? c.send('Wanna play a 1-on-1?') : c.send('Come with me for a bit?')) },
       { label: 'Leave', cls: 'alt', fn: (c) => c.close() },
-    ];
+    ]);
     GK.chat.open({
       members: group.map(PP.member), title: o.title || ST.spot || '', where: `${ST.spot}, ${ST.clock(S.t)}`, listen: true, opener: o.opener, quick, freeze: o.freeze,
       placeholder: group.length > 1 ? 'Talk… (tap a portrait to pick one · *actions* in asterisks)' : 'Say something… *actions* in asterisks',
@@ -466,6 +553,7 @@
     'HOW TO WRITE: write ONLY the characters (and rare narration), never the player\'s words or actions. Lines are short and chat-like (1–2 sentences); *actions* go in asterisks. In a group, NOT everyone speaks — usually the one addressed plus at most one other with a real reason. Characters with the Silent trait write ONLY *actions*. A dog only barks/acts.',
     'Each character stays in character (their own card only). Feelings follow the bond numbers; trust is earned slowly; rudeness, cruelty and violence cost far more than kindness gains. Violence is real: victims react with pain/fear/fury; tough ones fight back.',
     'Nobody walks off in the very first exchange unless they are offended, scared or truly busy; students in class can whisper and talk (they may get shushed). Asked to come along during class, they say "after class" (follow:"after") or skip class if that is who they are (follow:"start").',
+    'Practice: in the gym before practice starts, Riko can start it right now if asked ("practice": true); otherwise people chat, stretch and shoot around until she calls it.',
     'People have their own lives: they leave when they need to be somewhere ("leave"), nearby people can walk over ("join", only ids listed as NEARBY). They can agree to come along ("follow"), drag the player somewhere ("drag"), challenge or accept a basketball game ("play"), give their number ("number"), start a fight ("fight").',
   ].join('\n');
   const KEYS = ', "bond": {"id": -10..10}, "mood": {"id": "1-2 words"}, "memory": {"id": "first-person note worth remembering"}, "label": {"id": "friends|rivals|crush|partners|…"}, "relations": [{"a": "id", "b": "id", "delta": -8..8}], "leave": ["id"], "join": ["id"], "follow": {"id": "start|stop|after"}, "drag": {"by": "id", "to": "place"}, "fight": {"with": "id"}, "play": {"with": ["id"], "kind": "1v1|2v2|3v3"}, "number": ["id"], "rep": -3..3, "witness": "one sentence an onlooker would gossip about, or empty", "give_player": [{"from": "id", "item": ""}], "money": 0, "hurt_player": 0';
@@ -599,7 +687,7 @@
     ST.playMatch({ n: Math.min(n, theirs.length, mine.length + 1), mine: mine.map((p) => p.id), theirs: theirs.map((p) => p.id), court: street ? 'street' : 'seirin', minutes: 2, homeDef: street ? { id: 'street', name: 'You', jp: '自分', short: 'YOU', jersey: '#f4f4f4', trim: '#2a2a30', shorts: '#2a2a30', num: '#2a2a30', paint: 'rgba(232,184,48,0.35)' } : GK.TEAMS.seirin, awayDef: street ? { id: 'street2', name: theirs[0].name, jp: '相手', short: theirs[0].given.slice(0, 3).toUpperCase(), jersey: '#2a2a30', trim: '#e8b830', shorts: '#1a1a1e', num: '#e8b830', paint: 'rgba(42,42,48,0.4)' } : GK.TEAMS.seirinB, kind: 'pickup' });
   };
   PP.courtMenu = function (sp) {
-    const me = ST.me, cand = LIST.filter((p) => p.map === me.map && !p.dog && p.kind !== 'clerk' && Math.hypot(p.x - me.x, p.y - me.y) < 12 && (p.kind === 'seirin' || p.kind === 'star' || p.role === 'street baller' || p.club === 'basketball' || has(p, 'competitive')));
+    const me = ST.me, cand = LIST.filter((p) => p.map === me.map && !p.dog && p.kind !== 'clerk' && Math.hypot(p.x - me.x, p.y - me.y) < 12 && (p.kind === 'seirin' || p.kind === 'star' || p.kind === 'rival' || p.baller || p.role === 'street baller' || p.club === 'basketball' || has(p, 'competitive')));
     if (!cand.length) { GK.emit('toast', 'You shoot around alone for a while. (+30 min)', 2.4); S.t += 30; return; }
     PP.talkTo(cand.sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0]);
   };
@@ -607,10 +695,23 @@
   PP.rosterEntry = function (id) {
     const p = BY[id]; if (!p) return null;
     if (p.d && p.d.r) return JSON.parse(JSON.stringify(p.d));
-    const r = GK.seeded(id.length * 31 + id.charCodeAt(id.length - 1)), base = p.role === 'street baller' ? 64 : p.club === 'basketball' ? 60 : 44;
+    const r = GK.seeded(id.length * 31 + id.charCodeAt(id.length - 1)), base = p.role === 'street baller' ? 64 : p.club === 'basketball' ? 60 : p.baller ? 50 : p.role === 'delinquent' || p.tone === 'delinquent' ? 48 : 42;
     const v = () => GK.clamp(Math.round(base + (r() - 0.5) * 20), 25, 85);
     return GK.mkPlayer(id, p.name, p.name, 3 + Math.floor(r() * 20), 'SF', { three: v(), mid: v(), finish: v(), dunk: 20, ft: v(), pass: v(), handle: v(), speed: v(), accel: v(), stamina: v(), strength: v(), jump: v(), perD: v(), intD: v(), steal: v(), block: v() - 10, rebound: v(), iq: v(), height: p.look.h || 172 }, 'bot', { skin: p.look.skin, hair: p.look.hair, hairStyle: p.look.hairStyle, eye: p.look.eye, glasses: p.look.glasses, fem: p.look.fem, traits: (p.d.traits || []).slice(), playstyle: 'offBall', persona: persona(p) });
   };
+  // laps around the gym (the team's punishment run when you're very late)
+  const LAP = [[3.5, 8], [36.5, 8], [36.5, 24.5], [8.5, 24.5], [8.5, 20.5], [3.5, 20.5]];
+  PP.laps = function (on) {
+    const team = PP.team().filter((p) => p.map === 'gym' && !p.follow);
+    team.forEach((p, i) => { if (on) { p.laps = { seg: i % LAP.length, k: (i * 0.37) % 1 }; p.state = 'idle'; p.path = null; p.sit = false; } else if (p.laps) { p.laps = null; p.planKey = null; } });
+  };
+  function lapStep(p, dt) {
+    const L = p.laps, a = LAP[L.seg], b = LAP[(L.seg + 1) % LAP.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    L.k += dt * 4.2 / len; if (L.k >= 1) { L.k -= 1; L.seg = (L.seg + 1) % LAP.length; }
+    const a2 = LAP[L.seg], b2 = LAP[(L.seg + 1) % LAP.length];
+    p.x = a2[0] + (b2[0] - a2[0]) * L.k; p.y = a2[1] + (b2[1] - a2[1]) * L.k; p.face = Math.atan2(b2[1] - a2[1], b2[0] - a2[0]); p.speed = 4.2; p.anim += dt * 4;
+    if (Math.random() < 0.004) bubble(p, GK.pick(['Hah… hah…', 'Lap… forty…', 'Kagami, slow down…', '*wheeze*', 'Why us…']), 2);
+  }
   PP.atPractice = function () { for (const p of PP.team().concat(BY.riko ? [BY.riko] : [])) { const g = PP.plan(p); if (!g.hidden && g.map === 'gym') { place(p, g); p.planKey = keyOf(g); } } };
   PP.afterGame = function (m, pm, win) {
     const u = m.user && m.user.st, ids = (pm.mine || []).concat(pm.theirs || []);
