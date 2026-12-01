@@ -11,18 +11,30 @@
     const n = GK.clamp(opts.mode || 5, 1, 5), diff = opts.difficulty || 'normal';
     // 1v1, 2v2 and 3v3 are played on one basket (FIBA 3x3 style: 12 s shot clock, clear the ball)
     C.half = n <= 3; C.xMin = C.half ? C.L / 2 : 0;
-    const homeAll = GK.ROSTER_HOME.map((d) => JSON.parse(JSON.stringify(d)));
-    const you = homeAll.find((d) => d.user); if (you && GK.settings.radar) GK.applyRadar(you.r, GK.settings.radar); // your radar
-    if (you && GK.myLook) { const L = GK.myLook(); ['skin', 'hair', 'hairStyle', 'eye', 'glasses', 'band', 'playstyle'].forEach((k) => (you[k] = L[k])); you.traits = (L.traits || []).slice(); you.r.height = GK.clamp(L.h || 184, 160, 217); you.name = L.name || 'You'; }
-    const awayAll = GK.makeOpponents(opts.seed);
-    const dShift = diff === 'easy' ? -7 : diff === 'hard' ? 6 : 0;
+    // the teams: your side (the user is always on team 0) and theirs — Kōyō, Seirin (white or black), the other schools,
+    // a random team, or rosters handed in directly (the story mode's scrimmages, pickup games and practice matches)
+    const homeKey = opts.homeTeam || 'home', awayKey = opts.awayTeam || 'away';
+    const homeAll = (opts.homeRoster || GK.rosterFor(homeKey, opts.seed)).map((d) => GK.withEdits(JSON.parse(JSON.stringify(d))));
+    const you = homeAll.find((d) => d.user) || (() => { const y = JSON.parse(JSON.stringify(GK.ROSTER_HOME.find((d) => d.user))); homeAll.unshift(y); return y; })();
+    if (you && GK.settings.radar) GK.applyRadar(you.r, GK.settings.radar); // your radar
+    if (you && GK.myLook) { const L = GK.myLook(); ['skin', 'hair', 'hairStyle', 'eye', 'glasses', 'band', 'playstyle', 'fem'].forEach((k) => (you[k] = L[k])); you.fem = L.gender === 'f' || !!L.fem; you.triggers = (L.triggers || []).slice(); you.traits = (L.ptraits || []).slice(); you.r.height = GK.clamp(L.h || you.r.height, 150, 217); you.name = 'You'; if (opts.yourNum) you.num = opts.yourNum; }
+    let awayAll = (opts.awayRoster || GK.rosterFor(awayKey, (opts.seed || 1) + 1)).map((d) => GK.withEdits(JSON.parse(JSON.stringify(d))));
+    awayAll.forEach((d) => { d.user = false; if (homeAll.some((q) => q.id === d.id)) d.id = d.id + '_2'; }); // the same school on both sides (Seirin vs Seirin)
+    const homeDef = opts.homeDef || GK.TEAMS[homeKey] || GK.TEAMS.home, awayDef = opts.awayDef || (awayKey === 'random' ? GK.randomTeamDef(opts.seed) : GK.TEAMS[awayKey]) || GK.TEAMS.away;
+    const dShift = opts.homeRoster || opts.awayRoster ? 0 : diff === 'easy' ? -7 : diff === 'hard' ? 6 : 0;
     awayAll.forEach((d) => { for (const k in d.r) if (k !== 'height') d.r[k] = GK.clamp(d.r[k] + dShift, 10, 97); d.brain.iq = GK.clamp(d.brain.iq + dShift / 60, 0.1, 0.95); });
-    const pickN = (all, wanted) => { const on = []; wanted.forEach((pos) => { const p = all.find((d) => !on.includes(d) && (d.pos === pos || (pos === 'ANY' && !d.user))); if (p) on.push(p); }); return on; };
-    const homeOrder = { 1: ['SF'], 2: ['SF', 'PG'], 3: ['SF', 'PG', 'C'], 4: ['SF', 'PG', 'SG', 'C'], 5: ['SF', 'PG', 'SG', 'PF', 'C'] }[n];
+    // starting lineups by position (similar positions if the exact one is missing; the injured sit unless there's no one else)
+    const GROUP = { PG: ['PG', 'G', 'SG'], SG: ['SG', 'G', 'PG', 'SF'], SF: ['SF', 'F', 'SG', 'PF'], PF: ['PF', 'F', 'C', 'SF'], C: ['C', 'PF', 'F'] };
+    const pickN = (all, wanted, ids) => {
+      const on = []; const ok = (d) => !on.includes(d) && !d.user && !d.manager;
+      if (ids) ids.forEach((id) => { const d = all.find((q) => q.id === id || q.id === id + '_2'); if (d && !on.includes(d)) on.push(d); });
+      wanted.forEach((pos) => { if (on.filter((d) => !d.user).length >= wanted.length) return; for (const g of GROUP[pos] || [pos]) { const d = all.find((q) => ok(q) && !q.injured && q.pos === g); if (d) { on.push(d); return; } } const d = all.find((q) => ok(q) && !q.injured) || all.find(ok); if (d) on.push(d); });
+      return on;
+    };
+    const homeOrder = { 1: [], 2: ['PG'], 3: ['PG', 'C'], 4: ['PG', 'SG', 'C'], 5: ['PG', 'SG', 'PF', 'C'] }[n];
     const awayOrder = { 1: ['SF'], 2: ['PG', 'SF'], 3: ['PG', 'SF', 'C'], 4: ['PG', 'SG', 'SF', 'C'], 5: ['PG', 'SG', 'SF', 'PF', 'C'] }[n];
-    const homeOn = pickN(homeAll, homeOrder.map((p, i) => (i === 0 ? 'SF' : p))); if (!homeOn[0].user) homeOn.unshift(homeAll[0]);
-    const homeStart = [homeAll.find((d) => d.user)].concat(homeOn.filter((d) => !d.user)).slice(0, n);
-    const awayStart = pickN(awayAll, awayOrder).slice(0, n);
+    const homeStart = [you].concat(pickN(homeAll, homeOrder, opts.homeStart).filter((d) => !d.user)).slice(0, n);
+    const awayStart = pickN(awayAll, awayOrder, opts.awayStart).slice(0, n);
 
     const m = {
       settings: opts, teamSize: n, half: C.half, period: 1, clock: (opts.minutes || 2) * 60, shotFull: C.half ? 12 : 24, shotClock: C.half ? 12 : 24, time: 0, poss: -1,
@@ -37,7 +49,7 @@
       return t;
     };
     // you always attack the hoop at the top of the screen; in half court both teams attack it
-    m.teams = [mkTeam(0, GK.TEAMS.home, 1, homeAll, homeStart), mkTeam(1, GK.TEAMS.away, C.half ? 1 : 0, awayAll, awayStart)];
+    m.teams = [mkTeam(0, homeDef, 1, homeAll.filter((d) => !d.manager), homeStart), mkTeam(1, awayDef, C.half ? 1 : 0, awayAll.filter((d) => !d.manager), awayStart)];
     if (!m.next.team) m.next.team = m.teams[Math.random() < 0.5 ? 0 : 1];
     m.players = m.teams[0].onCourt.concat(m.teams[1].onCourt);
     m.user = m.teams[0].onCourt.find((p) => p.user);
@@ -48,7 +60,7 @@
     GK.match = m;
     GK.render.flip = m.teams[0].attack === 1;
     if (C.half) GK.ai.placeForCheck(m, m.next.team); else GK.ai.placeForTip(m);
-    gymImg = GK.gym.build(GK.TEAMS.home, GK.TEAMS.away);
+    gymImg = GK.gym.build(homeDef, awayDef, opts.court);
     GK.emit('match', m);
     return m;
   };
@@ -132,7 +144,7 @@
   GK.zoneTrig = trig;
   GK.zoneCheck = function (p) {
     const m = GK.match; if (!m || !p || p.zoneT > 0 || p.adren < 100 || p.b2 < 30 || p.benched) return;
-    const st = (p.d.traits || []).find((k) => trig(p, k));
+    const st = (p.d.triggers || []).find((k) => trig(p, k));
     if (st) { p.zoneStyle = st; GK.emit('zone', p); }
   };
   // every success / failure goes through here: zone triggers, and the second breath (wins lift it, losses cost it)
@@ -155,14 +167,14 @@
   // ("ANK you yamada" = you broke Yamada's ankles). Saved with the game in the career log.
   GK.memo = function (code, a, b) { const m = GK.match; if (!m || !m.memo) return; m.memo.push({ c: code, a: a && a.id, b: b && b.id, t: Math.round(m.clock), s: m.teams[0].score + '-' + m.teams[1].score }); };
   // test hook: drop yourself into the Zone
-  GK.zoneForce = function (p) { p = p || (GK.match && GK.match.user); if (!p || p.zoneT > 0) return; p.adren = 100; p.adrenLock = true; if (p.b2 < 30) p.b2 = 60; p.zoneStyle = (p.d.traits || [])[0] || 'ace'; GK.emit('zone', p); };
+  GK.zoneForce = function (p) { p = p || (GK.match && GK.match.user); if (!p || p.zoneT > 0) return; p.adren = 100; p.adrenLock = true; if (p.b2 < 30) p.b2 = 60; p.zoneStyle = (p.d.triggers || [])[0] || 'ace'; GK.emit('zone', p); };
   GK.on('zone', (p) => {
     const m = GK.match; if (!m || p.zoneT > 0) return;
     p.zoneT = 1; p.adren = 100; p.adrenLock = true;
     p.b2 = Math.min(150, p.b2 + 50); // the Zone hands you +50% of your second breath
     p.trig.defender = 0; p.trig.playmaker = 0; p.trig.emperorDone = false; p.trig.emperor = null;
     GK.cine('zone', p); GK.memo('ZON', p);
-    const st = GK.STYLES[p.zoneStyle] ? GK.STYLES[p.zoneStyle].label : '';
+    const st = GK.TRIGGERS[p.zoneStyle] ? GK.TRIGGERS[p.zoneStyle].label : '';
     GK.emit('banner', { text: p.user ? 'ZONE' : `${p.name.replace(/ #\d+$/, '')} — ZONE`, sub: 'ゾーン' + (st ? ' · ' + st : ''), kind: 'zone' });
     GK.emit('sfx', 'zone');
     m.ref.log(`${p.user ? 'You enter' : p.name + ' enters'} the Zone${st ? ' (' + st + ')' : ''}`);

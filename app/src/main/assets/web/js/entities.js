@@ -22,7 +22,7 @@
       this.staggerT = 0; this.bumpT = 0; this.blockT = 0; this.injT = 0; this.autoStanceT = 0; this.held = false; this.feintT = 0; this.meterTf = 0.78; this.greenT = 0; this.rushT0 = 0.3; this.rushV = 7;
       this.st = { pts: 0, fgm: 0, fga: 0, tpm: 0, tpa: 0, ftm: 0, fta: 0, oreb: 0, dreb: 0, ast: 0, stl: 0, blk: 0, tov: 0, pf: 0, pm: 0, sec: 0 };
       const T = team.def;
-      this.look = { skin: d.skin || '#e8b48a', hair: d.hair || '#1c1a1e', hairStyle: d.hairStyle || 'short', eye: d.eye || '#2a1c14', band: d.band, glasses: d.glasses, jersey: T.jersey, trim: T.trim, shorts: T.shorts, num: T.num, n: d.num, h: d.r.height, bulk: GK.bulkOf(d.r.strength), shoe: T.id === 'home' ? '#26262e' : '#f0f0ea', sock: '#f4f4f0' };
+      this.look = { skin: d.skin || '#e8b48a', hair: d.hair || '#1c1a1e', hairStyle: d.hairStyle || 'short', eye: d.eye || '#2a1c14', band: d.band, glasses: d.glasses, fem: d.fem, jersey: T.jersey, trim: T.trim, shorts: T.shorts, num: T.num, n: d.num, h: d.r.height, bulk: GK.bulkOf(d.r.strength), shoe: T.id === 'home' ? '#26262e' : '#f0f0ea', sock: '#f4f4f0' };
       GK.sprites.lookKey(this.look);
       this.radar = GK.radarOf(this.r);
       this.invAt = -99; this.gasp = false; this.fainted = false;

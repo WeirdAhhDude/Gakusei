@@ -48,7 +48,7 @@
     try { return JSON.parse(r.text).data.map((m) => m.id).sort(); } catch (e) { return []; }
   };
   const WORLD = 'Gakusei: a grounded Japanese high-school slice-of-life (basketball club, classes, delinquents, rumors), with a little Kuroko-no-Basket flavour on the court. Characters are teenagers with their own goals; they are NOT there to please the player. Keep lines short, natural, in-character. *Actions* may go in asterisks, but mostly just what they say.';
-  AI.STORY = 'The player is a gaijin — a foreigner who just moved to Japan and transferred into Kōyō Gakuen. Many students (and some teammates) are wary of outsiders, some openly xenophobic: whispers, cold shoulders, assumptions. Their reputation starts LOW and changes over time with what they do, on the court and off it. Not everyone is hostile — some are curious or kind.';
+  AI.STORY = 'The player is a gaijin — a foreigner who just moved to Japan and transferred into a Japanese high school (in the story: Seirin High, a young school whose basketball club was founded last year). Many students (and some teammates) are wary of outsiders, some openly xenophobic: whispers, cold shoulders, assumptions. Their reputation starts LOW and changes over time with what they do, on the court and off it. Not everyone is hostile — some are curious or kind.';
   // the world text every prompt starts with: the setting, the main story (if on), and the player's own rules on top
   Object.defineProperty(AI, 'world', { get() {
     const ST = GK.settings, rules = String(ST.customRules || '').trim();

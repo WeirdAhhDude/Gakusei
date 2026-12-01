@@ -8,8 +8,13 @@
   const nm = (p) => (p.user ? 'You' : p.name.replace(/ #\d+$/, ''));
 
   // ---------------------------------------------------------------- your look (saved on this device)
-  GK.defaultLook = () => ({ name: 'You', gender: 'm', skin: '#e8b48a', hair: '#1c1a1e', hairStyle: 'spiky', eye: '#d84a3a', glasses: false, band: '#b8232f', h: 184, playstyle: 'offBall', traits: ['defender', 'playmaker'] });
-  GK.myLook = () => Object.assign(GK.defaultLook(), GK.settings.look || {});
+  GK.defaultLook = () => ({ name: 'You', gender: 'm', skin: '#e8b48a', hair: '#1c1a1e', hairStyle: 'spiky', eye: '#d84a3a', glasses: false, band: '#b8232f', h: 184, playstyle: 'offBall', triggers: ['defender', 'playmaker'] });
+  GK.myLook = () => {
+    const S0 = GK.settings.look || {}, L = Object.assign(GK.defaultLook(), S0);
+    if (!S0.triggers && Array.isArray(S0.traits)) L.triggers = S0.traits.filter((k) => GK.TRIGGERS[k]); // (0.5 saves: the Zone keys were "traits")
+    if (!Array.isArray(L.ptraits)) L.ptraits = [];
+    delete L.traits; return L;
+  };
   const SKINS = ['#f8dcc0', '#f4d2b2', '#f0c8a0', '#e8b48a', '#e0a878', '#d0966a', '#b87a52', '#8a5a3a', '#6a4028'];
   const HAIRS = ['#151215', '#2a1e18', '#4a3020', '#6a4228', '#8a5a30', '#c89a50', '#e8c860', '#f08a30', '#d81f2a', '#b83a6a', '#2a3048', '#2a6ae8', '#3aa86a', '#e8e8ec', '#f4f4f8', '#8a8a90'];
   const EYES = ['#2a1c14', '#4a3a2a', '#5a8ad8', '#4ab8ff', '#6a9a5a', '#e8a030', '#d84a3a', '#9a5ad8', '#e8e8f0'];
@@ -55,8 +60,8 @@
     card.querySelector('#cH').oninput = (e) => { L.h = +e.target.value; card.querySelector('#cHv').textContent = (L.h / 100).toFixed(2) + ' m'; draw(); };
     card.querySelector('#cInfo').onclick = () => {
       const R = GK.fixRadar(GK.settings.radar);
-      GK.info.open({ id: 'you', name: L.name, sub: `Kōyō Gakuen · #7 · ${((L.h || 184) / 100).toFixed(2)} m`, look: Object.assign({}, L, { outfit: null, jersey: GK.TEAMS.home.jersey, trim: GK.TEAMS.home.trim, shorts: GK.TEAMS.home.shorts, num: GK.TEAMS.home.num, n: 7 }), traits: L.traits, playstyle: L.playstyle, radar: R, editable: true,
-        onChange: (o) => { L.traits = o.traits; L.playstyle = o.playstyle; GK.settings.look = L; GK.saveSettings(); }, back: () => H.customize(back) });
+      GK.info.open({ id: 'you', name: L.name, sub: `#7 · ${((L.h || 184) / 100).toFixed(2)} m`, look: Object.assign({}, L, { outfit: null, jersey: GK.TEAMS.home.jersey, trim: GK.TEAMS.home.trim, shorts: GK.TEAMS.home.shorts, num: GK.TEAMS.home.num, n: 7 }), triggers: L.triggers, traits: L.ptraits, playstyle: L.playstyle, radar: R, editable: true,
+        onChange: (o) => { L.triggers = o.triggers; L.ptraits = o.traits; L.playstyle = o.playstyle; GK.settings.look = L; GK.saveSettings(); }, back: () => H.customize(back) });
     };
     H.radarEditor(card.querySelector('#cRadar'), draw);
     card.querySelector('#cOk').onclick = back;
@@ -205,8 +210,10 @@
   };
 
   // ---------------------------------------------------------------- asking the coach for a rest (or to go back in)
-  const COACH = { name: 'Coach Hayami', look: { skin: '#e0a878', hair: '#8a8a90', hairStyle: 'neat', eye: '#2a1c14', glasses: true, jersey: '#1d2b5a', trim: '#e8b830', shorts: '#1d2b5a', num: '#e8b830', n: '', h: 176 } };
-  S.lookKey(COACH.look);
+  const HAYAMI = { id: 'coach', name: 'Coach Hayami', persona: 'the strict but fair head coach of Kōyō Gakuen\'s basketball team; few words, demanding, notices effort; he has his own opinion of the player', look: { skin: '#e0a878', hair: '#8a8a90', hairStyle: 'neat', eye: '#2a1c14', glasses: true, jersey: '#1d2b5a', trim: '#e8b830', shorts: '#1d2b5a', num: '#e8b830', n: '', h: 176 } };
+  S.lookKey(HAYAMI.look);
+  // whoever coaches your side: Seirin has Riko, everyone else has Hayami
+  const COACH = new Proxy({}, { get: (_, k) => { const m = GK.match, R = GK.SEIRIN_STAFF && GK.SEIRIN_STAFF.riko; const seirin = m && m.teams[0].def.school === 'seirin' && R; const c = seirin ? { id: 'riko', name: R.name, persona: R.persona, look: GK.lookWithEdits('riko', Object.assign({ jersey: '#f4f2ec', trim: '#1a1a1e', shorts: '#f0eee8', num: '#c8202c', n: '' }, R.look)) } : HAYAMI; if (!c.look.key) S.lookKey(c.look); return c[k]; } });
   H.coach = function () {
     const m = GK.match, u = m && m.user; if (!m || !u || m.phase === 'over' || m.autoplay || GK.chat.active) return;
     const wantsOut = !u.benched;
@@ -214,7 +221,7 @@
     // the decision only lands once he's finished talking: then you get the button (nothing gets cut off)
     const decide = (yes) => GK.chat.ctl.setQuick([{ label: yes ? (wantsOut ? 'Sit down 🪑' : 'Check in ▶') : 'Okay…', cls: 'go', fn: (c) => { c.close(); if (!yes) return; if (wantsOut) m.benchUser('rest'); else { m.userBenchT = 0; m.unbenchUser(); } } }]);
     const facts = `The player (${GK.llm.playerName()}) is ${wantsOut ? 'asking to be subbed out to rest' : 'on the bench, asking to go back in'}. Their 1st breath ${Math.round(u.b1)}%, 2nd breath ${Math.round(u.b2)}%${u.injT > 0 ? ', a tweaked ankle' : ''}${u.cramp ? ', a cramp' : ''}.`;
-    const coach = { id: 'coach', name: COACH.name, look: COACH.look, sub: 'Kōyō Gakuen · head coach', col: '#e8b830' };
+    const coach = { id: 'coach', name: COACH.name, look: COACH.look, outfit: COACH.id === 'riko' ? 'sailor' : null, sub: `${m.teams[0].def.name} · head coach`, col: '#e8b830' };
     GK.chat.open({
       members: [coach], title: 'THE BENCH', logTitle: `${COACH.name} · ${m.teams[0].score}-${m.teams[1].score}, ${GK.fmtClock(m.clock)}`,
       opener: [{ who: 'coach', say: wantsOut ? 'What is it? You want out?' : 'You want back in already?' }],
@@ -222,7 +229,7 @@
       quick: [{ label: wantsOut ? 'I need a rest' : 'Put me back in', cls: 'go', fn: (c) => c.send(wantsOut ? 'Coach, I need a rest.' : 'Coach, put me back in.') }, { label: 'Never mind', cls: 'alt', fn: (c) => c.close() }],
       onSend: async (text, to, ctl) => {
         if (GK.llm.on('aiCoach')) {
-          const r = await GK.llm.group({ members: [{ id: 'coach', name: COACH.name, persona: 'the strict but fair head coach of Kōyō Gakuen\'s basketball team; few words, demanding, notices effort; he has his own opinion of the player' }], setting: 'Mid-game, at the bench. ' + facts + ' Decide like a real coach (you can refuse, or not decide yet).', context: GK.llm.matchContext(m), history: ctl.c.lines.map((l) => ({ who: l.who === 'player' ? GK.llm.playerName() : COACH.name, text: l.text })), text, maxWords: 30, keys: ', "decision": "yes"|"no"|"undecided"' });
+          const r = await GK.llm.group({ members: [{ id: 'coach', name: COACH.name, persona: COACH.persona }], setting: 'Mid-game, at the bench. ' + facts + ' Decide like a real coach (you can refuse, or not decide yet).', context: GK.llm.matchContext(m), history: ctl.c.lines.map((l) => ({ who: l.who === 'player' ? GK.llm.playerName() : COACH.name, text: l.text })), text, maxWords: 30, keys: ', "decision": "yes"|"no"|"undecided"' });
           if (r) { const d = r.data && r.data.decision; return { lines: r.lines.length ? r.lines : [{ who: 'coach', say: '…' }], after: d === 'yes' || d === 'no' ? () => decide(d === 'yes') : null }; }
         }
         const yes = /tired|rest|bench|sub|breath|ankle|hurt|cramp|break|back in|put me|ready|let me|play/i.test(text) ? offline() : null;
@@ -241,7 +248,7 @@
     const pn = GK.llm.playerName();
     const r = await GK.llm.group({
       members: team.map((p) => ({ id: p.id, name: p.name, persona: `${GK.qte.persona(p)}; trust in ${pn}: ${(p.d.trust + (p.trustDelta || 0)).toFixed(2)} (0 = none, 1 = total), mood ${(p.d.mood || 0).toFixed(1)}` })),
-      setting: `A quick team talk mid-game — the game is frozen. ${pn} (the player, on Kōyō Gakuen) talks to the teammates on the court.`,
+      setting: `A quick team talk mid-game — the game is frozen. ${pn} (the player, on ${m.teams[0].def.name}) talks to the teammates on the court.`,
       context: GK.llm.matchContext(m), history: (lines || []).map((l) => ({ who: l.who === 'player' ? pn : (team.find((p) => p.id === l.who) || {}).name || l.who, text: l.text })), text, to, maxWords: 24,
       extra: `If the player asks for a change of plan, map it to one of these tactics: ${GK.ai.TALK_LABELS.map((l, i) => i + '=' + l).join(', ')}. Each teammate decides in character whether to go along with it.`,
       keys: ', "tactic": index or null, "listens": {"id": true|false}',
@@ -262,19 +269,23 @@
     GK.mode = 'title';
     $('#hud').classList.add('hidden'); document.querySelector('#game').classList.remove('school');
     const card = H.modal(`<div class="ttl"><div class="logo">学生<span>GAKUSEI</span></div><div class="muted">光陽学園 · ${esc(GK.myLook().name)} · v${GK.VERSION}</div></div>
-      <button class="btn big school" id="tSchool">🏫 School</button>
+      <button class="btn big school" id="tSchool">📖 Story</button>
       <button class="btn big" id="tGo">🏀 Quick match ▶</button>
       <div class="qm"><div class="row wrap" id="tMode">${[1, 2, 3, 4, 5].map((n) => `<button class="chip2 ${ST.mode === n ? 'sel' : ''}" data-v="${n}">${n}v${n}</button>`).join('')}</div>
       <div class="row wrap" id="tMin">${[1, 2, 3, 5].map((n) => `<button class="chip2 ${ST.minutes === n ? 'sel' : ''}" data-v="${n}">${n} min</button>`).join('')}</div>
       <div class="row wrap" id="tDiff">${['easy', 'normal', 'hard'].map((n) => `<button class="chip2 ${ST.difficulty === n ? 'sel' : ''}" data-v="${n}">${n}</button>`).join('')}</div>
+      <div class="tteams"><label>You play for<select id="tHome">${GK.TEAM_CHOICES.map(([l, k]) => `<option value="${k}" ${(ST.homeTeam || 'home') === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+        <label>Against<select id="tAway">${GK.TEAM_CHOICES.map(([l, k]) => `<option value="${k}" ${(ST.awayTeam || 'away') === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+        <label>Court<select id="tCourt">${[['arena', 'Arena'], ['seirin', 'Seirin gym'], ['street', 'Street court']].map(([k, l]) => `<option value="${k}" ${(ST.court || 'arena') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
       <div class="muted small">1v1–3v3 are half court (FIBA 3x3 style: 12 s, clear the ball behind the arc).</div></div>
       <div class="tgrid"><button class="btn ghost" id="tChar">Your character</button><button class="btn ghost" id="tMus">Music</button><button class="btn ghost" id="tAI">AI ${GK.llm.hasKey() ? '●' : '○'}</button><button class="btn ghost" id="tHelp">Controls</button><button class="btn ghost" id="tPhone">📱 Phone <em class="phBadge"></em></button><button class="btn ghost" id="tLog">📜 Chat log</button><button class="btn ghost" id="tSave">💾 Save & backup</button><button class="btn ghost" id="tRep">⭐ Rep ${Math.round(GK.rep.score())}</button></div>
       <label class="tog"><input type="checkbox" id="tSnd" ${ST.sound ? 'checked' : ''}> Sound</label>`, 'title2');
     const chips = (id, key, conv) => card.querySelectorAll(`#${id} .chip2`).forEach((b) => (b.onclick = () => { ST[key] = conv(b.dataset.v); GK.saveSettings(); card.querySelectorAll(`#${id} .chip2`).forEach((x) => x.classList.toggle('sel', x === b)); }));
     chips('tMode', 'mode', Number); chips('tMin', 'minutes', Number); chips('tDiff', 'difficulty', String);
     card.querySelector('#tSnd').onchange = (e) => { ST.sound = e.target.checked; GK.saveSettings(); };
-    card.querySelector('#tGo').onclick = () => { H.close(); GK.audio && GK.audio.unlock(); GK.mode = 'match'; GK.start({ mode: ST.mode, minutes: ST.minutes, difficulty: ST.difficulty }); };
-    card.querySelector('#tSchool').onclick = () => { H.close(); GK.audio && GK.audio.unlock(); GK.school.start(); };
+    ['tHome', 'tAway', 'tCourt'].forEach((id, i) => (card.querySelector('#' + id).onchange = (e) => { ST[['homeTeam', 'awayTeam', 'court'][i]] = e.target.value; GK.saveSettings(); }));
+    card.querySelector('#tGo').onclick = () => { H.close(); GK.audio && GK.audio.unlock(); GK.mode = 'match'; GK.start({ mode: ST.mode, minutes: ST.minutes, difficulty: ST.difficulty, homeTeam: ST.homeTeam || 'home', awayTeam: ST.awayTeam || 'away', court: ST.court && ST.court !== 'arena' ? ST.court : null }); };
+    card.querySelector('#tSchool').onclick = () => { H.close(); GK.audio && GK.audio.unlock(); (GK.story ? GK.story.slots() : GK.school.start()); };
     card.querySelector('#tChar').onclick = () => H.customize(H.title);
     card.querySelector('#tMus').onclick = () => H.music(H.title);
     card.querySelector('#tAI').onclick = () => H.aiSettings(H.title);

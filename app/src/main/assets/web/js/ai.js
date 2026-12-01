@@ -37,12 +37,12 @@
     return GK.clamp(risk, 0, 1);
   };
   // aware players with near-max adrenaline play toward their own Zone trigger
-  const chasing = (p, st) => p.d.zoneAware && !p.user && (p.d.traits || []).includes(st) && p.adren >= 70 && !(p.zoneT > 0);
+  const chasing = (p, st) => p.d.zoneAware && !p.user && (p.d.triggers || []).includes(st) && p.adren >= 70 && !(p.zoneT > 0);
   A.chasing = chasing;
-  // traits only matter for the Zone now — how someone PLAYS comes from their playstyle
+  // triggers only matter for the Zone — how someone PLAYS comes from their playstyle (and a few personality traits)
   const ps = (p, id) => GK.isPS(p, id);
   const has = () => false;
-  A.has = (p, st) => (p.d.traits || []).includes(st);
+  A.has = (p, st) => (p.d.triggers || []).includes(st);
   // ---------------------------------------------------------------- opinions: who you like passing to
   // toward the player it's trust; between NPCs a fixed liking per pair (and mood). Humble players pass anyway; the
   // invisible passer / floor general / tempo guard / high-post hub care much less; the unpredictable scorer cares a lot.

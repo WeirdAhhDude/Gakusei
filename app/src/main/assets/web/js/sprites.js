@@ -44,9 +44,9 @@
   // canvas 19×22, head box x 5..13, y 11..20, neck at (9, 21). Views: front, back, side (facing left).
   // look: skin, hair, hairStyle (short | spiky | neat | buzz | long | bowl | mohawk | bun), eye, band (headband)
   const HW = 19, HH = 22;
-  S.HAIR = ['short', 'spiky', 'neat', 'buzz', 'long', 'bowl', 'mohawk', 'bun', 'fluffy', 'up', 'shaggy', 'slick', 'ponytail', 'twintails', 'bob', 'hime'];
-  S.HAIR_NAMES = { short: 'Short', spiky: 'Spiky', neat: 'Side part', buzz: 'Buzz cut', long: 'Long', bowl: 'Bowl', mohawk: 'Mohawk', bun: 'Bun', fluffy: 'Fluffy (Hinata)', up: 'Spiked up (Gojo)', shaggy: 'Shaggy bangs (Kaneki)', slick: 'Slicked back', ponytail: 'Ponytail', twintails: 'Twintails', bob: 'Bob', hime: 'Hime cut' };
-  const HBASE = { fluffy: 'spiky', up: 'spiky', shaggy: 'short', ponytail: 'neat', twintails: 'short', bob: 'bowl', hime: 'long' };
+  S.HAIR = ['short', 'spiky', 'neat', 'buzz', 'long', 'bowl', 'mohawk', 'bun', 'fluffy', 'up', 'shaggy', 'slick', 'ponytail', 'twintails', 'bob', 'hime', 'wavy', 'side', 'braid', 'odango', 'pixie', 'halfup'];
+  S.HAIR_NAMES = { short: 'Short', spiky: 'Spiky', neat: 'Side part', buzz: 'Buzz cut', long: 'Long', bowl: 'Bowl', mohawk: 'Mohawk', bun: 'Bun', fluffy: 'Fluffy (Hinata)', up: 'Spiked up (Gojo)', shaggy: 'Shaggy bangs (Kaneki)', slick: 'Slicked back', ponytail: 'Ponytail', twintails: 'Twintails', bob: 'Bob', hime: 'Hime cut', wavy: 'Long wavy', side: 'Side ponytail', braid: 'Braid', odango: 'Twin buns', pixie: 'Pixie cut', halfup: 'Half-up' };
+  const HBASE = { fluffy: 'spiky', up: 'spiky', shaggy: 'short', ponytail: 'neat', twintails: 'short', bob: 'bowl', hime: 'long', wavy: 'long', side: 'neat', braid: 'neat', odango: 'short', pixie: 'short', halfup: 'long' };
   function head(L, view) {
     const key = 'h|' + L.key + '|' + view;
     let c = cache.get(key); if (c) return c;
@@ -94,6 +94,42 @@
           else if (v === 'back') H([[T + 6, 4, 14], [T + 7, 4, 14], [T + 8, 5, 13]]);
           else H([[T + 3, 10, 14], [T + 4, 10, 14], [T + 5, 10, 14], [T + 6, 10, 14], [T + 7, 11, 14], [T + 2, 4, 7]]);
           break;
+        case 'wavy': { // long and wavy: a rippled outline down past the shoulders
+          const wv = (y) => ((y + 1) % 3 === 0 ? 1 : 0);
+          if (v === 'front') { for (let y = T + 3; y <= T + 12; y++) { px(x, 3 - wv(y), y, 2 + wv(y), 1, hair); px(x, 14, y, 2 + wv(y), 1, hair); } px(x, 2, T + 6, 1, 4, hO); px(x, 16, T + 6, 1, 4, hO); px(x, 4, T + 3, 1, 1, hL); px(x, 14, T + 5, 1, 1, hL); }
+          else if (v === 'back') { H([[T + 7, 4, 14], [T + 8, 4, 14], [T + 9, 3, 15], [T + 10, 3, 15], [T + 11, 4, 14], [T + 12, 5, 7], [T + 12, 9, 10], [T + 12, 12, 13]]); px(x, 7, T + 5, 1, 4, hD); px(x, 11, T + 6, 1, 4, hD); }
+          else { H([[T + 7, 10, 14], [T + 8, 10, 15], [T + 9, 11, 15], [T + 10, 11, 14], [T + 11, 12, 14]]); }
+          break;
+        }
+        case 'side': { const tie = L.band || '#e86a8a'; // a ponytail over one shoulder
+          if (v === 'front') { H([[T + 1, 14, 15], [T + 2, 14, 16], [T + 3, 14, 16], [T + 4, 15, 16], [T + 5, 15, 16], [T + 6, 15, 16], [T + 7, 15, 16], [T + 8, 15, 15]]); px(x, 14, T + 1, 2, 1, tie); }
+          else if (v === 'back') { H([[T + 2, 3, 5], [T + 3, 3, 4], [T + 4, 2, 4], [T + 5, 2, 4], [T + 6, 2, 3], [T + 7, 2, 3], [T + 8, 2, 2]]); px(x, 4, T + 1, 2, 1, tie); }
+          else { H([[T + 1, 12, 14], [T + 2, 13, 15], [T + 3, 13, 15], [T + 4, 14, 15], [T + 5, 14, 15]]); px(x, 12, T + 1, 2, 1, tie); }
+          break;
+        }
+        case 'braid': { // one long braid
+          const bc = (y, X0) => { px(x, X0, y, 2, 1, (y % 2) ? hair : hD); };
+          if (v === 'front') { for (let y = T + 4; y <= T + 11; y++) bc(y, 14); px(x, 14, T + 12, 2, 1, L.band || '#e86a8a'); }
+          else if (v === 'back') { for (let y = T + 6; y <= T + 13; y++) bc(y, 8); px(x, 8, T + 14, 2, 1, L.band || '#e86a8a'); }
+          else { for (let y = T + 4; y <= T + 11; y++) bc(y, 13); }
+          break;
+        }
+        case 'odango': { // two buns on top
+          const bn = (a) => H([[T - 3, a + 1, a + 2], [T - 2, a, a + 3], [T - 1, a, a + 3]]);
+          if (v === 'side') bn(10); else { bn(4); bn(11); }
+          px(x, 5, T - 3, 1, 1, hL); px(x, 12, T - 3, 1, 1, hL); top = T - 3;
+          break;
+        }
+        case 'pixie': // short and feathery, a long side fringe
+          if (v === 'front') { px(x, 5, T + 2, 4, 1, hair); px(x, 5, T + 3, 2, 1, hair); px(x, 13, T + 2, 1, 2, hair); px(x, 6, T, 3, 1, hL); }
+          else if (v === 'side') px(x, 5, T + 2, 3, 1, hair);
+          break;
+        case 'halfup': { const tie = L.band || '#e86a8a'; // long hair, the top half tied back
+          if (v === 'back') { H([[T - 1, 8, 10], [T, 7, 11]]); px(x, 8, T + 1, 3, 1, tie); H([[T + 2, 8, 10], [T + 3, 8, 10], [T + 4, 9, 9]]); }
+          else if (v === 'side') { H([[T - 1, 12, 14], [T, 13, 15]]); px(x, 12, T + 1, 2, 1, tie); }
+          else px(x, 8, T - 1, 3, 1, hL);
+          break;
+        }
         case 'hime':
           if (v === 'front') { H([[T + 2, 5, 13], [T + 3, 5, 13]]); px(x, 9, T + 3, 1, 1, hD); }
           else if (v === 'back') H([[T + 6, 4, 14], [T + 7, 4, 14], [T + 8, 4, 14], [T + 9, 4, 14], [T + 10, 5, 13]]);
@@ -131,6 +167,7 @@
       px(x, 4, T + 5, 1, 2, skin); px(x, 4, T + 7, 1, 1, skO); px(x, 3, T + 5, 1, 2, skO);
       px(x, 6, T + 4, 1, 2, '#1a1418'); px(x, 6, T + 5, 1, 1, eye);
       px(x, 5, T + 8, 2, 1, sh(skin, 0.62));
+      if (L.fem) { px(x, 5, T + 3, 2, 1, '#1a1418'); px(x, 5, T + 8, 1, 1, '#d8707a'); px(x, 7, T + 6, 1, 1, 'rgba(240,120,130,0.4)'); }
       px(x, 10, T + 4, 2, 2, skD); px(x, 10, T + 4, 1, 1, skO);
       if (st === 'mohawk') { H([[T - 3, 8, 11], [T - 2, 7, 11], [T - 1, 7, 12], [T, 8, 13]]); top = T - 3; }
       else if (st === 'buzz') { px(x, 6, T, 7, 1, hD); px(x, 7, T + 1, 7, 2, hD); px(x, 11, T + 3, 3, 3, hD); }
@@ -154,7 +191,13 @@
     px(x, 7, T + 5, 1, 1, eye); px(x, 11, T + 5, 1, 1, eye);
     px(x, 9, T + 6, 1, 1, skD);                                              // nose
     px(x, 8, T + 8, 3, 1, sh(skin, 0.62));                                   // mouth
-    const brows = () => { px(x, 6, T + 3, 2, 1, hD); px(x, 11, T + 3, 2, 1, hD); };
+    if (L.fem) { // softer: lashes, a lighter eye shine, a touch of blush and colour on the lips
+      px(x, 6, T + 3, 2, 1, '#1a1418'); px(x, 11, T + 3, 2, 1, '#1a1418'); px(x, 6, T + 4, 1, 1, '#1a1418'); px(x, 12, T + 4, 1, 1, '#1a1418');
+      px(x, 7, T + 4, 1, 1, 'rgba(255,255,255,0.55)'); px(x, 11, T + 4, 1, 1, 'rgba(255,255,255,0.55)');
+      px(x, 6, T + 6, 1, 1, 'rgba(240,120,130,0.45)'); px(x, 12, T + 6, 1, 1, 'rgba(240,120,130,0.45)');
+      px(x, 8, T + 8, 3, 1, sh(skin, 0.7)); px(x, 9, T + 8, 1, 1, '#d8707a');
+    }
+    const brows = () => { if (L.fem) { px(x, 6, T + 2, 2, 1, hD); px(x, 11, T + 2, 2, 1, hD); } else { px(x, 6, T + 3, 2, 1, hD); px(x, 11, T + 3, 2, 1, hD); } };
     switch (st) {
       case 'buzz': px(x, 6, T, 7, 1, hD); px(x, 5, T + 1, 9, 1, hD); px(x, 5, T + 2, 1, 1, hD); px(x, 13, T + 2, 1, 1, hD); brows(); break;
       case 'mohawk': H([[T - 3, 8, 10], [T - 2, 8, 10], [T - 1, 8, 10], [T, 8, 10], [T + 1, 8, 10]]); px(x, 5, T + 1, 1, 2, hD); px(x, 13, T + 1, 1, 2, hD); brows(); top = T - 3; break;
@@ -186,7 +229,7 @@
       else { px(x, 5, 1, 3, 2, UNI_O); px(x, 5, 1, 3, 1, '#d8d8e0'); px(x, 5, 4, 1, 1, '#e8c060'); px(x, 5, 7, 1, 1, '#e8c060'); }
       cache.set(key, c); return c;
     }
-    const rows = []; for (let i = 1; i <= h; i++) rows.push([i, 2, 13]);
+    const rows = []; for (let i = 1; i <= h; i++) rows.push(kind === 'sailor' && i > h * 0.5 && i < h * 0.82 ? [i, 3, 12] : [i, 2, 13]); // the sailor top nips in at the waist
     blob(x, rows, UNI, UNI_O);
     px(x, 11, 2, 2, h - 1, UNI_D); px(x, 3, 2, 1, h - 2, UNI_L);
     if (kind === 'sailor') {
@@ -372,7 +415,7 @@
     res.shake = shake;
     return res;
   };
-  S.lookKey = (l) => (l.key = [l.skin, l.hair, l.hairStyle, l.band, l.eye, l.glasses || ''].join(','));
+  S.lookKey = (l) => (l.key = [l.skin, l.hair, l.hairStyle, l.band, l.eye, l.glasses || '', l.fem ? 'f' : ''].join(','));
 
   // ---------------------------------------------------------------- a big BUST for the dialogs (head + chest, front)
   // drawn small and shown huge (pixelated) — the same art as on the court, just up close

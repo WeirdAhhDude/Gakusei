@@ -10,7 +10,13 @@
   const V = (GK.view = { P: 21, ZS: 22, U0: -4.4, U1: 19.4, V0: -9.4, V1: 43 });
   const gym = (GK.gym = {});
 
-  gym.build = function (home, away) {
+  // skin: 'arena' (the default), 'seirin' (the high school's own gym: cream walls, lighter boards, a few students
+  // watching from the folded bleachers), 'street' (an outdoor court: asphalt, painted lines, a chain fence)
+  gym.build = function (home, away, skin) {
+    const SK = skin === 'seirin' ? { wall: '#d8d0bf', wallLine: '#e4dccd', rail: '#b4a890', floor: '#ddb072', crowd: 0.86, lines: true }
+      : skin === 'street' ? { wall: '#3c5a3a', wallLine: '#7a8a7a', rail: '#8a8e92', floor: '#4a4c52', crowd: 0.93, asphalt: true, lines: false }
+      : { wall: '#2b3138', wallLine: '#343b44', rail: '#3a4048', floor: '#d29a5e', crowd: 0.16, lines: true };
+    gym.skin = skin || 'arena';
     const P = V.P, W = Math.round((V.U1 - V.U0) * P), H = Math.round((V.V1 - V.V0) * P);
     const [c, x] = GK.sprites.mk(W, H);
     const X = (u) => Math.round((u - V.U0) * P), Y = (v) => Math.round((v - V.V0) * P);
@@ -18,10 +24,11 @@
     const L = C.L, CW = C.W;
 
     // ---------------------------------------------------------- the end wall (behind the hoop you attack)
-    x.fillStyle = '#2b3138'; x.fillRect(0, 0, W, Y(-3.4));
-    x.fillStyle = '#343b44'; for (let i = 0; i < W; i += 22) x.fillRect(i, 0, 1, Y(-3.4));
+    x.fillStyle = SK.wall; x.fillRect(0, 0, W, Y(-3.4));
+    x.fillStyle = SK.wallLine; for (let i = 0; i < W; i += SK.asphalt ? 6 : 22) x.fillRect(i, 0, 1, Y(-3.4));
+    if (SK.asphalt) { for (let i = 0; i < Y(-3.4); i += 6) { x.fillStyle = 'rgba(200,210,200,0.35)'; x.fillRect(0, i, W, 1); } }
     x.fillStyle = '#1c2026'; x.fillRect(0, Y(-3.4), W, 3);
-    x.fillStyle = '#3a4048'; x.fillRect(0, Y(-3.4) - 6, W, 2); // padded wall rail
+    x.fillStyle = SK.rail; x.fillRect(0, Y(-3.4) - 6, W, 2); // padded wall rail
     const banner = (cx, cy, text, bg, fg, w, h = 20, font = 13) => {
       x.fillStyle = 'rgba(0,0,0,0.35)'; x.fillRect(cx - w / 2 + 2, cy + 2, w, h);
       x.fillStyle = bg; x.fillRect(cx - w / 2, cy, w, h);
@@ -31,8 +38,8 @@
     };
     const wb = Y(-3.4); // the bottom of the wall
     // high windows letting the afternoon in
-    for (let i = 0; i < 8; i++) { const wx = 8 + i * 40; x.fillStyle = '#1a2230'; x.fillRect(wx, 6, 26, 16); x.fillStyle = '#9ac0e0'; x.fillRect(wx + 1, 7, 24, 14); x.fillStyle = '#c8e0f4'; x.fillRect(wx + 1, 7, 24, 4); x.fillStyle = '#1a2230'; x.fillRect(wx + 12, 7, 1, 14); }
-    banner(X(7.5), wb - 34, home.jp + ' バスケ部', home.trim, '#ffffff', 150);
+    for (let i = 0; i < (SK.asphalt ? 0 : 8); i++) { const wx = 8 + i * 40; x.fillStyle = '#1a2230'; x.fillRect(wx, 6, 26, 16); x.fillStyle = '#9ac0e0'; x.fillRect(wx + 1, 7, 24, 14); x.fillStyle = '#c8e0f4'; x.fillRect(wx + 1, 7, 24, 4); x.fillStyle = '#1a2230'; x.fillRect(wx + 12, 7, 1, 14); }
+    banner(X(7.5), wb - 34, SK.asphalt ? 'ストバス · STREET' : home.jp + ' バスケ部', SK.asphalt ? '#e8b830' : home.trim, SK.asphalt ? '#1a1a1a' : '#ffffff', 150);
     banner(X(1.2), wb - 30, '必勝', '#f4efe4', '#b8232f', 40, 18, 12);
     banner(X(13.8), wb - 30, '一致団結', '#f4efe4', '#1d2b5a', 62, 18, 12);
     banner(X(-2.6), wb - 26, '闘魂', '#1d2b5a', '#e8b830', 34, 16, 11);
@@ -43,12 +50,13 @@
 
     // ---------------------------------------------------------- the floor: honey maple, boards running along the court
     const fy0 = Y(-3.4) + 3;
-    for (let xx = 0; xx < W; xx += 3) {
+    if (SK.asphalt) { x.fillStyle = SK.floor; x.fillRect(0, fy0, W, H - fy0); for (let i = 0; i < W * H / 14; i++) { x.fillStyle = rnd() < 0.5 ? 'rgba(0,0,0,0.18)' : 'rgba(255,255,255,0.07)'; x.fillRect(Math.floor(rnd() * W), fy0 + Math.floor(rnd() * (H - fy0)), 1, 1); } }
+    for (let xx = 0; xx < (SK.asphalt ? 0 : W); xx += 3) {
       let yy = fy0 - Math.floor(rnd() * 40);
       while (yy < H) {
         const len = 26 + Math.floor(rnd() * 48), tone = 0.92 + rnd() * 0.14;
-        x.fillStyle = GK.shade('#d29a5e', tone); x.fillRect(xx, yy, 3, len);
-        x.fillStyle = GK.shade('#d29a5e', tone * 1.04); x.fillRect(xx, yy, 1, len);
+        x.fillStyle = GK.shade(SK.floor, tone); x.fillRect(xx, yy, 3, len);
+        x.fillStyle = GK.shade(SK.floor, tone * 1.04); x.fillRect(xx, yy, 1, len);
         x.fillStyle = 'rgba(90,50,20,0.35)'; x.fillRect(xx, yy, 3, 1);
         yy += len;
       }
@@ -61,11 +69,13 @@
 
     // ---------------------------------------------------------- other sports' lines (every Japanese school gym has them)
     const rectLine = (u0, v0, u1, v1, col) => { x.strokeStyle = col; x.lineWidth = 1; x.strokeRect(X(u0) + 0.5, Y(v0) + 0.5, X(u1) - X(u0), Y(v1) - Y(v0)); };
+    if (SK.lines) {
     rectLine(3, 5, 12, 23, 'rgba(235,200,40,0.5)');
     x.fillStyle = 'rgba(235,200,40,0.5)'; [11, 14, 17].forEach((v) => x.fillRect(X(3), Y(v), X(12) - X(3), 1));
     rectLine(1.5, 1.2, 7.6, 14.6, 'rgba(60,170,110,0.42)');
     rectLine(7.4, 13.4, 13.5, 26.8, 'rgba(60,170,110,0.42)');
     rectLine(2.2, 2.4, 6.8, 13.4, 'rgba(70,120,210,0.32)');
+    }
 
     // ---------------------------------------------------------- the basketball court
     const paint = home.paint, line = 'rgba(255,255,255,0.95)';
@@ -120,7 +130,7 @@
       const xx = s0 + 4 + col * 6;
       x.fillStyle = col % 2 ? '#4a3a2c' : '#55432f'; x.fillRect(xx + 4, fy0, 2, H - fy0);
       for (let yy = fy0 + 2; yy < H - 4; yy += 4 + Math.floor(rnd() * 3)) {
-        if (rnd() < 0.16) continue;
+        if (rnd() < SK.crowd) continue;
         const shirt = rnd.pick(['#f4efe4', '#b8232f', '#1d2b5a', '#2f6a4a', '#6a6a72', '#e8b830', '#e6e0d8', '#2a2a30']);
         x.fillStyle = shirt; x.fillRect(xx + 1, yy, 3, 3);
         x.fillStyle = rnd.pick(['#d29a5e', '#8a5a3a', '#e8d8c0', '#5a4a40', '#c8783a', '#f0ece4']); x.fillRect(xx, yy + 1, 2, 2); // a furry head

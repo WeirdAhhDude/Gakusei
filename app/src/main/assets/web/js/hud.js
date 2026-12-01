@@ -51,7 +51,7 @@
       $('#adrBar').classList.toggle('zone', u.zoneT > 0);
       $('#adrBar').classList.toggle('max', !!u.adrenLock && !(u.zoneT > 0));
       // once it's maxed, show how close you are to your trigger(s)
-      const sty = u.d.traits || [], T = u.trig, prog = { ace: () => `ACE ${u.team.score ? Math.round(u.st.pts / u.team.score * 100) : 0}%`, defender: () => `DEF ${Math.min(3, T.defender)}/3`, playmaker: () => `PLAY ${Math.min(3, T.playmaker)}/3`, emperor: () => `EMP ${T.emperor && T.emperor.poss === m.possId ? T.emperor.drops.size : 0}/2` };
+      const sty = u.d.triggers || [], T = u.trig, prog = { ace: () => `ACE ${u.team.score ? Math.round(u.st.pts / u.team.score * 100) : 0}%`, defender: () => `DEF ${Math.min(3, T.defender)}/3`, playmaker: () => `PLAY ${Math.min(3, T.playmaker)}/3`, emperor: () => `EMP ${T.emperor && T.emperor.poss === m.possId ? T.emperor.drops.size : 0}/2` };
       $('#adrLabel').textContent = u.zoneT > 0 ? (u.zoneK < 1 ? 'ZONE (fading)' : 'ZONE') : u.adrenLock ? 'MAX · ' + (sty.map((k) => prog[k] && prog[k]()).join(' · ') || 'no style') : 'ADRENALINE';
       $('#b2Label').textContent = u.cramp ? '2ND — CRAMP' : u.injT > 0 ? '2ND — HURT' : '2ND BREATH';
     }
@@ -339,10 +339,10 @@
   H.defaultRadar = () => ({ shoot: 72, speed: 72, defence: 74, handle: 72 });
   H.players = function (m, back) {
     const teamCol = (p) => (p.team.i === 0 ? '#b8232f' : '#1d2b5a');
-    const card = H.modal(`<h2>Players</h2><p class="muted small">Tap anyone for their info: traits, playstyle, portrait, Zone song.</p><div class="pgrid2"></div><div class="row end"><button class="btn" data-back id="plB">Back</button></div>`, 'wide');
+    const card = H.modal(`<h2>Players</h2><p class="muted small">Tap anyone for their info: triggers, traits, playstyle, portrait, avatar, Zone song.</p><div class="pgrid2"></div><div class="row end"><button class="btn" data-back id="plB">Back</button></div>`, 'wide');
     const g = card.querySelector('.pgrid2');
     m.players.forEach((p) => {
-      const el = h(`<div class="pcard"><b>#${p.d.num} ${esc(nm(p))}</b><small>${esc((GK.PLAYSTYLES[p.d.playstyle] || {}).label || '—')}</small><small>${(p.d.traits || []).map((k) => GK.TRAITS[k].label.replace('The ', '')).join(' · ') || 'no traits'}</small></div>`);
+      const el = h(`<div class="pcard"><b>#${p.d.num} ${esc(nm(p))}</b><small>${esc((GK.PLAYSTYLES[p.d.playstyle] || {}).label || '—')}</small><small>${(p.d.triggers || []).map((k) => GK.TRIGGERS[k].label.replace('The ', '')).join(' · ') || 'no traits'}</small></div>`);
       const c = document.createElement('canvas'); c.width = 280; c.height = 280; c.style.width = '140px'; c.style.height = '140px';
       el.insertBefore(c, el.children[1]); g.appendChild(el);
       el.onclick = () => GK.info.ofPlayer(p, () => H.players(m, back));
@@ -350,4 +350,17 @@
     });
     card.querySelector('#plB').onclick = back;
   };
+})(window.GK);
+// 0.6: the scoreboard shows whoever is actually playing (names and kit colours)
+(function (GK) {
+  GK.on('match', (m) => {
+    const sb = document.querySelector('#scoreboard'); if (!sb) return;
+    const [a, b] = m.teams.map((t) => t.def);
+    const hn = sb.querySelector('.tm.home .nm'), an = sb.querySelector('.tm.away .nm');
+    if (hn) hn.textContent = a.short; if (an) an.textContent = b.short;
+    const dark = (c) => { const v = parseInt(String(c).slice(1, 7), 16); return ((v >> 16) & 255) * 0.3 + ((v >> 8) & 255) * 0.59 + (v & 255) * 0.11 < 150; };
+    const col = (d) => (dark(d.jersey) ? d.jersey : d.trim);
+    const th = sb.querySelector('.tm.home'), ta = sb.querySelector('.tm.away');
+    if (th) th.style.background = col(a); if (ta) ta.style.background = col(b);
+  });
 })(window.GK);
