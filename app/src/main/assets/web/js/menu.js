@@ -91,13 +91,20 @@
   };
 
   // ---------------------------------------------------------------- music: sections, your Zone song, imports
+  const ST0 = () => GK.settings;
   H.music = function (back) {
     const M = GK.music;
-    const card = H.modal(`<h2>Music</h2><p class="muted small"><b>G</b> games · <b>Z</b> the Zone · <b>W</b> the world (story, menus) · <b>★</b> your own Zone song (or 🎲 random). Characters can have their own Zone song in their info. Songs play shuffled.</p>
+    const vm = Math.round((ST0().musicVol == null ? 0.8 : ST0().musicVol) * 100), vs = Math.round((ST0().sfxVol == null ? 0.8 : ST0().sfxVol) * 100);
+    const card = H.modal(`<h2>Music & sound</h2>
+      <div class="vols"><label>🎵 Music <input type="range" min="0" max="100" value="${vm}" id="vMus"><b id="vMusN">${vm}</b></label><label>🔊 Sound effects <input type="range" min="0" max="100" value="${vs}" id="vSfx"><b id="vSfxN">${vs}</b></label></div>
+      <p class="muted small"><b>G</b> games · <b>Z</b> the Zone · <b>W</b> the world (story, menus) · <b>★</b> your own Zone song (or 🎲 random). Characters can have their own Zone song in their info. Songs play shuffled.</p>
       <div class="slist"></div>
       <div class="row"><label class="btn ghost">＋ Import a song<input type="file" accept="audio/*" id="mImp" hidden></label><span class="muted small" id="mMsg"></span></div>
       <div class="row end"><button class="btn" data-back id="mOk">Done</button></div>`, 'wide');
     const list = card.querySelector('.slist');
+    card.querySelector('#vMus').oninput = (e) => { GK.settings.musicVol = +e.target.value / 100; card.querySelector('#vMusN').textContent = e.target.value; GK.saveSettings(); };
+    card.querySelector('#vSfx').oninput = (e) => { GK.settings.sfxVol = +e.target.value / 100; card.querySelector('#vSfxN').textContent = e.target.value; GK.audio && GK.audio.setVolume && GK.audio.setVolume(); };
+    card.querySelector('#vSfx').onchange = () => { GK.saveSettings(); GK.audio && GK.audio.unlock && GK.audio.unlock(); GK.emit('sfx', 'swish'); };
     const draw = () => {
       const cur = M.zoneMine();
       list.innerHTML = `<label class="zsr"><input type="radio" name="zs" ${cur === 'random' ? 'checked' : ''}> 🎲 My Zone song: a random one from the Z list every time</label>` + M.library().map((s) => `<div class="srow2" data-id="${esc(s.id)}"><button class="sp">${M.pvf === s.id ? '■' : '▶'}</button><span class="sn">${esc(s.name)}${s.builtin ? '' : ' <small class="muted">(imported)</small>'}</span>
@@ -302,7 +309,7 @@
         <label>Against<select id="tAway">${GK.TEAM_CHOICES.map(([l, k]) => `<option value="${k}" ${(ST.awayTeam || 'away') === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
         <label>Court<select id="tCourt">${[['arena', 'Arena'], ['host', 'Your school\'s gym'], ['away', 'Their school\'s gym'], ['seirin', 'Seirin gym'], ['street', 'Street court']].map(([k, l]) => `<option value="${k}" ${(ST.court || 'arena') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
       <div class="muted small">1v1–3v3 are half court (FIBA 3x3 style: 12 s, clear the ball behind the arc).</div></div>
-      <div class="tgrid"><button class="btn ghost" id="tChar">Your character</button><button class="btn ghost" id="tMus">Music</button><button class="btn ghost" id="tAI">AI ${GK.llm.hasKey() ? '●' : '○'}</button><button class="btn ghost" id="tHelp">Controls</button><button class="btn ghost" id="tPhone">📱 Phone <em class="phBadge"></em></button><button class="btn ghost" id="tLog">📜 Chat log</button><button class="btn ghost" id="tSave">💾 Save & backup</button><button class="btn ghost" id="tRep">⭐ Rep ${Math.round(GK.rep.score())}</button></div>
+      <div class="tgrid"><button class="btn ghost" id="tChar">Your character</button><button class="btn ghost" id="tMus">🔊 Music &amp; sound</button><button class="btn ghost" id="tAI">AI ${GK.llm.hasKey() ? '●' : '○'}</button><button class="btn ghost" id="tHelp">Controls</button><button class="btn ghost" id="tPhone">📱 Phone <em class="phBadge"></em></button><button class="btn ghost" id="tLog">📜 Chat log</button><button class="btn ghost" id="tSave">💾 Save & backup</button><button class="btn ghost" id="tRep">⭐ Rep ${Math.round(GK.rep.score())}</button></div>
       <label class="tog"><input type="checkbox" id="tSnd" ${ST.sound ? 'checked' : ''}> Sound</label>`, 'title2');
     const chips = (id, key, conv) => card.querySelectorAll(`#${id} .chip2`).forEach((b) => (b.onclick = () => { ST[key] = conv(b.dataset.v); GK.saveSettings(); card.querySelectorAll(`#${id} .chip2`).forEach((x) => x.classList.toggle('sel', x === b)); }));
     chips('tMode', 'mode', Number); chips('tMin', 'minutes', Number); chips('tDiff', 'difficulty', String);

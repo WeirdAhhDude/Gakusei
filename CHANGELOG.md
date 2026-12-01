@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.8.1: Full-Court Press lock, a real soundscape, volume sliders
+
+- **Full-Court Press:** you lock onto the ball handler's front, and how tightly depends on your **Defence**, gradually.
+  - Around 40 it's just a steer; around 70 you hang on through most moves.
+  - At 85–100 nothing shakes you off: rushes, dashes, crossovers, even a lost duel. Every shot is contested.
+- **Sound:** everything is synthesised in the game (no audio files).
+  - **On the court:** a deeper dribble on hardwood, sneaker squeaks on hard cuts, footsteps for you and the players near you, a net swish, metallic rim clanks, a dunk with the rim rattling, slaps for steals and blocks, whooshing passes, a pea whistle and a richer buzzer.
+  - **SP moves and the Zone:** a cinematic hit for SP moves, a heartbeat for the Zone.
+  - **The crowd:** a living murmur with voices in it that swells when the game heats up; cheers with claps and whoops; a chorus of "ooh". A full house at the arena, a few people in a school gym, the city around a street court.
+  - **The story:**
+    - The school chime at every bell.
+    - Footsteps that change on wood, tile, grass and asphalt.
+    - City traffic, birds at school, crickets at night, rain.
+    - Trains passing, the shop-door chime, the register.
+- **🔊 Music & sound:** separate sliders for music and sound effects (title screen, the pause menu during games, the story menu).
+
 ## 0.8.0: Every official character, live dead balls, effort, NPCs who talk to you
 
 ### Characters

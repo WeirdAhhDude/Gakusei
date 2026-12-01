@@ -261,6 +261,15 @@
     if (GK.mode === 'story' && GK.story && GK.story.on) { GK.story.frame(dtReal); return; }
     if (GK.mode === 'school' && GK.school && GK.school.on) { GK.school.frame(dtReal); return; }
     if (!m) return;
+    // the crowd under the game (none on the title screen; a full house at the arena, a few people in a school gym, the
+    // city around a street court)
+    if (GK.audio && GK.audio.ambience) {
+      const ct = m.settings && m.settings.court, story = GK.mode === 'story-match', training = story && GK.story && GK.story.S && (GK.story.S.pendingMatch || {}).kind === 'training';
+      if (GK.mode === 'title' || m.autoplay && GK.mode !== 'match') GK.audio.ambience(null);
+      else if (ct === 'street') GK.audio.ambience('city', 1);
+      else GK.audio.ambience('crowd', training ? 0.25 : ct === 'arena' || !ct ? 1.3 : 0.65);
+      if (!GK.paused) GK.audio.ambTick(dtReal);
+    }
     if (!GK.paused && !GK.freeze) {
       // slow motion sequence (hitstop, then slow-mo)
       if (m.slowSeq.length) { m.slow = m.slowSeq[0][0]; m.slowSeq[0][1] -= dtReal; if (m.slowSeq[0][1] <= 0) m.slowSeq.shift(); }
@@ -417,6 +426,15 @@
       if (p.stamina < 22 && p.speed > 3 && Math.random() < dt * 4) m.fx.push({ kind: 'sweat', x: p.x, y: p.y, z: p.height * 1.05, vx: GK.rand(-0.6, 0.6), vy: GK.rand(-0.3, 0.3), vz: GK.rand(0.5, 1.4), t: 0, life: 0.5 });
       if (p.zoneT > 0 && Math.random() < dt * 22) m.fx.push({ kind: 'spark', x: p.x + GK.rand(-0.3, 0.3), y: p.y + GK.rand(-0.2, 0.2), z: GK.rand(0, p.height), vx: 0, vy: 0, vz: GK.rand(0.6, 1.6), t: 0, life: 0.5 });
       if ((p.rushT > 0 && p.speed > 5)) { p.trail = p.trail || []; p.trail.push({ x: p.x, y: p.y, z: p.z, t: 0.25 }); }
+      // footsteps on the hardwood (yours, and anyone close to you) and sneaker squeaks on hard cuts
+      if (!GK.simulating && GK.audio && !p.benched && p.z < 0.05) {
+        p.stepD = (p.stepD || 0) + p.speed * dt;
+        const near = p.user || (m.user && GK.dist(p, m.user) < 7);
+        if (p.speed > 1.2 && p.stepD > (p.speed > 4 ? 1.45 : 1.05)) { p.stepD = 0; if (near && (m.lastStepT || 0) < m.time - 0.06) { m.lastStepT = m.time; GK.audio.step('wood'); } }
+        const a = Math.atan2(p.vy, p.vx), da = p.lastVA == null ? 0 : Math.abs(GK.angDiff(a, p.lastVA));
+        if (p.speed > 3.2 && da > 1.1 && near && (p.squeakT || 0) < m.time && (m.lastSqT || 0) < m.time - 0.15) { p.squeakT = m.time + 0.6; m.lastSqT = m.time; GK.emit('sfx', 'squeak'); }
+        if (p.speed > 1) p.lastVA = a;
+      }
       // SP moves leave afterimages in the colour of the user's eyes (while it's active, and a moment after)
       if (p.spOn || p.spOn2 || p.spArm || p.meteorT > 0 || p.spTrailT > 0) { if (p.spTrailT > 0) p.spTrailT -= dt; p.sptr = p.sptr || []; p.sptrT = (p.sptrT || 0) - dt; if (p.sptrT <= 0) { p.sptrT = 0.045; p.sptr.push({ x: p.x, y: p.y, z: p.z, t: 0.38 }); } }
       if (p.sptr) { p.sptr.forEach((t) => (t.t -= dt)); p.sptr = p.sptr.filter((t) => t.t > 0).slice(-8); }

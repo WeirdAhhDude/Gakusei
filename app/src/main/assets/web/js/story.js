@@ -105,8 +105,22 @@
     if (!GK.paused && !GK.freeze && !(GK.mini && GK.mini.active)) update(dt);
     render();
   };
+  // what you hear around you: the city, birds at school, crickets at night, rain
+  function sound(dt) {
+    const A = GK.audio; if (!A || !A.ambience) return;
+    const m = WD.get(ST.me.map), t = ST.S.t, night = t >= 19 * 60 || t < 5 * 60 + 30, rain = m.outdoor && GK.events && GK.events.rain();
+    const kind = ST.me.map === 'town' ? (night && t > 22 * 60 ? 'night' : 'city') : m.outdoor ? (night ? 'night' : 'school') : null;
+    A.ambience(kind, 1, rain); A.ambTick(dt);
+  }
+  ST.stepSound = function (p, dt) {
+    if (!GK.audio || p.speed < 0.8) return;
+    p.stepD = (p.stepD || 0) + p.speed * dt; if (p.stepD < (p.run ? 1.3 : 0.85)) return; p.stepD = 0;
+    const m = WD.get(p.map), t = m.tiles[Math.floor(p.y) * m.W + Math.floor(p.x)], T = WD.T;
+    GK.audio.step(t === T.grass || t === T.field || t === T.dirt || t === T.sand ? 'grass' : t === T.wood || t === T.gym || t === T.mat || t === T.tatami || t === T.deck || t === T.carpet ? 'wood' : t === T.tile || t === T.hall || t === T.bath || t === T.stairs ? 'tile' : 'asphalt');
+  };
   function update(dt) {
     const S = ST.S;
+    sound(dt);
     // time (it crawls while you're in a conversation)
     const k = GK.chat.active ? 0.2 : 1;
     S.t += dt * MIN_PER_SEC * k;
@@ -125,8 +139,9 @@
   function events() {
     const S = ST.S, wd = ST.wd(S.day), per = ST.period(S.t, wd), d = S.done[S.day] = S.done[S.day] || {};
     if (per !== ST.lastPer) {
-      ST.lastPer = per;
       const at = ST.atSchool(ST.me.map);
+      if (ST.lastPer != null && at && wd < 5 && ['class', 'lunch', 'class2', 'practice'].includes(per)) GK.emit('sfx', 'chime');
+      ST.lastPer = per;
       if (per === 'class' && wd < 5 && !d.am) GK.emit('toast', at ? `🔔 Homeroom — go to Class ${ST.YOUR_CLASS} (1F)` : '🔔 Classes are starting at school…', 4);
       if (per === 'class2' && wd < 5 && !d.pm) GK.emit('toast', at ? `🔔 Afternoon classes — Class ${ST.YOUR_CLASS} (optional)` : '🔔 Afternoon classes have started', 3.5);
       if (per === 'lunch' && wd < 5) GK.emit('toast', '🍙 Lunch break', 2.5);
@@ -343,6 +358,7 @@
     if (free(nx, p.y)) p.x = nx; else p.vx = 0;
     if (free(p.x, ny)) p.y = ny; else p.vy = 0;
     p.speed = Math.hypot(p.vx, p.vy); if (p.speed > 0.3) p.face = Math.atan2(p.vy, p.vx);
+    ST.stepSound(p, dt);
     p.anim += dt * (p.speed > 0.3 ? 3 + p.speed * 1.6 : 1.5);
     p.run = run && p.speed > 4.6;
     ST.portalCd = Math.max(0, ST.portalCd - dt);
@@ -361,6 +377,7 @@
     if (pt.back) { const [x, y] = WD.townDoor(p.map); return ST.travel('town', x, y); }
     if (pt.to && WD.DEFS[pt.to]) {
       const dest = WD.get(pt.to), at = pt.at || dest.entry || [dest.W / 2, dest.H - 2];
+      if (pt.enter && pt.building && pt.building.kind === 'shop') GK.emit('sfx', 'door');
       return ST.travel(pt.to, at[0], at[1], { stairs: pt.stairs });
     }
   }
@@ -437,7 +454,7 @@
           return;
         }
         if (S.money < c) return GK.emit('toast', 'Not enough money');
-        S.money -= c; if (hp) GK.fight.heal(hp); S.t += o.shop === 'ramen' ? 25 : 8; S.inv.push(n); if (S.inv.length > 30) S.inv.shift();
+        S.money -= c; if (hp) GK.fight.heal(hp); if (c > 0) GK.emit('sfx', 'cash'); S.t += o.shop === 'ramen' ? 25 : 8; S.inv.push(n); if (S.inv.length > 30) S.inv.shift();
         GK.emit('sfx', 'catch'); GK.emit('toast', `${n} — ¥${c}`, 2); card.querySelector('.muted').textContent = `You have ¥${S.money}`;
         if (o.shop === 'karaoke') { GK.hud.close(); GK.paused = false; GK.people.karaoke(); }
       }));
@@ -509,7 +526,7 @@
     const S = ST.S, R = S.radar;
     const card = GK.hud.modal(`<h2>Story · slot ${S.slot}</h2><p class="muted small">${esc(ST.when())} · ¥${S.money} · rep ${Math.round(GK.rep.score())}</p>
       <div class="sradar"><canvas width="300" height="300" style="width:150px;height:150px"></canvas><small>Your stats are yours to set (Your character → radar).<br>${GK.RADAR.map(([k, l]) => `${l} ${Math.round(R[k])}`).join(' · ')}</small></div>
-      <div class="col"><button class="btn" id="smRes">Resume</button><button class="btn ghost" id="smChar">Your character</button><button class="btn ghost" id="smSP">🖼 Student portraits</button><button class="btn ghost" id="smMus">Music</button><button class="btn ghost" id="smAI">AI settings</button><button class="btn ghost" id="smSave">💾 Save & backup</button><button class="btn ghost" id="smQuit">Save & quit to title</button></div>`);
+      <div class="col"><button class="btn" id="smRes">Resume</button><button class="btn ghost" id="smChar">Your character</button><button class="btn ghost" id="smSP">🖼 Student portraits</button><button class="btn ghost" id="smMus">🔊 Music & sound</button><button class="btn ghost" id="smAI">AI settings</button><button class="btn ghost" id="smSave">💾 Save & backup</button><button class="btn ghost" id="smQuit">Save & quit to title</button></div>`);
     const cv = card.querySelector('canvas'), x = cv.getContext('2d'); x.setTransform(2, 0, 0, 2, 0, 0); GK.hud.drawRadar({ getContext: () => x, width: 150, height: 150 }, R, '#c8202c');
     card.querySelector('#smRes').onclick = () => { GK.hud.close(); GK.paused = false; };
     card.querySelector('#smChar').onclick = () => GK.hud.customize(ST.menu);

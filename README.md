@@ -217,6 +217,14 @@ Each call sends a small, compact prompt (who they are, where you are, a few rece
 
 **Why not give every student a brain?** Forty students thinking all the time would burn credits for nothing. Instead, the crowd is **simulated for free**: schedules, gossip groups, rumours that spread person to person, and reactions to what they witness. The AI only wakes up for the one person you're talking to. **Remember** turns a nobody into a real character with a written sheet, and only those get saved.
 
+## New in 0.8.1
+
+- **Full-Court Press** locks onto the ball handler's front, tighter with more Defence. At 85–100 nothing shakes you off.
+- **A full soundscape**, all synthesised:
+  - On the court: footsteps, squeaks, swish, rim, dunk, whistle, a living crowd.
+  - In the story: the school chime, city traffic, birds, crickets, rain, footsteps by surface.
+- **🔊 Music & sound** sliders.
+
 ## New in 0.8
 
 - **📚 Characters** (title): every official character, by school, all editable (look, traits, AI description, portrait, Zone song).
@@ -446,4 +454,4 @@ The web game lives in `app/src/main/assets/web/` (plain JavaScript with no build
 | `js/codes.js` | Action codes (what people agree to happens in matches), court talk with everyone, fights on the court |
 | `js/music.js`, `music/playlist.js` | Match music: shuffled playlist, a Zone track, ducking. Put songs in `web/music/` and list them in `playlist.js` |
 | `js/input.js`, `js/hud.js` | Touch controls, HUD, menus, huddle, box score, logs |
-| `js/audio.js` | Synthesized sound effects (no audio files) |
+| `js/audio.js` | All the sound, synthesised (no audio files): the court, the crowd bed, the story's world (chime, city, birds, crickets, rain), footsteps by surface |

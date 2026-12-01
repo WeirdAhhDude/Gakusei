@@ -24,7 +24,7 @@
     ankle: { name: 'Ankle Breaker', jp: 'アンクルブレイク', cd: 45, dur: 0, col: '#ff3a3a', ball: 'have', desc: 'A sharp, low crossover that sends every opponent near you to the floor.' },
     meteor: { name: 'Meteor Jam', jp: '流星ダンク', cd: 45, dur: 6, col: '#ff8a2a', ball: 'have', desc: 'Take off from around the free-throw line and dunk over the paint, plowing through contact.' },
     wall: { name: 'Brick Wall & Roll', jp: '鉄壁スクリーン', cd: 30, dur: 6, col: '#c8a070', ball: 'off', desc: 'An immovable screen: defenders who run into it get knocked back. When it ends you burst toward the rim.' },
-    press: { name: 'Full-Court Press', jp: 'オールコートプレス', cd: 40, dur: 8, col: '#ff5aa0', ball: 'def', desc: 'You mirror the ball handler\'s lateral movement with zero delay, draining him fast.' },
+    press: { name: 'Full-Court Press', jp: 'オールコートプレス', cd: 40, dur: 8, col: '#ff5aa0', ball: 'def', desc: 'You lock onto the ball handler\'s front and drain him fast. How tightly depends on your DEFENCE — at 100 nothing shakes you off (rushes, dashes, crossovers): every shot is contested.' },
     tipout: { name: 'Tip-Out Frenzy', jp: 'ティップアウト', cd: 40, dur: 10, col: '#9aff5a', ball: 'any', desc: 'Near-instant jump recovery; offensive rebounds get tapped straight out to a teammate on the perimeter.' },
   });
   GK.SP_KEYS = Object.keys(SP);
@@ -160,14 +160,25 @@
     if (!p.hasBall) p._directDone = false;
     // the Brick Wall: planted
     if (has(p, 'wall')) { p.vx *= 0.2; p.vy *= 0.2; p.in.stance = true; p.setT = Math.max(p.setT, 1); }
-    // Full-Court Press: glued on, draining him
+    // Full-Court Press: glued on in front of him, draining him. How glued depends on DEFENCE, gradually: at 40 it's just
+    // a steer, around 70 you hang on through most moves, at 100 you're locked in front no matter what (rushes, dashes,
+    // crossovers, spin moves) — every shot is contested
     if (has(p, 'press')) {
       const h = m.ball.holder;
-      if (h && h.team !== p.team) {
+      if (h && h.team !== p.team && !h.benched) {
         const d = GK.dist(p, h);
         if (d < 2.2) h.exert((zone(p) ? 9 : 5) * dt, 'handle');
-        if (p.user && (!GK.input || !GK.input.stick || GK.input.stick.mag < 0.35)) { const hp = C.hoop(p.defendSide), a = Math.atan2(hp.y - h.y, hp.x - h.x), fx = h.x + Math.cos(a) * 0.85 + h.vx * 0.2, fy = h.y + Math.sin(a) * 0.85 + h.vy * 0.2, dx = fx - p.x, dy = fy - p.y, dd = Math.hypot(dx, dy) || 1; p.in.mx = dx / dd; p.in.my = dy / dd; p.in.mag = Math.min(1, dd * 2); p.in.sprint = dd > 1.2; p.in.stance = dd < 1.4; p.face = Math.atan2(h.y - p.y, h.x - p.x); }
-        if (!p.user) { const hp = C.hoop(p.defendSide), a = Math.atan2(hp.y - h.y, hp.x - h.x), fx = h.x + Math.cos(a) * 0.85 + h.vx * 0.2, fy = h.y + Math.sin(a) * 0.85 + h.vy * 0.2, dx = fx - p.x, dy = fy - p.y, dd = Math.hypot(dx, dy) || 1; p.in.mx = dx / dd; p.in.my = dy / dd; p.in.mag = Math.min(1, dd * 2); p.in.sprint = dd > 1; p.in.stance = dd < 1.2; }
+        const hp = C.hoop(p.defendSide), a = Math.atan2(hp.y - h.y, hp.x - h.x), fx = h.x + Math.cos(a) * 0.92 + GK.clamp(h.vx * 0.05, -0.3, 0.3), fy = h.y + Math.sin(a) * 0.92 + GK.clamp(h.vy * 0.05, -0.3, 0.3);
+        const dx = fx - p.x, dy = fy - p.y, dd = Math.hypot(dx, dy) || 1;
+        const steer = !p.user || !GK.input || !GK.input.stick || GK.input.stick.mag < 0.35;
+        if (steer) { p.in.mx = dx / dd; p.in.my = dy / dd; p.in.mag = Math.min(1, dd * 2); p.in.sprint = dd > 1.2; p.in.stance = dd < 1.4; }
+        const def = (p.radar && p.radar.defence) || 60, lock = Math.min(1, Math.pow(GK.clamp((def - 40) / 60, 0, 1), 1.6) * (zone(p) ? 1.3 : 1));
+        if (lock > 0 && p.state !== 'down' && p.state !== 'jump' && p.z < 0.05 && (!(p.frzT > 0) || lock >= 0.999)) {
+          if (lock >= 0.999) p.frzT = 0; // at 100 nothing shakes you off — not even a lost duel
+          const k = lock >= 0.999 ? 1 : 1 - Math.pow(1 - lock, dt * 12);
+          p.x += (fx - p.x) * k; p.y += (fy - p.y) * k; p.vx += (h.vx - p.vx) * k; p.vy += (h.vy - p.vy) * k;
+          p.face = Math.atan2(h.y - p.y, h.x - p.x); p.in.stance = true; p.staggerT = Math.min(p.staggerT || 0, lock >= 0.999 ? 0 : p.staggerT || 0);
+        }
       }
     }
     // Tip-Out Frenzy: re-jump instantly; an offensive board goes straight back out
@@ -213,7 +224,7 @@
   function cut(p, k) {
     const m = M(); if (!m || GK.simulating) return;
     const s = SP[k], col = s.col, z = zone(p);
-    GK.cine('sp', p); GK.emit('sfx', 'zone'); GK.emit('kick', 1.6);
+    GK.cine('sp', p); GK.emit('sfx', 'sp'); GK.emit('kick', 1.6);
     m.spFlash = { col, t: 0.9, p }; m.spFreeze = 1.05; // the game holds still for the cut-in
     const old = document.getElementById('spCut'); if (old) old.remove();
     let src = ''; try { const pi = GK.pinfo(p.id); src = pi.portrait || GK.sprites.bust(Object.assign({}, p.look), null).toDataURL(); } catch (e) { /* no face */ }

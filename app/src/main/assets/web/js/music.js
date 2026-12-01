@@ -127,7 +127,7 @@
   M.preview = async function (id) {
     if (!M.pv) M.pv = new Audio();
     if (M.pvf === id && !M.pv.paused) { M.pv.pause(); M.pvf = null; return false; }
-    M.pvf = id; M.pv.src = await urlOf(id); M.pv.volume = 0.6; M.pv.play().catch(() => {}); return true;
+    M.pvf = id; M.pv.src = await urlOf(id); M.pv.volume = Math.min(1, 0.6 * (GK.settings.musicVol == null ? 0.8 : GK.settings.musicVol) / 0.8); M.pv.play().catch(() => {}); return true;
   };
   M.stopPreview = () => { if (M.pv) M.pv.pause(); M.pvf = null; };
   // every frame: crossfades, the Zone handover, the reverb under dialogs
@@ -143,7 +143,8 @@
     const mainUp = M.mode !== 'off' && !zoneOn && !(m && m.phase === 'over' && M.mode === 'game');
     M.vol = GK.clamp(M.vol + (mainUp ? step : -step) * 0.55, 0, 0.55);
     M.zvol = GK.clamp(M.zvol + (zoneOn ? step : -step) * 0.65, 0, 0.65);
-    if (M.fx && M.gains) { M.gains[0].gain.value = M.vol; M.gains[1].gain.value = M.zvol; if (M.ctx.state === 'suspended') M.ctx.resume(); } else { M.el.volume = M.vol; M.zel.volume = M.zvol; }
+    const mv = GK.settings.musicVol == null ? 0.8 : GK.settings.musicVol, k = mv / 0.8; // the music slider (0.8 = how it always sounded)
+    if (M.fx && M.gains) { M.gains[0].gain.value = M.vol * k; M.gains[1].gain.value = M.zvol * k; if (M.ctx.state === 'suspended') M.ctx.resume(); } else { M.el.volume = Math.min(1, M.vol * k); M.zel.volume = Math.min(1, M.zvol * k); }
     // the match song never stops under the Zone (silent), so it comes back exactly where it would be
     if (M.mode !== 'off' && M.el.paused && M.el.src && M.el.readyState > 1 && !M.el.ended) M.el.play().catch(() => {});
     if (M.mode === 'off' && M.vol <= 0 && !M.el.paused) M.el.pause();

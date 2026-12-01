@@ -738,7 +738,7 @@
     if (TR.cars.some((c) => c.dead)) TR.cars = TR.cars.filter((c) => !c.dead);
     // the train: every so often, a long silver-and-green one
     if (TR.train) { TR.train.x += TR.train.v * dt; if (TR.train.x < -120 || TR.train.x > 440) TR.train = null; }
-    else if ((TR.trainT -= dt) <= 0) { TR.trainT = GK.rand(25, 60); const dir = Math.random() < 0.5 ? 1 : -1; TR.train = { x: dir > 0 ? -100 : 420, v: dir * 22, y: dir > 0 ? 7.2 : 10.2, n: 6 }; }
+    else if ((TR.trainT -= dt) <= 0) { TR.trainT = GK.rand(25, 60); const dir = Math.random() < 0.5 ? 1 : -1; TR.train = { x: dir > 0 ? -100 : 420, v: dir * 22, y: dir > 0 ? 7.2 : 10.2, n: 6 }; if (me && me.y < 60) GK.emit('sfx', 'train'); }
   };
   TR.convoy = function (me) {
     TR.init();

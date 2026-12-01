@@ -286,6 +286,7 @@
       <button class="btn ghost" id="pPl">Players (info & radar)</button>
       <button class="btn ghost" id="pCL">📜 Chat log</button>
       <button class="btn ghost" id="pMu">Matchups</button>
+      <button class="btn ghost" id="pSnd">🔊 Music & sound</button>
       <button class="btn ghost" id="pCo">${m.user.benched ? 'Ask to go back in' : 'Ask the coach for a rest'}</button>
       <label class="tog"><input type="checkbox" id="pSnd" ${S.sound ? 'checked' : ''}> Sound</label>
       <button class="btn ghost" id="pQuit">Quit to menu</button></div>`);
@@ -295,6 +296,7 @@
     card.querySelector('#pPl').onclick = () => H.players(m, () => { H.close(); GK.paused = false; });
     card.querySelector('#pCL').onclick = () => GK.chat.openLog(true);
     card.querySelector('#pMu').onclick = () => H.matchups(m, () => { H.close(); GK.paused = false; });
+    { const b = card.querySelector('#pSnd'); if (b) b.onclick = () => H.music(() => H.pause()); }
     card.querySelector('#pCo').onclick = () => { H.close(); GK.paused = false; H.coach(); };
     card.querySelector('#pSnd').onchange = (e) => { S.sound = e.target.checked; GK.saveSettings(); };
     card.querySelector('#pQuit').onclick = () => { GK.paused = false; H.close(); const mm = GK.match; GK.match = null; GK.music && GK.music.stop(); if (GK.mode === 'story-match') { GK.story.afterMatch(mm, true); } else if (GK.mode === 'tourney-match') { GK.mode = 'title'; GK.tourney.show(); } else if (GK.mode === 'school-match') { GK.school.resume(); } else H.title(); };
